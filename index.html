@@ -127,8 +127,9 @@
     }
     .selection-pop { animation: popIn 0.16s ease-out forwards; }
   </style>
-  <!-- Firebase Realtime Database (Compat SDK for instant real-time sync) -->
+  <!-- Firebase Realtime Database & Auth (Compat SDK for secure real-time sync) -->
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
 </head>
 <body class="bg-cream text-espresso font-sans antialiased min-h-screen flex flex-col">
@@ -148,9 +149,14 @@
             <p class="text-[11px] sm:text-xs text-slateWarm truncate">
               문맥 맞춤 번역 · 드래그 단어 추출 · 무료 발음 &amp; 영영사전
             </p>
-            <span id="cloudSyncBadge" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#FAF7F0] text-slateWarm border border-borderWarm">
+            <button
+              id="cloudSyncBadge"
+              type="button"
+              title="클라우드 동기화 및 내 계정 보안 설정 열기"
+              class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#FAF7F0] text-slateWarm border border-borderWarm hover:opacity-85 active:scale-95 transition cursor-pointer"
+            >
               ☁️ 연결 중...
-            </span>
+            </button>
           </div>
         </div>
       </div>
@@ -527,6 +533,86 @@
         <button id="cancelModalBtn" class="px-4 py-2 rounded-xl bg-white border border-borderWarm text-xs font-semibold text-slateWarm hover:bg-cream transition">취소</button>
         <button id="appendChunkBtn" class="px-4 py-2 rounded-xl bg-butterSoft text-espresso border border-butter hover:bg-butter active:scale-95 transition text-xs font-bold">+ 기존 자막 뒤에 이어 붙이기</button>
         <button id="registerNewVideoBtn" class="px-4 py-2 rounded-xl bg-espresso text-cream hover:opacity-90 active:scale-95 transition text-xs font-bold">새 영상으로 등록</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: 클라우드 동기화 및 계정 보안 -->
+  <div id="authModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-espresso/45 backdrop-blur-sm p-4">
+    <div class="bg-white w-full max-w-md rounded-3xl border border-borderWarm shadow-2xl overflow-hidden flex flex-col max-h-[90vh]">
+      <div class="px-5 py-4 bg-[#FAF7F0] border-b border-borderWarm flex items-center justify-between gap-2">
+        <div>
+          <h3 class="text-base font-bold text-espresso">🔐 클라우드 동기화 · 내 계정 보안</h3>
+          <p class="text-xs text-slateWarm mt-0.5">내 계정으로 로그인해 공부방 데이터를 안전하게 동기화해요</p>
+        </div>
+        <button id="closeAuthModalBtn" type="button" class="w-8 h-8 rounded-full hover:bg-borderWarm flex items-center justify-center text-slateWarm font-bold">✕</button>
+      </div>
+
+      <div class="p-5 overflow-y-auto space-y-4">
+        <div id="authSyncSummary" class="rounded-2xl bg-[#FAF7F0] border border-borderWarm px-4 py-3 text-xs text-espresso leading-relaxed">
+          연결 상태를 확인하고 있어요...
+        </div>
+
+        <!-- 로그인 완료 상태 -->
+        <div id="authSignedInView" class="hidden space-y-3">
+          <div class="rounded-2xl bg-mintSoft/60 border border-green-200 px-4 py-3 space-y-2">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-[11px] font-bold text-emerald-900">로그인된 계정</span>
+              <span id="authUserEmail" class="text-xs font-semibold text-espresso truncate"></span>
+            </div>
+            <div class="pt-1 border-t border-green-200/70 space-y-1.5">
+              <div class="flex items-center justify-between gap-2">
+                <span class="text-[11px] font-bold text-emerald-900">내 Firebase UID</span>
+                <button id="copyUidBtn" type="button" class="px-2.5 py-1 rounded-lg bg-white border border-green-200 text-[11px] font-bold text-emerald-800 hover:bg-mintSoft transition">
+                  📋 UID 복사
+                </button>
+              </div>
+              <code id="authUserUid" class="block w-full px-2.5 py-1.5 rounded-lg bg-white/90 border border-green-200/80 text-[11px] font-mono text-espresso break-all select-all"></code>
+            </div>
+          </div>
+
+          <div class="rounded-2xl bg-skySoft/50 border border-sky-200 px-4 py-3 space-y-2 text-xs text-sky-950 leading-relaxed">
+            <p class="font-bold">🛡️ 내 계정만 DB 접근 허용하기 (1회 설정)</p>
+            <p class="text-[11px]">아래 버튼으로 보안 규칙을 복사해 <b>Firebase Console → Realtime Database → 규칙</b>에 붙여넣고 게시하면 타인의 읽기/쓰기가 완전히 차단돼요.</p>
+            <button id="copyRulesBtn" type="button" class="w-full px-3 py-2 rounded-xl bg-skyDark text-white hover:bg-sky-700 active:scale-95 transition text-xs font-bold shadow-sm">
+              📋 내 UID용 DB 보안 규칙 복사
+            </button>
+          </div>
+
+          <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
+            <button id="manualCloudPushBtn" type="button" class="flex-1 px-3.5 py-2 rounded-xl bg-butterSoft text-espresso border border-butter hover:bg-butter active:scale-95 transition text-xs font-bold">
+              ☁️ 지금 기기 데이터 업로드
+            </button>
+            <button id="authSignOutBtn" type="button" class="px-3.5 py-2 rounded-xl bg-white border border-borderWarm text-xs font-semibold text-rose-700 hover:bg-coralSoft/50 transition">
+              로그아웃
+            </button>
+          </div>
+        </div>
+
+        <!-- 로그아웃 상태 -->
+        <div id="authSignedOutView" class="space-y-3">
+          <div class="rounded-2xl bg-butterSoft/60 border border-butter px-4 py-3 text-xs text-espresso leading-relaxed">
+            💡 로그인하지 않아도 현재 기기(<b>localStorage</b>)에서는 영상·자막·단어장이 그대로 안전하게 저장돼요. 클라우드 실시간 동기화와 DB 잠금을 쓰려면 로그인해 주세요.
+          </div>
+
+          <button id="googleSignInBtn" type="button" class="w-full px-4 py-2.5 rounded-xl bg-espresso text-cream hover:opacity-90 active:scale-95 transition text-xs sm:text-sm font-bold flex items-center justify-center gap-2 shadow-sm">
+            <span>🔑</span>
+            <span>Google 계정으로 로그인</span>
+          </button>
+
+          <details class="rounded-2xl border border-borderWarm bg-cream/70 px-4 py-2.5">
+            <summary class="text-xs font-semibold text-slateWarm cursor-pointer select-none">이메일 / 비밀번호로 로그인 (선택)</summary>
+            <form id="emailSignInForm" class="mt-3 space-y-2.5">
+              <input id="authEmailInput" type="email" autocomplete="email" required placeholder="Firebase에 등록한 이메일" class="w-full px-3 py-2 rounded-xl border border-borderWarm bg-white text-xs focus:outline-none focus:ring-2 focus:ring-skyAccent/40" />
+              <input id="authPasswordInput" type="password" autocomplete="current-password" required placeholder="비밀번호" class="w-full px-3 py-2 rounded-xl border border-borderWarm bg-white text-xs focus:outline-none focus:ring-2 focus:ring-skyAccent/40" />
+              <button type="submit" class="w-full px-3.5 py-2 rounded-xl bg-skySoft text-skyDark border border-sky-200 hover:bg-sky-200/70 active:scale-95 transition text-xs font-bold">
+                이메일로 로그인
+              </button>
+            </form>
+          </details>
+        </div>
+
+        <p id="authErrorText" class="hidden rounded-xl bg-coralSoft/70 border border-rose-200 px-3 py-2 text-xs text-rose-800 font-semibold leading-relaxed"></p>
       </div>
     </div>
   </div>
@@ -1609,7 +1695,7 @@
     }
 
 
-    // ==================== Firebase Realtime Sync ====================
+    // ==================== Firebase Auth & Realtime Sync ====================
     const FIREBASE_CONFIG = {
       apiKey: "AIzaSyCxFMVNfevxeEJ9RUWcwc4u3En06SERKk4",
       authDomain: "my-english-study-f1043.firebaseapp.com",
@@ -1621,19 +1707,123 @@
     };
 
     let cloudDb = null;
+    let cloudAuth = null;
+    let currentUser = null;
+    let activeRoomRef = null;
+    let activeRoomValueHandler = null;
     let isApplyingRemote = false;
+    let cloudSyncAllowed = false;
+    let cloudPermissionDenied = false;
 
-    function updateCloudBadge(text, isOk) {
-      const badge = document.getElementById('cloudSyncBadge');
-      if (!badge) return;
-      badge.textContent = text;
-      badge.className = isOk
-        ? 'inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-mintSoft text-mintAccent border border-green-200'
-        : 'inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-coralSoft text-rose-700 border border-rose-200';
+    function isPermissionDeniedError(err) {
+      if (!err) return false;
+      const code = String(err.code || '').toUpperCase();
+      const msg = String(err.message || '').toUpperCase();
+      return code.includes('PERMISSION_DENIED') || msg.includes('PERMISSION_DENIED');
     }
 
-    function pushStateToCloud() {
+    function updateCloudBadge(text, variant) {
+      const badge = document.getElementById('cloudSyncBadge');
+      if (!badge) return;
+      const resolved = variant === true ? 'ok' : (variant === false ? 'error' : (variant || 'neutral'));
+      const base = 'inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold border hover:opacity-85 active:scale-95 transition cursor-pointer';
+      const toneMap = {
+        ok: 'bg-mintSoft text-mintAccent border-green-200',
+        warn: 'bg-butterSoft text-amber-900 border-butter',
+        error: 'bg-coralSoft text-rose-700 border-rose-200',
+        neutral: 'bg-[#FAF7F0] text-slateWarm border-borderWarm'
+      };
+      badge.textContent = text;
+      badge.className = `${base} ${toneMap[resolved] || toneMap.neutral}`;
+    }
+
+    function buildOwnerRulesJson(uid) {
+      return JSON.stringify({
+        rules: {
+          studyRoom: {
+            '.read': `auth != null && auth.uid === '${uid}'`,
+            '.write': `auth != null && auth.uid === '${uid}'`
+          }
+        }
+      }, null, 2);
+    }
+
+    function showAuthError(msg) {
+      const errEl = document.getElementById('authErrorText');
+      if (!errEl) return;
+      if (!msg) {
+        errEl.textContent = '';
+        errEl.classList.add('hidden');
+        return;
+      }
+      errEl.textContent = msg;
+      errEl.classList.remove('hidden');
+    }
+
+    function formatAuthError(err) {
+      const code = err && err.code ? err.code : '';
+      if (code === 'auth/operation-not-allowed') {
+        return 'Firebase Console → Authentication → Sign-in method에서 해당 로그인 방식을 먼저 활성화해 주세요.';
+      }
+      if (code === 'auth/unauthorized-domain') {
+        return '현재 도메인이 허용되지 않았어요. Firebase Console → Authentication → Settings → 승인된 도메인에 이 사이트 주소를 추가해 주세요.';
+      }
+      if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') {
+        return '로그인 창이 닫혔어요. 다시 눌러 로그인해 주세요.';
+      }
+      if (code === 'auth/invalid-credential' || code === 'auth/wrong-password' || code === 'auth/user-not-found') {
+        return '이메일 또는 비밀번호가 일치하지 않아요. Firebase Console에 등록한 계정 정보를 확인해 주세요.';
+      }
+      if (code === 'auth/network-request-failed') {
+        return '네트워크 연결을 확인한 뒤 다시 시도해 주세요.';
+      }
+      return `로그인 중 오류가 발생했어요. (${code || (err && err.message) || '알 수 없는 오류'})`;
+    }
+
+    function renderAuthModalState() {
+      const summaryEl = document.getElementById('authSyncSummary');
+      const signedInEl = document.getElementById('authSignedInView');
+      const signedOutEl = document.getElementById('authSignedOutView');
+      const emailEl = document.getElementById('authUserEmail');
+      const uidEl = document.getElementById('authUserUid');
+      if (!summaryEl || !signedInEl || !signedOutEl) return;
+
+      if (currentUser) {
+        signedInEl.classList.remove('hidden');
+        signedOutEl.classList.add('hidden');
+        if (emailEl) emailEl.textContent = currentUser.email || currentUser.displayName || '로그인된 사용자';
+        if (uidEl) uidEl.textContent = currentUser.uid;
+      } else {
+        signedInEl.classList.add('hidden');
+        signedOutEl.classList.remove('hidden');
+      }
+
+      if (typeof firebase === 'undefined' || !cloudDb) {
+        summaryEl.textContent = '📡 오프라인 모드예요. 변경 내용은 이 기기(localStorage)에 안전하게 저장됩니다.';
+      } else if (currentUser && cloudSyncAllowed) {
+        summaryEl.textContent = '✅ 본인 계정으로 로그인되어 클라우드 실시간 동기화가 정상 작동 중이에요.';
+      } else if (currentUser && cloudPermissionDenied) {
+        summaryEl.textContent = '🔒 로그인은 완료됐지만 DB 보안 규칙에 아직 이 UID가 등록되지 않았어요. 아래 [내 UID용 DB 보안 규칙 복사]를 눌러 Firebase Console에 붙여넣어 주세요.';
+      } else if (!currentUser && cloudPermissionDenied) {
+        summaryEl.textContent = '🔒 DB가 안전하게 잠겨 있어요! 아래에서 로그인하면 클라우드 실시간 동기화가 바로 켜집니다.';
+      } else if (!currentUser && cloudSyncAllowed) {
+        summaryEl.textContent = '⚠️ 현재 로그인 없이도 동기화가 열려 있어요. 보안을 위해 로그인 후 아래 안내대로 내 UID 전용 DB 보안 규칙을 적용하는 것을 권장합니다.';
+      } else {
+        summaryEl.textContent = '☁️ 클라우드 연결 상태를 확인하고 있어요...';
+      }
+    }
+
+    function detachRoomListener() {
+      if (activeRoomRef && activeRoomValueHandler) {
+        try { activeRoomRef.off('value', activeRoomValueHandler); } catch (e) {}
+      }
+      activeRoomRef = null;
+      activeRoomValueHandler = null;
+    }
+
+    function pushStateToCloud(isManual) {
       if (!cloudDb || isApplyingRemote) return;
+      if (!isManual && cloudPermissionDenied) return;
       try {
         cloudDb.ref('studyRoom').set({
           videos: videos,
@@ -1641,71 +1831,235 @@
           activeVideoId: activeVideoId,
           updatedAt: Date.now()
         }).then(() => {
-          updateCloudBadge('☁️ 실시간 동기화 ON', true);
-        }).catch(() => {
-          updateCloudBadge('☁️ 동기화 실패', false);
+          cloudSyncAllowed = true;
+          cloudPermissionDenied = false;
+          updateCloudBadge(currentUser ? '☁️ 실시간 동기화 ON' : '☁️ 동기화 ON · 로그인 권장', currentUser ? 'ok' : 'warn');
+          renderAuthModalState();
+          if (isManual) showToast('☁️ 현재 기기 데이터를 클라우드에 저장했어요!');
+        }).catch((err) => {
+          if (isPermissionDeniedError(err)) {
+            cloudSyncAllowed = false;
+            cloudPermissionDenied = true;
+            updateCloudBadge(currentUser ? '🔒 UID 규칙 확인' : '🔒 로그인 필요', currentUser ? 'error' : 'warn');
+            renderAuthModalState();
+            if (isManual) showToast('🔒 DB 쓰기 권한이 없어요. UID 보안 규칙을 확인해 주세요.');
+          } else {
+            updateCloudBadge('☁️ 동기화 실패', 'error');
+            if (isManual) showToast('☁️ 클라우드 업로드에 실패했어요.');
+          }
         });
       } catch (e) {}
     }
 
+    function attachRoomListener() {
+      if (!cloudDb) return;
+      detachRoomListener();
+      cloudPermissionDenied = false;
+
+      const roomRef = cloudDb.ref('studyRoom');
+      const handler = (snapshot) => {
+        cloudSyncAllowed = true;
+        cloudPermissionDenied = false;
+        const data = snapshot.val();
+        if (!data) {
+          // Cloud is empty -> upload current local data as the initial source
+          if (videos && videos.length > 0) {
+            pushStateToCloud(false);
+          }
+          updateCloudBadge(currentUser ? '☁️ 실시간 동기화 ON' : '☁️ 동기화 ON · 로그인 권장', currentUser ? 'ok' : 'warn');
+          renderAuthModalState();
+          return;
+        }
+
+        isApplyingRemote = true;
+        try {
+          if (Array.isArray(data.videos) && data.videos.length > 0) {
+            videos = data.videos;
+            localStorage.setItem(STORAGE_VIDEOS_KEY, JSON.stringify(videos));
+          }
+          if (Array.isArray(data.savedVocab)) {
+            savedVocab = data.savedVocab;
+            localStorage.setItem(STORAGE_VOCAB_KEY, JSON.stringify(savedVocab));
+          }
+          if (data.activeVideoId && videos.some(v => v.videoId === data.activeVideoId)) {
+            activeVideoId = data.activeVideoId;
+            localStorage.setItem(STORAGE_ACTIVE_VIDEO_KEY, activeVideoId);
+          } else if (!videos.some(v => v.videoId === activeVideoId)) {
+            activeVideoId = videos[0].videoId;
+          }
+
+          renderVideoSwitcher();
+          updateSavedVocabBadge();
+          renderScriptList();
+          renderPinnedCard();
+          renderActiveVocabCard();
+          renderSavedVocabList();
+          updateCloudBadge(currentUser ? '☁️ 실시간 동기화 ON' : '☁️ 동기화 ON · 로그인 권장', currentUser ? 'ok' : 'warn');
+          renderAuthModalState();
+        } finally {
+          setTimeout(() => { isApplyingRemote = false; }, 150);
+        }
+      };
+
+      activeRoomRef = roomRef;
+      activeRoomValueHandler = handler;
+
+      roomRef.on('value', handler, (err) => {
+        cloudSyncAllowed = false;
+        if (isPermissionDeniedError(err)) {
+          cloudPermissionDenied = true;
+          updateCloudBadge(currentUser ? '🔒 UID 규칙 확인' : '🔒 로그인 필요', currentUser ? 'error' : 'warn');
+        } else {
+          updateCloudBadge('☁️ 규칙/권한 확인', 'error');
+        }
+        renderAuthModalState();
+      });
+    }
+
+    function initAuthEvents() {
+      const authModal = document.getElementById('authModal');
+      const badgeBtn = document.getElementById('cloudSyncBadge');
+      const closeBtn = document.getElementById('closeAuthModalBtn');
+      const googleBtn = document.getElementById('googleSignInBtn');
+      const emailForm = document.getElementById('emailSignInForm');
+      const signOutBtn = document.getElementById('authSignOutBtn');
+      const copyUidBtn = document.getElementById('copyUidBtn');
+      const copyRulesBtn = document.getElementById('copyRulesBtn');
+      const manualPushBtn = document.getElementById('manualCloudPushBtn');
+
+      const openAuthModal = () => {
+        showAuthError('');
+        renderAuthModalState();
+        authModal.classList.remove('hidden');
+        authModal.classList.add('flex');
+      };
+      const closeAuthModal = () => {
+        authModal.classList.add('hidden');
+        authModal.classList.remove('flex');
+      };
+
+      if (badgeBtn) badgeBtn.addEventListener('click', openAuthModal);
+      if (closeBtn) closeBtn.addEventListener('click', closeAuthModal);
+      if (authModal) {
+        authModal.addEventListener('click', (e) => { if (e.target === authModal) closeAuthModal(); });
+      }
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape' && authModal && !authModal.classList.contains('hidden')) closeAuthModal();
+      });
+
+      if (googleBtn) {
+        googleBtn.addEventListener('click', async () => {
+          showAuthError('');
+          if (!cloudAuth) {
+            showAuthError('Firebase Auth가 아직 로드되지 않았어요. 네트워크 연결을 확인해 주세요.');
+            return;
+          }
+          const provider = new firebase.auth.GoogleAuthProvider();
+          provider.setCustomParameters({ prompt: 'select_account' });
+          try {
+            await cloudAuth.signInWithPopup(provider);
+            showToast('✅ Google 계정으로 로그인되었어요!');
+          } catch (err) {
+            if (err && (err.code === 'auth/popup-blocked' || err.code === 'auth/operation-not-supported-in-this-environment')) {
+              try {
+                await cloudAuth.signInWithRedirect(provider);
+                return;
+              } catch (redirectErr) {
+                showAuthError(formatAuthError(redirectErr));
+                return;
+              }
+            }
+            showAuthError(formatAuthError(err));
+          }
+        });
+      }
+
+      if (emailForm) {
+        emailForm.addEventListener('submit', async (e) => {
+          e.preventDefault();
+          showAuthError('');
+          if (!cloudAuth) {
+            showAuthError('Firebase Auth가 아직 로드되지 않았어요.');
+            return;
+          }
+          const email = document.getElementById('authEmailInput').value.trim();
+          const password = document.getElementById('authPasswordInput').value;
+          if (!email || !password) return;
+          try {
+            await cloudAuth.signInWithEmailAndPassword(email, password);
+            document.getElementById('authPasswordInput').value = '';
+            showToast('✅ 이메일 계정으로 로그인되었어요!');
+          } catch (err) {
+            showAuthError(formatAuthError(err));
+          }
+        });
+      }
+
+      if (signOutBtn) {
+        signOutBtn.addEventListener('click', async () => {
+          showAuthError('');
+          if (!cloudAuth) return;
+          try {
+            await cloudAuth.signOut();
+            showToast('로그아웃되었어요. 로컬 모드로 계속 공부할 수 있어요!');
+          } catch (err) {
+            showAuthError(formatAuthError(err));
+          }
+        });
+      }
+
+      if (copyUidBtn) {
+        copyUidBtn.addEventListener('click', () => {
+          if (!currentUser) return;
+          copyTextSafely(currentUser.uid, '📋 내 Firebase UID가 복사되었어요!');
+        });
+      }
+
+      if (copyRulesBtn) {
+        copyRulesBtn.addEventListener('click', () => {
+          if (!currentUser) return;
+          copyTextSafely(buildOwnerRulesJson(currentUser.uid), '📋 내 UID 전용 DB 보안 규칙이 복사되었어요!');
+        });
+      }
+
+      if (manualPushBtn) {
+        manualPushBtn.addEventListener('click', () => {
+          pushStateToCloud(true);
+        });
+      }
+    }
+
     function initFirebaseSync() {
       if (typeof firebase === 'undefined') {
-        updateCloudBadge('☁️ 오프라인 모드', false);
+        updateCloudBadge('☁️ 오프라인 모드', 'error');
+        renderAuthModalState();
         return;
       }
       try {
         if (!firebase.apps.length) firebase.initializeApp(FIREBASE_CONFIG);
         cloudDb = firebase.database();
+        cloudAuth = (typeof firebase.auth === 'function') ? firebase.auth() : null;
 
-        const roomRef = cloudDb.ref('studyRoom');
-        roomRef.on('value', (snapshot) => {
-          const data = snapshot.val();
-          if (!data) {
-            // Cloud is empty -> upload current local data as the initial source
-            if (videos && videos.length > 0) {
-              pushStateToCloud();
-            }
-            updateCloudBadge('☁️ 실시간 동기화 ON', true);
-            return;
-          }
-
-          isApplyingRemote = true;
-          try {
-            if (Array.isArray(data.videos) && data.videos.length > 0) {
-              videos = data.videos;
-              localStorage.setItem(STORAGE_VIDEOS_KEY, JSON.stringify(videos));
-            }
-            if (Array.isArray(data.savedVocab)) {
-              savedVocab = data.savedVocab;
-              localStorage.setItem(STORAGE_VOCAB_KEY, JSON.stringify(savedVocab));
-            }
-            if (data.activeVideoId && videos.some(v => v.videoId === data.activeVideoId)) {
-              activeVideoId = data.activeVideoId;
-              localStorage.setItem(STORAGE_ACTIVE_VIDEO_KEY, activeVideoId);
-            } else if (!videos.some(v => v.videoId === activeVideoId)) {
-              activeVideoId = videos[0].videoId;
-            }
-
-            renderVideoSwitcher();
-            updateSavedVocabBadge();
-            renderScriptList();
-            renderPinnedCard();
-            renderActiveVocabCard();
-            renderSavedVocabList();
-            updateCloudBadge('☁️ 실시간 동기화 ON', true);
-          } finally {
-            setTimeout(() => { isApplyingRemote = false; }, 150);
-          }
-        }, () => {
-          updateCloudBadge('☁️ 규칙/권한 확인', false);
-        });
+        if (cloudAuth) {
+          cloudAuth.getRedirectResult().catch((err) => {
+            if (err) showAuthError(formatAuthError(err));
+          });
+          cloudAuth.onAuthStateChanged((user) => {
+            currentUser = user || null;
+            renderAuthModalState();
+            attachRoomListener();
+          });
+        } else {
+          attachRoomListener();
+        }
       } catch (e) {
-        updateCloudBadge('☁️ 연결 오류', false);
+        updateCloudBadge('☁️ 연결 오류', 'error');
+        renderAuthModalState();
       }
     }
 
     document.addEventListener('DOMContentLoaded', () => {
-      renderVideoSwitcher(); updateSavedVocabBadge(); renderScriptList(); renderPinnedCard(); renderActiveVocabCard(); renderSavedVocabList(); initEvents(); initFirebaseSync();
+      renderVideoSwitcher(); updateSavedVocabBadge(); renderScriptList(); renderPinnedCard(); renderActiveVocabCard(); renderSavedVocabList(); initEvents(); initAuthEvents(); initFirebaseSync();
     });
   </script>
 </body>
