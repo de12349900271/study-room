@@ -389,7 +389,7 @@
   </main>
 
   <footer class="max-w-7xl w-full mx-auto px-4 sm:px-6 py-5 text-center text-xs text-slateWarm">
-    나만의 유튜브 이중 자막 공부방 · 무료 드래그 단어 추출 + 영영사전 + TTS 발음 업그레이드 버전
+    나만의 유튜브 이중 자막 공부방 · 내 단어장 자동 노란 형광펜 연동 업그레이드 버전
   </footer>
 
   <!-- Floating Selection Popup (Appears when user highlights English text in subtitles!) -->
@@ -746,6 +746,66 @@
       }
     }
 
+    // Merge segment's curated vocab + user's savedVocab words that appear in this sentence
+    function getMergedVocabForSegment(seg) {
+      const enText = String((seg && seg.en) || '');
+      const baseVocab = Array.isArray(seg && seg.vocab) ? seg.vocab : [];
+      const mergedMap = new Map();
+
+      baseVocab.forEach(v => {
+        if (v && v.word) {
+          mergedMap.set(v.word.toLowerCase(), { ...v, isUserSaved: false });
+        }
+      });
+
+      const enLower = enText.toLowerCase();
+      (savedVocab || []).forEach(sv => {
+        if (!sv || !sv.word) return;
+        const w = String(sv.word).trim();
+        if (!w) return;
+        const wLower = w.toLowerCase();
+        // Check if saved word appears in sentence (word boundary for alphanumeric edges)
+        const startsAlnum = /^[a-zA-Z0-9]/.test(w);
+        const endsAlnum = /[a-zA-Z0-9]$/.test(w);
+        const prefix = startsAlnum ? '\\b' : '';
+        const suffix = endsAlnum ? '\\b' : '';
+        try {
+          const rx = new RegExp(`${prefix}${escapeRegex(w)}${suffix}`, 'i');
+          if (rx.test(enText)) {
+            const existing = mergedMap.get(wLower);
+            if (existing) {
+              mergedMap.set(wLower, {
+                word: existing.word,
+                meaning: (sv.meaning && sv.meaning.trim()) ? sv.meaning : existing.meaning,
+                note: (sv.note && sv.note.trim()) ? sv.note : existing.note,
+                isUserSaved: true
+              });
+            } else {
+              mergedMap.set(wLower, {
+                word: w,
+                meaning: sv.meaning || '',
+                note: sv.note || '',
+                isUserSaved: true
+              });
+            }
+          }
+        } catch (e) {
+          if (enLower.includes(wLower)) {
+            if (!mergedMap.has(wLower)) {
+              mergedMap.set(wLower, {
+                word: w,
+                meaning: sv.meaning || '',
+                note: sv.note || '',
+                isUserSaved: true
+              });
+            }
+          }
+        }
+      });
+
+      return Array.from(mergedMap.values());
+    }
+
     function highlightEnglishWithClicks(enText, vocabList, segIdx) {
       const source = String(enText || '');
       const validVocab = Array.isArray(vocabList)
@@ -770,7 +830,7 @@
         const matchedText = match[0];
         const vocabObj = validVocab.find(v => v.word.toLowerCase() === matchedText.toLowerCase());
         const vocabKey = vocabObj ? vocabObj.word : matchedText;
-        result += `<span class="inline-vocab-pill" data-seg-idx="${segIdx}" data-vocab-word="${escapeHtml(vocabKey)}" title="클릭해서 뜻 카드 보기 · 복사">${escapeHtml(matchedText)}</span>`;
+        result += `<span class="inline-vocab-pill" data-seg-idx="${segIdx}" data-vocab-word="${escapeHtml(vocabKey)}" title="${vocabObj && vocabObj.isUserSaved ? '⭐ 내 단어장 등록 표현 · 클릭해서 뜻 카드 보기' : '클릭해서 뜻 카드 보기 · 복사'}">${escapeHtml(matchedText)}</span>`;
         lastIndex = regex.lastIndex;
       }
 
@@ -937,7 +997,7 @@
       if (!seg) return;
       document.getElementById('pinnedTimeLabel').textContent = formatTime(seg.time);
       const pinnedEn = document.getElementById('pinnedEn');
-      pinnedEn.innerHTML = highlightEnglishWithClicks(seg.en, seg.vocab, activeIndex);
+      pinnedEn.innerHTML = highlightEnglishWithClicks(seg.en, getMergedVocabForSegment(seg), activeIndex);
       attachInlineVocabClickHandlers(pinnedEn);
       const pinnedKo = document.getElementById('pinnedKo');
       pinnedKo.textContent = seg.ko;
@@ -971,6 +1031,8 @@
       }
       persistSavedVocab();
       updateSavedVocabBadge();
+      renderScriptList();
+      renderPinnedCard();
       renderActiveVocabCard();
       renderSavedVocabList();
     }
@@ -993,6 +1055,8 @@
       }
       persistSavedVocab();
       updateSavedVocabBadge();
+      renderScriptList();
+      renderPinnedCard();
       renderActiveVocabCard();
       renderSavedVocabList();
     }
@@ -1013,8 +1077,8 @@
       if (selectedVocabOverride) {
         listToRender = [selectedVocabOverride.item];
         timeRef = selectedVocabOverride.time;
-      } else if (seg && Array.isArray(seg.vocab)) {
-        listToRender = seg.vocab;
+      } else if (seg) {
+        listToRender = getMergedVocabForSegment(seg);
       }
       countEl.textContent = `${listToRender.length}개`;
 
@@ -1059,8 +1123,9 @@
           }
           const vid = getCurrentVideo();
           const seg = (vid.subtitles || [])[sIdx];
-          if (!seg || !Array.isArray(seg.vocab)) return;
-          const found = seg.vocab.find(v => v.word.toLowerCase() === word.toLowerCase());
+          if (!seg) return;
+          const mergedList = getMergedVocabForSegment(seg);
+          const found = mergedList.find(v => v.word.toLowerCase() === word.toLowerCase());
           if (found) {
             selectedVocabOverride = { item: found, time: seg.time };
             renderActiveVocabCard();
@@ -1104,9 +1169,16 @@
         else row.classList.add('hover:bg-[#FAF7F0]', 'bg-white');
 
         const koClass = koDisplayMode === 'blur' ? 'ko-blur' : (koDisplayMode === 'hide' ? 'ko-hide' : '');
-        const vocabBadges = (seg.vocab || [])
+        const mergedVocab = getMergedVocabForSegment(seg);
+        const vocabBadges = mergedVocab
           .filter(v => v && v.word)
-          .map(v => `<span class="inline-block text-[11px] font-semibold px-2 py-0.5 rounded-full bg-skySoft text-skyDark">${escapeHtml(v.word)}</span>`)
+          .map(v => {
+            const badgeClass = v.isUserSaved
+              ? 'bg-butterSoft text-espresso border border-butter'
+              : 'bg-skySoft text-skyDark';
+            const prefix = v.isUserSaved ? '⭐ ' : '';
+            return `<span class="inline-block text-[11px] font-semibold px-2 py-0.5 rounded-full ${badgeClass}">${prefix}${escapeHtml(v.word)}</span>`;
+          })
           .join('');
 
         row.innerHTML = `
@@ -1116,7 +1188,7 @@
             </span>
             <div class="flex-1 min-w-0 space-y-1.5">
               <p class="selectable-en text-sm sm:text-[15px] font-medium leading-relaxed text-espresso">
-                ${highlightEnglishWithClicks(seg.en, seg.vocab, idx)}
+                ${highlightEnglishWithClicks(seg.en, mergedVocab, idx)}
               </p>
               <p class="ko-line text-xs sm:text-sm leading-relaxed text-slateWarm inline-block px-0.5 ${koClass}">
                 ${escapeHtml(seg.ko)}
@@ -1469,7 +1541,7 @@
       });
       document.getElementById('clearAllVocabBtn').addEventListener('click', () => {
         if (savedVocab.length === 0) return;
-        savedVocab = []; persistSavedVocab(); updateSavedVocabBadge(); renderActiveVocabCard(); renderSavedVocabList();
+        savedVocab = []; persistSavedVocab(); updateSavedVocabBadge(); renderScriptList(); renderPinnedCard(); renderActiveVocabCard(); renderSavedVocabList();
         showToast('내 단어장을 모두 비웠어요.');
       });
 
