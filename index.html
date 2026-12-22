@@ -120,6 +120,9 @@
     }
     .selection-pop { animation: popIn 0.16s ease-out forwards; }
   </style>
+  <!-- Firebase Realtime Database (Compat SDK for instant real-time sync) -->
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
 </head>
 <body class="bg-cream text-espresso font-sans antialiased min-h-screen flex flex-col">
 
@@ -134,9 +137,14 @@
           <h1 class="text-base sm:text-lg font-bold tracking-tight truncate">
             나만의 유튜브 이중 자막 공부방
           </h1>
-          <p class="text-[11px] sm:text-xs text-slateWarm truncate">
-            문맥 맞춤 번역 · 드래그 단어 추출 · 무료 발음 &amp; 영영사전
-          </p>
+          <div class="flex items-center gap-1.5 flex-wrap">
+            <p class="text-[11px] sm:text-xs text-slateWarm truncate">
+              문맥 맞춤 번역 · 드래그 단어 추출 · 무료 발음 &amp; 영영사전
+            </p>
+            <span id="cloudSyncBadge" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#FAF7F0] text-slateWarm border border-borderWarm">
+              ☁️ 연결 중...
+            </span>
+          </div>
         </div>
       </div>
 
@@ -601,7 +609,7 @@
     }
 
     function persistVideos() {
-      try { localStorage.setItem(STORAGE_VIDEOS_KEY, JSON.stringify(videos)); } catch (e) {}
+      try { localStorage.setItem(STORAGE_VIDEOS_KEY, JSON.stringify(videos)); } catch (e) {} pushStateToCloud();
     }
 
     function loadActiveVideoId() {
@@ -613,7 +621,7 @@
     }
 
     function persistActiveVideoId() {
-      try { localStorage.setItem(STORAGE_ACTIVE_VIDEO_KEY, activeVideoId); } catch (e) {}
+      try { localStorage.setItem(STORAGE_ACTIVE_VIDEO_KEY, activeVideoId); } catch (e) {} pushStateToCloud();
     }
 
     function loadSavedVocab() {
@@ -624,7 +632,7 @@
     }
 
     function persistSavedVocab() {
-      try { localStorage.setItem(STORAGE_VOCAB_KEY, JSON.stringify(savedVocab)); } catch (e) {}
+      try { localStorage.setItem(STORAGE_VOCAB_KEY, JSON.stringify(savedVocab)); } catch (e) {} pushStateToCloud();
     }
 
     function getCurrentVideo() {
@@ -1593,8 +1601,104 @@
       });
     }
 
+
+    // ==================== Firebase Realtime Sync ====================
+    const FIREBASE_CONFIG = {
+      apiKey: "AIzaSyCxFMVNfevxeEJ9RUWcwc4u3En06SERKk4",
+      authDomain: "my-english-study-f1043.firebaseapp.com",
+      databaseURL: "https://my-english-study-f1043-default-rtdb.firebaseio.com",
+      projectId: "my-english-study-f1043",
+      storageBucket: "my-english-study-f1043.firebasestorage.app",
+      messagingSenderId: "267149942623",
+      appId: "1:267149942623:web:16336e43d7f4e5d1ef20ea"
+    };
+
+    let cloudDb = null;
+    let isApplyingRemote = false;
+
+    function updateCloudBadge(text, isOk) {
+      const badge = document.getElementById('cloudSyncBadge');
+      if (!badge) return;
+      badge.textContent = text;
+      badge.className = isOk
+        ? 'inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-mintSoft text-mintAccent border border-green-200'
+        : 'inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-coralSoft text-rose-700 border border-rose-200';
+    }
+
+    function pushStateToCloud() {
+      if (!cloudDb || isApplyingRemote) return;
+      try {
+        cloudDb.ref('studyRoom').set({
+          videos: videos,
+          savedVocab: savedVocab,
+          activeVideoId: activeVideoId,
+          updatedAt: Date.now()
+        }).then(() => {
+          updateCloudBadge('☁️ 실시간 동기화 ON', true);
+        }).catch(() => {
+          updateCloudBadge('☁️ 동기화 실패', false);
+        });
+      } catch (e) {}
+    }
+
+    function initFirebaseSync() {
+      if (typeof firebase === 'undefined') {
+        updateCloudBadge('☁️ 오프라인 모드', false);
+        return;
+      }
+      try {
+        if (!firebase.apps.length) firebase.initializeApp(FIREBASE_CONFIG);
+        cloudDb = firebase.database();
+
+        const roomRef = cloudDb.ref('studyRoom');
+        roomRef.on('value', (snapshot) => {
+          const data = snapshot.val();
+          if (!data) {
+            // Cloud is empty -> upload current local data as the initial source
+            if (videos && videos.length > 0) {
+              pushStateToCloud();
+            }
+            updateCloudBadge('☁️ 실시간 동기화 ON', true);
+            return;
+          }
+
+          isApplyingRemote = true;
+          try {
+            if (Array.isArray(data.videos) && data.videos.length > 0) {
+              videos = data.videos;
+              localStorage.setItem(STORAGE_VIDEOS_KEY, JSON.stringify(videos));
+            }
+            if (Array.isArray(data.savedVocab)) {
+              savedVocab = data.savedVocab;
+              localStorage.setItem(STORAGE_VOCAB_KEY, JSON.stringify(savedVocab));
+            }
+            if (data.activeVideoId && videos.some(v => v.videoId === data.activeVideoId)) {
+              activeVideoId = data.activeVideoId;
+              localStorage.setItem(STORAGE_ACTIVE_VIDEO_KEY, activeVideoId);
+            } else if (!videos.some(v => v.videoId === activeVideoId)) {
+              activeVideoId = videos[0].videoId;
+            }
+
+            renderVideoSwitcher();
+            updateSavedVocabBadge();
+            renderScriptList();
+            renderPinnedCard();
+            renderActiveVocabCard();
+            renderSavedVocabList();
+            updateCloudBadge('☁️ 실시간 동기화 ON', true);
+          } finally {
+            setTimeout(() => { isApplyingRemote = false; }, 150);
+          }
+        }, () => {
+          updateCloudBadge('☁️ 규칙/권한 확인', false);
+        });
+      } catch (e) {
+        updateCloudBadge('☁️ 연결 오류', false);
+      }
+    }
+
     document.addEventListener('DOMContentLoaded', () => {
-      renderVideoSwitcher(); updateSavedVocabBadge(); renderScriptList(); renderPinnedCard(); renderActiveVocabCard(); renderSavedVocabList(); initEvents();
+      renderVideoSwitcher(); updateSavedVocabBadge(); renderScriptList(); renderPinnedCard(); renderActiveVocabCard(); renderSavedVocabList(); initEvents(); initFirebaseSync();
     });
   </script>
 </body>
