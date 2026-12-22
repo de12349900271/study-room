@@ -82,6 +82,26 @@
       transform: translateY(-1px);
     }
 
+    /* Individual hover-block word tokens for instant 1-click copy */
+    .word-copy-enabled .word-token {
+      display: inline;
+      padding: 1px 2px;
+      margin: 0 -1px;
+      border-radius: 5px;
+      cursor: pointer;
+      transition: background-color 0.14s ease, box-shadow 0.14s ease, color 0.14s ease;
+    }
+    .word-copy-enabled .word-token:hover {
+      background-color: #E0F2FE;
+      color: #0369A1;
+      box-shadow: inset 0 -2px 0 #7DD3FC;
+    }
+    .word-copy-enabled .word-token.copied-flash {
+      background-color: #DCFCE7 !important;
+      color: #15803D !important;
+      box-shadow: inset 0 -2px 0 #86EFAC !important;
+    }
+
     @keyframes softPulse {
       0%, 100% { opacity: 1; transform: scale(1); }
       50% { opacity: 0.55; transform: scale(0.92); }
@@ -202,7 +222,7 @@
               />
             </div>
             <p class="text-[11px] text-slateWarm leading-relaxed">
-              💡 유튜브 문장에서 모르는 영어 단어를 <b>드래그(블록 지정)</b>하면 <b>내 단어장 추가 · 무료 영영사전 · 네이버 사전 · 발음 듣기</b> 버튼이 바로 떠요!
+              💡 자막의 영어 단어에 <b>마우스를 올리면 블럭</b>이 생기고, <b>클릭하면 바로 복사</b>돼요! 여러 단어를 <b>드래그</b>하면 <b>단어장 추가 · 영영사전 · 발음</b> 팝업도 떠요!
             </p>
           </div>
         </div>
@@ -275,13 +295,23 @@
               </button>
             </div>
 
-            <button
-              id="autoScrollToggle"
-              class="px-3 py-1.5 rounded-xl bg-mintSoft text-mintAccent border border-green-200 text-xs font-bold flex items-center gap-1.5 self-start sm:self-auto transition"
-            >
-              <span>🔁</span>
-              <span id="autoScrollLabel">자동 스크롤 ON</span>
-            </button>
+            <div class="flex flex-wrap items-center gap-1.5 self-start sm:self-auto">
+              <button
+                id="wordCopyToggle"
+                class="px-3 py-1.5 rounded-xl bg-skySoft text-skyDark border border-sky-200 text-xs font-bold flex items-center gap-1.5 transition"
+                title="자막 단어에 마우스를 올리면 블럭이 생기고, 클릭하면 바로 복사됩니다"
+              >
+                <span>📋</span>
+                <span id="wordCopyLabel">단어 클릭 복사 ON</span>
+              </button>
+              <button
+                id="autoScrollToggle"
+                class="px-3 py-1.5 rounded-xl bg-mintSoft text-mintAccent border border-green-200 text-xs font-bold flex items-center gap-1.5 transition"
+              >
+                <span>🔁</span>
+                <span id="autoScrollLabel">자동 스크롤 ON</span>
+              </button>
+            </div>
           </div>
         </div>
 
@@ -546,6 +576,7 @@
     let selectedVocabOverride = null;
     let koDisplayMode = 'show';
     let autoScroll = true;
+    let wordCopyMode = true;
 
     let ytPlayer = null;
     let ytReady = false;
@@ -633,7 +664,16 @@
       window.__toastTimer = setTimeout(() => container.classList.add('hidden'), 2400);
     }
 
-    function copyTextSafely(text) {
+    function copyTextSafely(text, customMsg) {
+      const msg = customMsg || '📋 제미나이 요청용 프롬프트가 복사되었어요!';
+      if (navigator.clipboard && window.isSecureContext) {
+        navigator.clipboard.writeText(text).then(() => showToast(msg)).catch(() => fallbackExecCopy(text, msg));
+        return;
+      }
+      fallbackExecCopy(text, msg);
+    }
+
+    function fallbackExecCopy(text, msg) {
       const ta = document.createElement('textarea');
       ta.value = text;
       ta.style.position = 'fixed';
@@ -642,11 +682,25 @@
       ta.select();
       try {
         document.execCommand('copy');
-        showToast('📋 제미나이 요청용 프롬프트가 복사되었어요!');
+        showToast(msg);
       } catch (e) {
         showToast('복사에 실패했어요. 다시 시도해 주세요.');
       }
       document.body.removeChild(ta);
+    }
+
+    function cleanWordForCopy(raw) {
+      return String(raw || '').replace(/^[^a-zA-Z0-9]+|[^a-zA-Z0-9]+$/g, '').trim();
+    }
+
+    function wrapPlainWordsAsTokens(text) {
+      if (!text) return '';
+      return text.split(/(\s+)/).map(part => {
+        if (!part || /^\s+$/.test(part)) return escapeHtml(part);
+        const cleaned = cleanWordForCopy(part);
+        if (!cleaned) return escapeHtml(part);
+        return `<span class="word-token" data-copy-word="${escapeHtml(cleaned)}" title="클릭해서 '${escapeHtml(cleaned)}' 복사">${escapeHtml(part)}</span>`;
+      }).join('');
     }
 
     // Free Browser TTS Pronunciation (Web Speech API - 0 won!)
@@ -693,15 +747,37 @@
     }
 
     function highlightEnglishWithClicks(enText, vocabList, segIdx) {
-      let safe = escapeHtml(enText);
-      if (!Array.isArray(vocabList) || vocabList.length === 0) return safe;
-      const sorted = vocabList.filter(v => v && v.word).sort((a, b) => b.word.length - a.word.length);
-      sorted.forEach(item => {
-        const pattern = escapeRegex(escapeHtml(item.word));
-        const regex = new RegExp(`(${pattern})`, 'gi');
-        safe = safe.replace(regex, `<span class="inline-vocab-pill" data-seg-idx="${segIdx}" data-vocab-word="${escapeHtml(item.word)}">$1</span>`);
-      });
-      return safe;
+      const source = String(enText || '');
+      const validVocab = Array.isArray(vocabList)
+        ? vocabList.filter(v => v && v.word).sort((a, b) => b.word.length - a.word.length)
+        : [];
+
+      if (validVocab.length === 0) {
+        return wrapPlainWordsAsTokens(source);
+      }
+
+      // Build non-overlapping match segments so plain words become .word-token and vocab stays .inline-vocab-pill
+      const combinedPattern = validVocab.map(v => escapeRegex(v.word)).join('|');
+      const regex = new RegExp(`(${combinedPattern})`, 'gi');
+      let result = '';
+      let lastIndex = 0;
+      let match;
+
+      while ((match = regex.exec(source)) !== null) {
+        if (match.index > lastIndex) {
+          result += wrapPlainWordsAsTokens(source.slice(lastIndex, match.index));
+        }
+        const matchedText = match[0];
+        const vocabObj = validVocab.find(v => v.word.toLowerCase() === matchedText.toLowerCase());
+        const vocabKey = vocabObj ? vocabObj.word : matchedText;
+        result += `<span class="inline-vocab-pill" data-seg-idx="${segIdx}" data-vocab-word="${escapeHtml(vocabKey)}" title="클릭해서 뜻 카드 보기 · 복사">${escapeHtml(matchedText)}</span>`;
+        lastIndex = regex.lastIndex;
+      }
+
+      if (lastIndex < source.length) {
+        result += wrapPlainWordsAsTokens(source.slice(lastIndex));
+      }
+      return result;
     }
 
     function mergeAndSortSubtitles(existing, incoming) {
@@ -973,9 +1049,14 @@
     function attachInlineVocabClickHandlers(rootEl) {
       rootEl.querySelectorAll('.inline-vocab-pill').forEach(pill => {
         pill.addEventListener('click', (e) => {
+          const sel = window.getSelection();
+          if (sel && sel.toString().trim().length > 0) return;
           e.stopPropagation();
           const sIdx = Number(pill.dataset.segIdx);
           const word = pill.dataset.vocabWord;
+          if (wordCopyMode && word) {
+            copyTextSafely(word, `📋 '${word}' 복사 + 뜻 카드 오픈!`);
+          }
           const vid = getCurrentVideo();
           const seg = (vid.subtitles || [])[sIdx];
           if (!seg || !Array.isArray(seg.vocab)) return;
@@ -983,8 +1064,22 @@
           if (found) {
             selectedVocabOverride = { item: found, time: seg.time };
             renderActiveVocabCard();
-            showToast(`💡 '${found.word}' 뜻 카드를 띄웠어요!`);
+            if (!wordCopyMode) showToast(`💡 '${found.word}' 뜻 카드를 띄웠어요!`);
           }
+        });
+      });
+
+      rootEl.querySelectorAll('.word-token').forEach(tok => {
+        tok.addEventListener('click', (e) => {
+          if (!wordCopyMode) return;
+          const sel = window.getSelection();
+          if (sel && sel.toString().trim().length > 0) return;
+          e.stopPropagation();
+          const word = tok.dataset.copyWord || cleanWordForCopy(tok.textContent);
+          if (!word) return;
+          copyTextSafely(word, `📋 '${word}' 복사 완료!`);
+          tok.classList.add('copied-flash');
+          setTimeout(() => tok.classList.remove('copied-flash'), 450);
         });
       });
     }
@@ -1261,6 +1356,18 @@
           });
           renderScriptList(); renderPinnedCard();
         });
+      });
+
+      document.body.classList.toggle('word-copy-enabled', wordCopyMode);
+      document.getElementById('wordCopyToggle').addEventListener('click', () => {
+        wordCopyMode = !wordCopyMode;
+        document.body.classList.toggle('word-copy-enabled', wordCopyMode);
+        const btn = document.getElementById('wordCopyToggle');
+        document.getElementById('wordCopyLabel').textContent = wordCopyMode ? '단어 클릭 복사 ON' : '단어 클릭 복사 OFF';
+        btn.className = wordCopyMode
+          ? 'px-3 py-1.5 rounded-xl bg-skySoft text-skyDark border border-sky-200 text-xs font-bold flex items-center gap-1.5 transition'
+          : 'px-3 py-1.5 rounded-xl bg-[#FAF7F0] text-slateWarm border border-borderWarm text-xs font-semibold flex items-center gap-1.5 transition';
+        showToast(wordCopyMode ? '📋 단어 클릭 복사 ON! 마우스 올려서 콕 클릭해봐요!' : '단어 클릭 복사를 껐어요. 문장 클릭 시 바로 이동합니다.');
       });
 
       document.getElementById('autoScrollToggle').addEventListener('click', () => {
