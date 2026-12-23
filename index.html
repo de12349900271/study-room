@@ -1638,48 +1638,14 @@
       return updatedVideoIds;
     }
 
-    // Sync active video player & subtitle line to newer remote progress WITHOUT interrupting playback
-    function applyRemoteProgressToActivePlayer(videoId, options = {}) {
-      const { force = false, silent = false } = options;
-      if (!videoId || videoId !== currentVideoId) return false;
-      const entry = watchProgress[videoId];
-      if (!entry) return false;
-      if (isCurrentlyActivelyPlaying()) return false;
-      if (!force && entry.updatedBy && entry.updatedBy === DEVICE_CLIENT_ID) return false;
-      const entryUpdatedAt = Number(entry.updatedAt) || 0;
-      if (!force && lastAppliedRemoteUpdatedAt[videoId] === entryUpdatedAt) return false;
-
-      const target = getResumeTargetForVideo(videoId);
-      const targetSec = Math.max(0, Number(target.startSeconds) || 0);
-      lastAppliedRemoteUpdatedAt[videoId] = entryUpdatedAt;
-      resumeAppliedVideoId = videoId;
-
-      const diff = Math.abs(targetSec - lastKnownRawTime);
-      if (!force && diff < 1.5) return false;
-
-      fallbackTime = targetSec;
-      lastKnownRawTime = targetSec;
-      pendingResumeSeconds = targetSec;
-      const badge = document.getElementById('currentTimeBadge');
-      if (badge) badge.textContent = formatTime(targetSec);
-      const scrubber = document.getElementById('timeScrubber');
-      if (scrubber) scrubber.value = Math.floor(targetSec);
-
-      syncToTime(targetSec, true);
-
-      if (isPlayerReady && ytPlayer) {
-        try {
-          if (typeof ytPlayer.seekTo === 'function') {
-            ytPlayer.seekTo(Math.floor(targetSec), true);
-            pendingResumeSeconds = 0;
-          }
-        } catch (e) {}
+    // UI-only refresh for real-time onValue updates (NEVER touches active YouTube player)
+    function refreshWatchProgressUIOnly() {
+      updateActiveVideoProgressUI();
+      renderVideoSwitcher();
+      const libModal = document.getElementById('videoLibraryModal');
+      if (libModal && !libModal.classList.contains('hidden')) {
+        renderVideoLibrary();
       }
-
-      if (!silent && target.message) {
-        showToast(target.message);
-      }
-      return true;
     }
 
     function loadWatchProgress() {
@@ -2628,10 +2594,11 @@
                 });
               } else {
                 loadedPlayerVideoId = currentVideoId;
-                if (pendingResumeSeconds >= 1 && typeof ytPlayer.seekTo === 'function') {
-                  try { ytPlayer.seekTo(pendingResumeSeconds, true); } catch (e) {}
-                  pendingResumeSeconds = 0;
+                const pendingSec = Math.floor(pendingResumeSeconds || 0);
+                if (pendingSec >= 1 && Math.abs(pendingSec - startSec) >= 2 && typeof ytPlayer.cueVideoById === 'function') {
+                  try { ytPlayer.cueVideoById({ videoId: currentVideoId, startSeconds: pendingSec }); } catch (e) {}
                 }
+                pendingResumeSeconds = 0;
               }
               startYtSyncLoop();
             },
@@ -4092,16 +4059,8 @@
         if (!val || typeof val !== 'object') return;
         const updatedIds = mergeRemoteWatchProgressMap(val);
         if (updatedIds.length === 0) return;
-
-        updateActiveVideoProgressUI();
-        renderVideoSwitcher();
-        const libModal = document.getElementById('videoLibraryModal');
-        if (libModal && !libModal.classList.contains('hidden')) {
-          renderVideoLibrary();
-        }
-        if (updatedIds.includes(currentVideoId) && !isCurrentlyActivelyPlaying()) {
-          applyRemoteProgressToActivePlayer(currentVideoId, { force: false, silent: false });
-        }
+        // Real-time onValue ONLY updates list progress bars & status badges — NEVER touches the active player
+        refreshWatchProgressUIOnly();
       };
       activeWatchProgressRef = progressRef;
       activeWatchProgressHandler = onProgress;
@@ -4119,15 +4078,8 @@
         const rawMap = targetVid ? { [targetVid]: val } : val;
         const updatedIds = mergeRemoteWatchProgressMap(rawMap);
         if (updatedIds.length > 0) {
-          updateActiveVideoProgressUI();
-          renderVideoSwitcher();
-          const libModal = document.getElementById('videoLibraryModal');
-          if (libModal && !libModal.classList.contains('hidden')) {
-            renderVideoLibrary();
-          }
-          if (updatedIds.includes(currentVideoId) && !isCurrentlyActivelyPlaying()) {
-            applyRemoteProgressToActivePlayer(currentVideoId, { force: false, silent: false });
-          }
+          // UI-only update — never seek/play/pause the open player
+          refreshWatchProgressUIOnly();
           return true;
         }
         return false;
@@ -4173,55 +4125,34 @@
             bookmarkedSentences = {};
             localStorage.setItem(STORAGE_BOOKMARKS_KEY, JSON.stringify(bookmarkedSentences));
           }
-          let updatedProgressIds = [];
           if (data.watchProgress && typeof data.watchProgress === 'object') {
-            updatedProgressIds = mergeRemoteWatchProgressMap(data.watchProgress);
+            mergeRemoteWatchProgressMap(data.watchProgress);
           }
           hasLoadedRemoteWatchProgress = true;
-
-          let resolvedTargetId;
-          if (!hasCompletedInitialRemoteSync) {
-            // Initial load: honor last-watched videoId in localStorage if it exists in DB
-            const savedLocalId = readSavedLocalVideoId() || initialSavedLocalVideoId;
-            resolvedTargetId = resolvePreferredVideoId(savedLocalId, data.activeVideoId);
-          } else if (
-            data.activeVideoId &&
-            data.activeVideoId !== lastRemoteActiveVideoId &&
-            videos.some(v => v.videoId === data.activeVideoId)
-          ) {
-            resolvedTargetId = data.activeVideoId;
-          } else {
-            resolvedTargetId = resolvePreferredVideoId(currentVideoId, data.activeVideoId);
-          }
 
           const isFirstRemoteSync = !hasCompletedInitialRemoteSync;
           hasCompletedInitialRemoteSync = true;
           lastRemoteActiveVideoId = data.activeVideoId || null;
 
-          const videoChanged = resolvedTargetId !== currentVideoId;
-          const remoteProgressUpdatedForCurrent = updatedProgressIds.includes(resolvedTargetId);
-          // FIX: Do NOT gate on lastKnownRawTime < 2 (which stayed 30s from stale localStorage on Tablet!).
-          // If Firebase has a newer updatedAt for this video and we are not actively playing, always jump to it.
-          const shouldSyncRemoteResume = (
-            (isFirstRemoteSync && !isCurrentlyActivelyPlaying()) ||
-            (remoteProgressUpdatedForCurrent && !isCurrentlyActivelyPlaying())
-          );
-
-          applyCurrentVideo(resolvedTargetId, {
-            persistLocal: true,
-            persistCloud: false,
-            resetPlayback: videoChanged,
-            autoplay: false,
-            forcePlayer: isFirstRemoteSync || videoChanged,
-            applyResume: shouldSyncRemoteResume || videoChanged,
-            skipSavePrevious: isFirstRemoteSync
-          });
-
-          if (shouldSyncRemoteResume && !videoChanged) {
-            applyRemoteProgressToActivePlayer(resolvedTargetId, { force: true, silent: !remoteProgressUpdatedForCurrent && lastKnownRawTime > 1 });
+          if (isFirstRemoteSync) {
+            // Initial load ONLY: select preferred video and cue saved latest lastTime ONCE (no autoplay)
+            const savedLocalId = readSavedLocalVideoId() || initialSavedLocalVideoId;
+            const resolvedTargetId = resolvePreferredVideoId(savedLocalId, data.activeVideoId);
+            applyCurrentVideo(resolvedTargetId, {
+              persistLocal: true,
+              persistCloud: false,
+              resetPlayback: true,
+              autoplay: false,
+              forcePlayer: true,
+              applyResume: true,
+              skipSavePrevious: true
+            });
+          } else {
+            // Subsequent real-time updates: ONLY refresh UI (progress bars, badges, bookmarks, vocab)
+            // NEVER seekTo / playVideo / pauseVideo or hijack the user's currently open video!
+            refreshWatchProgressUIOnly();
           }
 
-          updateActiveVideoProgressUI();
           updateBookmarkFilterUI();
           updateSavedVocabBadge();
           renderSavedVocabList();
@@ -4398,9 +4329,9 @@
     }
 
     // ==================== PWA Auto-Update & Cache-Bypass Refresh ====================
-    const APP_VERSION = '2026.12.23.5';
+    const APP_VERSION = '2026.12.23.6';
     const STORAGE_APP_VERSION_KEY = 'dual_sub_room_app_version_v1';
-    const STORAGE_PENDING_UPDATE_VERSION_KEY = 'dual_sub_room_pending_update_v1';
+    const STORAGE_SESSION_RELOADED_VER_KEY = 'dual_sub_room_session_reloaded_ver_v1';
     let pwaSwRegistration = null;
     let detectedRemoteVersion = null;
     let pwaUpdateDismissedFor = null;
@@ -4419,16 +4350,21 @@
       return 0;
     }
 
-    function readStoredAppVersion() {
+    function readSessionReloadedVersion() {
       try {
-        return (localStorage.getItem(STORAGE_APP_VERSION_KEY) || '').trim();
+        return (sessionStorage.getItem(STORAGE_SESSION_RELOADED_VER_KEY) || '').trim();
       } catch (e) { return ''; }
+    }
+
+    function markSessionReloadedVersion(version) {
+      try {
+        if (version) sessionStorage.setItem(STORAGE_SESSION_RELOADED_VER_KEY, String(version).trim());
+      } catch (e) {}
     }
 
     function persistAppliedAppVersion(version) {
       try {
         if (version) localStorage.setItem(STORAGE_APP_VERSION_KEY, String(version).trim());
-        localStorage.removeItem(STORAGE_PENDING_UPDATE_VERSION_KEY);
       } catch (e) {}
     }
 
@@ -4444,10 +4380,10 @@
 
     function showPwaUpdateBanner(remoteVersion, notes) {
       const ver = String(remoteVersion || '').trim();
-      // Never show a generic banner without a newer concrete version (prevents false-positive loops)
-      if (!ver) return;
-      if (compareAppVersions(ver, APP_VERSION) <= 0) return;
+      if (!ver || compareAppVersions(ver, APP_VERSION) <= 0) return;
       if (pwaUpdateDismissedFor === ver) return;
+      // Session loop-breaker: never prompt repeatedly for a version already reloaded in this session
+      if (readSessionReloadedVersion() === ver) return;
       detectedRemoteVersion = ver;
       const banner = document.getElementById('pwaUpdateBanner');
       const textEl = document.getElementById('pwaUpdateBannerText');
@@ -4466,57 +4402,33 @@
       if (detectedRemoteVersion) pwaUpdateDismissedFor = detectedRemoteVersion;
     }
 
-    function waitForSwControllerChange(timeoutMs = 1500) {
-      if (!('serviceWorker' in navigator)) return Promise.resolve();
-      return new Promise((resolve) => {
-        let settled = false;
-        const done = () => {
-          if (settled) return;
-          settled = true;
-          resolve();
-        };
-        const timer = setTimeout(done, timeoutMs);
-        navigator.serviceWorker.addEventListener('controllerchange', () => {
-          clearTimeout(timer);
-          done();
-        }, { once: true });
-      });
-    }
-
-    async function forceRefreshApp(targetVersion) {
+    async function forceRefreshApp(targetVersion, options = {}) {
+      const { manual = false } = options;
       if (isForceRefreshingApp) return;
-      isForceRefreshingApp = true;
-      showToast('🔄 최신 버전으로 업데이트 중...');
-
       const nextVer = String(targetVersion || APP_VERSION).trim();
-      try {
-        localStorage.setItem(STORAGE_PENDING_UPDATE_VERSION_KEY, nextVer);
-      } catch (e) {}
 
-      // 1) Update Service Worker & promote waiting worker BEFORE reloading
+      // Hard loop-breaker: block duplicate reload for the same version within the same session
+      if (!manual && readSessionReloadedVersion() === nextVer) {
+        hidePwaUpdateBanner();
+        return;
+      }
+
+      isForceRefreshingApp = true;
+      markSessionReloadedVersion(nextVer);
+      persistAppliedAppVersion(nextVer);
+      showToast('🔄 최신 버전으로 새로고침 중...');
+
+      // 1) Update SW registration (no automatic reload loops)
       try {
         if (pwaSwRegistration) {
           await pwaSwRegistration.update().catch(() => {});
           if (pwaSwRegistration.waiting) {
-            const ctrlPromise = waitForSwControllerChange(1500);
             pwaSwRegistration.waiting.postMessage({ type: 'SKIP_WAITING' });
-            await ctrlPromise;
-          } else if (pwaSwRegistration.installing) {
-            await new Promise((resolve) => {
-              const worker = pwaSwRegistration.installing;
-              const timer = setTimeout(resolve, 1500);
-              worker.addEventListener('statechange', () => {
-                if (worker.state === 'activated' || worker.state === 'redundant') {
-                  clearTimeout(timer);
-                  resolve();
-                }
-              });
-            });
           }
         }
       } catch (e) {}
 
-      // 2) Clear stale caches so the next load fetches strictly fresh HTML
+      // 2) Clear caches so the next navigation fetches fresh index.html
       try {
         if ('caches' in window) {
           const keys = await caches.keys();
@@ -4524,7 +4436,7 @@
         }
       } catch (e) {}
 
-      // 3) Reload with a unique cache-busting query param
+      // 3) Single explicit cache-busted navigation
       try {
         const url = new URL(window.location.href);
         url.searchParams.set('_v', `${nextVer}-${Date.now()}`);
@@ -4542,11 +4454,15 @@
         if (!res.ok) return { hasUpdate: false };
         const data = await res.json();
         const remoteVersion = data && data.version ? String(data.version).trim() : '';
+
         if (remoteVersion && compareAppVersions(remoteVersion, APP_VERSION) > 0) {
-          showPwaUpdateBanner(remoteVersion, data.notes || '');
+          if (readSessionReloadedVersion() !== remoteVersion) {
+            showPwaUpdateBanner(remoteVersion, data.notes || '');
+          }
           return { hasUpdate: true, version: remoteVersion };
         }
-        // We are already on the latest (or newer) version — persist it & hide any stale banner
+
+        // Running version is already up to date
         persistAppliedAppVersion(APP_VERSION);
         const banner = document.getElementById('pwaUpdateBanner');
         if (banner) banner.classList.add('hidden');
@@ -4561,12 +4477,7 @@
 
     function initPwaAutoUpdater() {
       cleanupVersionQueryParam();
-
-      // Record currently running APP_VERSION as applied in localStorage
-      const storedVer = readStoredAppVersion();
-      if (!storedVer || compareAppVersions(APP_VERSION, storedVer) >= 0) {
-        persistAppliedAppVersion(APP_VERSION);
-      }
+      persistAppliedAppVersion(APP_VERSION);
 
       const refreshBtn = document.getElementById('pwaRefreshBtn');
       const updateNowBtn = document.getElementById('pwaUpdateNowBtn');
@@ -4576,14 +4487,14 @@
         refreshBtn.addEventListener('click', async () => {
           const result = await checkAppUpdate({ silent: false });
           if (result.hasUpdate) {
-            await forceRefreshApp(result.version);
+            await forceRefreshApp(result.version, { manual: true });
           } else {
-            await forceRefreshApp(APP_VERSION);
+            await forceRefreshApp(APP_VERSION, { manual: true });
           }
         });
       }
       if (updateNowBtn) {
-        updateNowBtn.addEventListener('click', () => forceRefreshApp(detectedRemoteVersion || APP_VERSION));
+        updateNowBtn.addEventListener('click', () => forceRefreshApp(detectedRemoteVersion || APP_VERSION, { manual: false }));
       }
       if (dismissBtn) {
         dismissBtn.addEventListener('click', hidePwaUpdateBanner);
@@ -4598,33 +4509,13 @@
       if (canRegisterSw) {
         navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' }).then((reg) => {
           pwaSwRegistration = reg;
-          if (reg.waiting) {
-            reg.waiting.postMessage({ type: 'SKIP_WAITING' });
-          }
-          reg.addEventListener('updatefound', () => {
-            const newWorker = reg.installing;
-            if (!newWorker) return;
-            newWorker.addEventListener('statechange', () => {
-              if (newWorker.state === 'installed' && navigator.serviceWorker.controller) {
-                // Only show the banner if version.json actually reports a strictly newer version
-                checkAppUpdate({ silent: true });
-              }
-            });
-          });
         }).catch(() => {});
       }
 
-      // Check for updates & pull latest cross-device watchProgress on startup, resume, reconnect, and every 5 minutes
-      setTimeout(() => checkAppUpdate({ silent: true }), 1500);
+      // Check once after startup and when returning to foreground (never auto-reloads)
+      setTimeout(() => checkAppUpdate({ silent: true }), 2000);
       document.addEventListener('visibilitychange', () => {
         if (document.visibilityState === 'visible') {
-          checkAppUpdate({ silent: true });
-          pullLatestWatchProgressNow(currentVideoId);
-          if (pwaSwRegistration) pwaSwRegistration.update().catch(() => {});
-        }
-      });
-      window.addEventListener('pageshow', (e) => {
-        if (e.persisted) {
           checkAppUpdate({ silent: true });
           pullLatestWatchProgressNow(currentVideoId);
         }
@@ -4632,11 +4523,7 @@
       window.addEventListener('online', () => {
         checkAppUpdate({ silent: true });
         pullLatestWatchProgressNow(currentVideoId);
-        if (pwaSwRegistration) pwaSwRegistration.update().catch(() => {});
       });
-      setInterval(() => {
-        if (document.visibilityState === 'visible') checkAppUpdate({ silent: true });
-      }, 5 * 60 * 1000);
     }
 
     document.addEventListener('DOMContentLoaded', () => {

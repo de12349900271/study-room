@@ -1,11 +1,17 @@
-// Study Room Service Worker — Strict Network-First strategy to prevent stale PWA rollbacks
-const SW_CACHE_NAME = 'study-room-shell-v2026-12-23-5';
+// Study Room Service Worker — URL-string Network-First (fixes navigate fetch TypeError rollback)
+const SW_CACHE_NAME = 'study-room-shell-v2026-12-23-6';
+
+function buildFreshUrl(relativePath) {
+  const u = new URL(relativePath, self.location.href);
+  u.searchParams.set('_sw', String(Date.now()));
+  return u.href;
+}
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
     caches.open(SW_CACHE_NAME)
       .then((cache) =>
-        fetch('./index.html', { cache: 'no-store' })
+        fetch(buildFreshUrl('./index.html'), { cache: 'no-store' })
           .then((res) => {
             if (res && res.ok) return cache.put('./index.html', res.clone());
           })
@@ -43,14 +49,15 @@ self.addEventListener('fetch', (event) => {
   // Never intercept cross-origin requests (Firebase, YouTube, Google Fonts, Dictionary API)
   if (url.origin !== self.location.origin) return;
 
-  // Always bypass cache for version checks
+  // Always bypass cache for version checks (fetch by URL string, never Request+init)
   if (url.pathname.endsWith('/version.json')) {
-    event.respondWith(fetch(req, { cache: 'no-store' }));
+    event.respondWith(fetch(url.href, { cache: 'no-store' }));
     return;
   }
 
-  // Strict Network-First with no-store for HTML / app shell navigation
-  // Prevents closing & reopening the PWA (start_url: ./index.html) from loading a stale HTTP cache entry
+  // HTML / App Shell navigation:
+  // IMPORTANT: Never pass a navigate Request object with an init dict to fetch(req, { cache }),
+  // as Chromium throws TypeError and falls back to stale cache! Always fetch by fresh URL string.
   const isHtmlNav =
     req.mode === 'navigate' ||
     url.pathname.endsWith('/') ||
@@ -58,7 +65,7 @@ self.addEventListener('fetch', (event) => {
 
   if (isHtmlNav) {
     event.respondWith(
-      fetch(req, { cache: 'no-store' })
+      fetch(buildFreshUrl('./index.html'), { cache: 'no-store' })
         .then((res) => {
           if (res && res.ok) {
             const clone = res.clone();
@@ -78,9 +85,9 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Network-First for other same-origin static files (manifest, etc.)
+  // Other same-origin static files (manifest, etc.) — fetch by URL string
   event.respondWith(
-    fetch(req, { cache: 'no-store' })
+    fetch(url.href, { cache: 'no-store' })
       .then((res) => {
         if (res && res.ok) {
           const clone = res.clone();
