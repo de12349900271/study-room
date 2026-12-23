@@ -2,7 +2,7 @@
 <html lang="ko" class="dark">
 <head>
   <!-- PWA App Manifest & Icons -->
-  <link rel="manifest" href="./manifest.json?v=2026.12.23.16" />
+  <link rel="manifest" href="./manifest.json?v=2026.12.23.17" />
   <meta name="theme-color" content="#0B0D11" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black" />
@@ -4596,17 +4596,42 @@
         clearWordLongPressTimer();
       }, { passive: true });
 
-      // Capture-phase contextmenu, selectstart & dragstart blockers so OS Copy/Translate menu NEVER appears on touch/tablet
-      const SUBTITLE_GUARD_SELECTOR = '#scriptPanel, #scriptListContainer, .script-row, #pinnedNowPlayingCard, .selectable-en';
+      // Capture-phase contextmenu, selectstart & dragstart blockers on window, document, and study containers
+      // Blocks Android Chrome PWA's emulated page right-click menu (Reload/Download/Print/Share) on long-press
+      // while leaving input/textarea/buttons completely unaffected.
+      const SUBTITLE_GUARD_SELECTOR = '#videoStageColumn, #pinnedNowPlayingCard, #scriptSideColumn, #scriptPanel, #scriptListContainer, .script-row, .selectable-en';
+      const ALLOW_NATIVE_MENU_SELECTOR = 'input, textarea, select, [contenteditable="true"]';
+
+      const blockTouchContextMenu = (e) => {
+        const targetEl = e.target && e.target.nodeType === 1 ? e.target : (e.target && e.target.parentElement);
+        if (!targetEl || !targetEl.closest) return;
+        if (targetEl.closest(ALLOW_NATIVE_MENU_SELECTOR)) return;
+        if (!targetEl.closest(SUBTITLE_GUARD_SELECTOR)) return;
+
+        const isTouchEvent =
+          e.pointerType === 'touch' ||
+          e.pointerType === 'pen' ||
+          Boolean(e.sourceCapabilities && e.sourceCapabilities.firesTouchEvents) ||
+          isTouchOrTabletInput();
+
+        if (!isTouchEvent) return;
+        e.preventDefault();
+        e.stopPropagation();
+        return false;
+      };
+
+      const captureNonPassive = { capture: true, passive: false };
       ['contextmenu', 'selectstart', 'dragstart'].forEach((evName) => {
-        document.addEventListener(evName, (e) => {
-          if (!isTouchOrTabletInput()) return;
-          const targetEl = e.target && e.target.nodeType === 1 ? e.target : (e.target && e.target.parentElement);
-          if (targetEl && targetEl.closest && targetEl.closest(SUBTITLE_GUARD_SELECTOR)) {
-            e.preventDefault();
-            e.stopPropagation();
-          }
-        }, true);
+        window.addEventListener(evName, blockTouchContextMenu, captureNonPassive);
+        document.addEventListener(evName, blockTouchContextMenu, captureNonPassive);
+      });
+
+      ['videoStageColumn', 'pinnedNowPlayingCard', 'scriptSideColumn', 'scriptPanel', 'scriptListContainer'].forEach((id) => {
+        const el = document.getElementById(id);
+        if (!el) return;
+        el.addEventListener('contextmenu', blockTouchContextMenu, captureNonPassive);
+        el.addEventListener('selectstart', blockTouchContextMenu, captureNonPassive);
+        el.addEventListener('dragstart', blockTouchContextMenu, captureNonPassive);
       });
 
       document.addEventListener('selectionchange', () => {
@@ -4616,7 +4641,7 @@
           if (!sel || sel.isCollapsed) return;
           const node = sel.anchorNode;
           const el = node ? (node.nodeType === 1 ? node : node.parentElement) : null;
-          if (el && el.closest && el.closest(SUBTITLE_GUARD_SELECTOR)) {
+          if (el && el.closest && !el.closest(ALLOW_NATIVE_MENU_SELECTOR) && el.closest(SUBTITLE_GUARD_SELECTOR)) {
             sel.removeAllRanges();
           }
         } catch (err) {}
@@ -5263,7 +5288,7 @@
     }
 
     // ==================== PWA Auto-Update & Cache-Bypass Refresh ====================
-    const APP_VERSION = '2026.12.23.16';
+    const APP_VERSION = '2026.12.23.17';
     const STORAGE_APP_VERSION_KEY = 'dual_sub_room_app_version_v1';
     const STORAGE_SESSION_RELOADED_VER_KEY = 'dual_sub_room_session_reloaded_ver_v1';
     let pwaSwRegistration = null;
