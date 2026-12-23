@@ -500,22 +500,30 @@
       }
     }
 
-    /* Mobile phone optimization (<= 768px): Video + Slim 1-Line Bar + NOW PLAYING fit on first screen */
+    /* Mobile phone optimization (<= 768px): Video + Slim 1-Line Bar + full unclipped NOW PLAYING */
     @media (max-width: 768px) {
       #pinnedNowPlayingCard {
-        padding: 0.45rem 0.65rem !important;
-      }
-      #pinnedNowPlayingCard #pinnedEn {
-        font-size: 14.5px !important;
-        line-height: 1.42 !important;
-      }
-      #pinnedNowPlayingCard #pinnedKo {
-        font-size: 12.5px !important;
-        line-height: 1.44 !important;
+        padding: 0.5rem 0.7rem !important;
+        height: auto !important;
+        max-height: none !important;
+        overflow: visible !important;
       }
       #pinnedNowPlayingBody {
-        max-height: 24dvh;
-        overflow-y: auto;
+        height: auto !important;
+        max-height: none !important;
+        overflow: visible !important;
+      }
+      #pinnedNowPlayingCard #pinnedEn {
+        font-size: 14px !important;
+        line-height: 1.48 !important;
+        padding-top: 2px;
+        padding-bottom: 2px;
+      }
+      #pinnedNowPlayingCard #pinnedKo {
+        font-size: 12px !important;
+        line-height: 1.48 !important;
+        padding-top: 1px;
+        padding-bottom: 2px;
       }
     }
 
@@ -4780,7 +4788,7 @@
     }
 
     // ==================== PWA Auto-Update & Cache-Bypass Refresh ====================
-    const APP_VERSION = '2026.12.23.9';
+    const APP_VERSION = '2026.12.23.10';
     const STORAGE_APP_VERSION_KEY = 'dual_sub_room_app_version_v1';
     const STORAGE_SESSION_RELOADED_VER_KEY = 'dual_sub_room_session_reloaded_ver_v1';
     let pwaSwRegistration = null;
