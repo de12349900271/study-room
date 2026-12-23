@@ -1,5 +1,5 @@
 // Study Room Service Worker — Strict Network-First strategy to prevent stale PWA rollbacks
-const SW_CACHE_NAME = 'study-room-shell-v2026-12-23-4';
+const SW_CACHE_NAME = 'study-room-shell-v2026-12-23-5';
 
 self.addEventListener('install', (event) => {
   event.waitUntil(

@@ -1442,6 +1442,10 @@
     let lastProgressSavedSec = -1;
     let resumeAppliedVideoId = null;
     let pendingResumeSeconds = 0;
+    let activeWatchProgressRef = null;
+    let activeWatchProgressHandler = null;
+    const DEVICE_CLIENT_ID = `dev_${Math.random().toString(36).slice(2, 10)}`;
+    const lastAppliedRemoteUpdatedAt = {};
 
     let activeIndex = 0;
     let selectedVocabOverride = null;
@@ -1592,13 +1596,90 @@
         const lastTime = Math.max(0, Number(entry.lastTime) || 0);
         const duration = Math.max(0, Number(entry.duration) || 0);
         const updatedAt = Math.max(0, Number(entry.updatedAt) || 0);
+        const updatedBy = entry.updatedBy ? String(entry.updatedBy) : '';
         normalized[vid] = {
           lastTime: Math.round(lastTime * 10) / 10,
           duration: Math.round(duration * 10) / 10,
-          updatedAt
+          updatedAt,
+          ...(updatedBy ? { updatedBy } : {})
         };
       });
       return normalized;
+    }
+
+    function isCurrentlyActivelyPlaying() {
+      if (isFallbackPlaying) return true;
+      try {
+        if (isPlayerReady && ytPlayer && typeof ytPlayer.getPlayerState === 'function') {
+          return ytPlayer.getPlayerState() === YT.PlayerState.PLAYING;
+        }
+      } catch (e) {}
+      return false;
+    }
+
+    // Strict updatedAt-wins merge across localStorage and Firebase Realtime Database
+    function mergeRemoteWatchProgressMap(rawRemote) {
+      const updatedVideoIds = [];
+      if (!rawRemote || typeof rawRemote !== 'object') return updatedVideoIds;
+      const remoteProg = normalizeWatchProgressMap(rawRemote);
+      Object.keys(remoteProg).forEach((vid) => {
+        const r = remoteProg[vid];
+        const l = watchProgress[vid];
+        const localUpdatedAt = l ? (Number(l.updatedAt) || 0) : 0;
+        const remoteUpdatedAt = Number(r.updatedAt) || 0;
+        if (!l || remoteUpdatedAt > localUpdatedAt || (remoteUpdatedAt === localUpdatedAt && r.lastTime !== l.lastTime)) {
+          watchProgress[vid] = r;
+          updatedVideoIds.push(vid);
+        }
+      });
+      if (updatedVideoIds.length > 0) {
+        saveWatchProgressLocal();
+      }
+      return updatedVideoIds;
+    }
+
+    // Sync active video player & subtitle line to newer remote progress WITHOUT interrupting playback
+    function applyRemoteProgressToActivePlayer(videoId, options = {}) {
+      const { force = false, silent = false } = options;
+      if (!videoId || videoId !== currentVideoId) return false;
+      const entry = watchProgress[videoId];
+      if (!entry) return false;
+      if (isCurrentlyActivelyPlaying()) return false;
+      if (!force && entry.updatedBy && entry.updatedBy === DEVICE_CLIENT_ID) return false;
+      const entryUpdatedAt = Number(entry.updatedAt) || 0;
+      if (!force && lastAppliedRemoteUpdatedAt[videoId] === entryUpdatedAt) return false;
+
+      const target = getResumeTargetForVideo(videoId);
+      const targetSec = Math.max(0, Number(target.startSeconds) || 0);
+      lastAppliedRemoteUpdatedAt[videoId] = entryUpdatedAt;
+      resumeAppliedVideoId = videoId;
+
+      const diff = Math.abs(targetSec - lastKnownRawTime);
+      if (!force && diff < 1.5) return false;
+
+      fallbackTime = targetSec;
+      lastKnownRawTime = targetSec;
+      pendingResumeSeconds = targetSec;
+      const badge = document.getElementById('currentTimeBadge');
+      if (badge) badge.textContent = formatTime(targetSec);
+      const scrubber = document.getElementById('timeScrubber');
+      if (scrubber) scrubber.value = Math.floor(targetSec);
+
+      syncToTime(targetSec, true);
+
+      if (isPlayerReady && ytPlayer) {
+        try {
+          if (typeof ytPlayer.seekTo === 'function') {
+            ytPlayer.seekTo(Math.floor(targetSec), true);
+            pendingResumeSeconds = 0;
+          }
+        } catch (e) {}
+      }
+
+      if (!silent && target.message) {
+        showToast(target.message);
+      }
+      return true;
     }
 
     function loadWatchProgress() {
@@ -1719,9 +1800,11 @@
       const entry = {
         lastTime: safeTime,
         duration: Math.round(duration * 10) / 10,
-        updatedAt: now
+        updatedAt: now,
+        updatedBy: DEVICE_CLIENT_ID
       };
       watchProgress[videoId] = entry;
+      lastAppliedRemoteUpdatedAt[videoId] = now;
       lastProgressSaveAt = now;
       lastProgressSavedKey = videoId;
       lastProgressSavedSec = safeTime;
@@ -1735,7 +1818,8 @@
         renderVideoLibrary();
       }
 
-      // Lightweight Firebase write: only write AFTER initial Firebase snapshot hydrated watchProgress
+      // Lightweight Firebase write: common shared path studyRoom/watchProgress/{videoId}
+      // (Respects existing studyRoom RTDB security rules without causing PERMISSION_DENIED)
       if (syncCloud && hasLoadedRemoteWatchProgress && cloudDb && !isApplyingRemote && !cloudPermissionDenied) {
         try {
           cloudDb.ref(`studyRoom/watchProgress/${videoId}`).set(entry).catch((err) => {
@@ -3990,9 +4074,70 @@
       } catch (e) {}
     }
 
+    function detachWatchProgressListener() {
+      if (activeWatchProgressRef && activeWatchProgressHandler) {
+        try { activeWatchProgressRef.off('value', activeWatchProgressHandler); } catch (e) {}
+      }
+      activeWatchProgressRef = null;
+      activeWatchProgressHandler = null;
+    }
+
+    function attachWatchProgressListener() {
+      if (!cloudDb) return;
+      detachWatchProgressListener();
+      const progressRef = cloudDb.ref('studyRoom/watchProgress');
+      const onProgress = (snapshot) => {
+        const val = snapshot.val();
+        hasLoadedRemoteWatchProgress = true;
+        if (!val || typeof val !== 'object') return;
+        const updatedIds = mergeRemoteWatchProgressMap(val);
+        if (updatedIds.length === 0) return;
+
+        updateActiveVideoProgressUI();
+        renderVideoSwitcher();
+        const libModal = document.getElementById('videoLibraryModal');
+        if (libModal && !libModal.classList.contains('hidden')) {
+          renderVideoLibrary();
+        }
+        if (updatedIds.includes(currentVideoId) && !isCurrentlyActivelyPlaying()) {
+          applyRemoteProgressToActivePlayer(currentVideoId, { force: false, silent: false });
+        }
+      };
+      activeWatchProgressRef = progressRef;
+      activeWatchProgressHandler = onProgress;
+      progressRef.on('value', onProgress, () => {});
+    }
+
+    function pullLatestWatchProgressNow(videoId) {
+      if (!cloudDb || cloudPermissionDenied) return Promise.resolve(false);
+      const targetVid = videoId || currentVideoId;
+      const refPath = targetVid ? `studyRoom/watchProgress/${targetVid}` : 'studyRoom/watchProgress';
+      return cloudDb.ref(refPath).once('value').then((snap) => {
+        const val = snap.val();
+        hasLoadedRemoteWatchProgress = true;
+        if (!val || typeof val !== 'object') return false;
+        const rawMap = targetVid ? { [targetVid]: val } : val;
+        const updatedIds = mergeRemoteWatchProgressMap(rawMap);
+        if (updatedIds.length > 0) {
+          updateActiveVideoProgressUI();
+          renderVideoSwitcher();
+          const libModal = document.getElementById('videoLibraryModal');
+          if (libModal && !libModal.classList.contains('hidden')) {
+            renderVideoLibrary();
+          }
+          if (updatedIds.includes(currentVideoId) && !isCurrentlyActivelyPlaying()) {
+            applyRemoteProgressToActivePlayer(currentVideoId, { force: false, silent: false });
+          }
+          return true;
+        }
+        return false;
+      }).catch(() => false);
+    }
+
     function attachRoomListener() {
       if (!cloudDb) return;
       detachRoomListener();
+      detachWatchProgressListener();
       cloudPermissionDenied = false;
 
       const roomRef = cloudDb.ref('studyRoom');
@@ -4028,16 +4173,9 @@
             bookmarkedSentences = {};
             localStorage.setItem(STORAGE_BOOKMARKS_KEY, JSON.stringify(bookmarkedSentences));
           }
+          let updatedProgressIds = [];
           if (data.watchProgress && typeof data.watchProgress === 'object') {
-            const remoteProg = normalizeWatchProgressMap(data.watchProgress);
-            Object.keys(remoteProg).forEach((vid) => {
-              const r = remoteProg[vid];
-              const l = watchProgress[vid];
-              if (!l || r.updatedAt >= l.updatedAt) {
-                watchProgress[vid] = r;
-              }
-            });
-            saveWatchProgressLocal();
+            updatedProgressIds = mergeRemoteWatchProgressMap(data.watchProgress);
           }
           hasLoadedRemoteWatchProgress = true;
 
@@ -4061,16 +4199,27 @@
           lastRemoteActiveVideoId = data.activeVideoId || null;
 
           const videoChanged = resolvedTargetId !== currentVideoId;
-          const shouldAutoResumeOnFirstSync = isFirstRemoteSync && lastKnownRawTime < 2 && resumeAppliedVideoId !== resolvedTargetId;
+          const remoteProgressUpdatedForCurrent = updatedProgressIds.includes(resolvedTargetId);
+          // FIX: Do NOT gate on lastKnownRawTime < 2 (which stayed 30s from stale localStorage on Tablet!).
+          // If Firebase has a newer updatedAt for this video and we are not actively playing, always jump to it.
+          const shouldSyncRemoteResume = (
+            (isFirstRemoteSync && !isCurrentlyActivelyPlaying()) ||
+            (remoteProgressUpdatedForCurrent && !isCurrentlyActivelyPlaying())
+          );
+
           applyCurrentVideo(resolvedTargetId, {
             persistLocal: true,
             persistCloud: false,
-            resetPlayback: videoChanged || shouldAutoResumeOnFirstSync,
+            resetPlayback: videoChanged,
             autoplay: false,
             forcePlayer: isFirstRemoteSync || videoChanged,
-            applyResume: shouldAutoResumeOnFirstSync || videoChanged,
+            applyResume: shouldSyncRemoteResume || videoChanged,
             skipSavePrevious: isFirstRemoteSync
           });
+
+          if (shouldSyncRemoteResume && !videoChanged) {
+            applyRemoteProgressToActivePlayer(resolvedTargetId, { force: true, silent: !remoteProgressUpdatedForCurrent && lastKnownRawTime > 1 });
+          }
 
           updateActiveVideoProgressUI();
           updateBookmarkFilterUI();
@@ -4100,6 +4249,8 @@
         }
         renderAuthModalState();
       });
+
+      attachWatchProgressListener();
     }
 
     function initAuthEvents() {
@@ -4247,7 +4398,7 @@
     }
 
     // ==================== PWA Auto-Update & Cache-Bypass Refresh ====================
-    const APP_VERSION = '2026.12.23.4';
+    const APP_VERSION = '2026.12.23.5';
     const STORAGE_APP_VERSION_KEY = 'dual_sub_room_app_version_v1';
     const STORAGE_PENDING_UPDATE_VERSION_KEY = 'dual_sub_room_pending_update_v1';
     let pwaSwRegistration = null;
@@ -4463,19 +4614,24 @@
         }).catch(() => {});
       }
 
-      // Check for updates on startup, resume from background, network reconnect, and every 5 minutes
+      // Check for updates & pull latest cross-device watchProgress on startup, resume, reconnect, and every 5 minutes
       setTimeout(() => checkAppUpdate({ silent: true }), 1500);
       document.addEventListener('visibilitychange', () => {
         if (document.visibilityState === 'visible') {
           checkAppUpdate({ silent: true });
+          pullLatestWatchProgressNow(currentVideoId);
           if (pwaSwRegistration) pwaSwRegistration.update().catch(() => {});
         }
       });
       window.addEventListener('pageshow', (e) => {
-        if (e.persisted) checkAppUpdate({ silent: true });
+        if (e.persisted) {
+          checkAppUpdate({ silent: true });
+          pullLatestWatchProgressNow(currentVideoId);
+        }
       });
       window.addEventListener('online', () => {
         checkAppUpdate({ silent: true });
+        pullLatestWatchProgressNow(currentVideoId);
         if (pwaSwRegistration) pwaSwRegistration.update().catch(() => {});
       });
       setInterval(() => {
