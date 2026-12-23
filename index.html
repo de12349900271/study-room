@@ -2,7 +2,7 @@
 <html lang="ko" class="dark">
 <head>
   <!-- PWA App Manifest & Icons -->
-  <link rel="manifest" href="./manifest.json" />
+  <link rel="manifest" href="./manifest.json?v=2026.12.23.16" />
   <meta name="theme-color" content="#0B0D11" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black" />
@@ -631,9 +631,10 @@
       }
     }
 
-    /* Touch Devices (Phone, Galaxy Tablet incl. S-Pen, iOS Safari, Samsung Internet):
+    /* Touch Devices (Phone, Galaxy Tablet incl. Desktop Mode & S-Pen, iOS Safari, Samsung Internet):
        Completely block native long-press text selection, copy/translate callout menu, and tap highlight */
     @media (any-pointer: coarse), (hover: none) {
+      #scriptPanel,
       #scriptListContainer,
       .script-row,
       #pinnedNowPlayingCard,
@@ -647,7 +648,24 @@
         -webkit-user-select: none !important;
         -webkit-touch-callout: none !important;
         -webkit-tap-highlight-color: transparent !important;
+        touch-action: manipulation;
       }
+    }
+    body.touch-device-active #scriptPanel,
+    body.touch-device-active #scriptListContainer,
+    body.touch-device-active .script-row,
+    body.touch-device-active #pinnedNowPlayingCard,
+    body.touch-device-active #pinnedNowPlayingBody,
+    body.touch-device-active .selectable-en,
+    body.touch-device-active .selectable-en *,
+    body.touch-device-active .karaoke-word,
+    body.touch-device-active .word-token,
+    body.touch-device-active .inline-vocab-pill {
+      user-select: none !important;
+      -webkit-user-select: none !important;
+      -webkit-touch-callout: none !important;
+      -webkit-tap-highlight-color: transparent !important;
+      touch-action: manipulation;
     }
   </style>
 
@@ -4481,20 +4499,42 @@
       });
 
       // Touch Device Long Press (450ms hold -> open mini-dictionary WITHOUT jumping video; 10px move cancels)
+      // Works reliably even on Galaxy Tablets running in Desktop Mode!
       let lastTouchInteractionAt = 0;
-      const isCoarseTouchDevice = () => {
+      let isLastPointerMouse = false;
+      const hasTouchHardware = Boolean(('ontouchstart' in window) || (navigator.maxTouchPoints && navigator.maxTouchPoints > 0));
+      if (hasTouchHardware) {
+        document.body.classList.add('touch-device-active');
+      }
+
+      const markTouchInputActive = () => {
+        lastTouchInteractionAt = Date.now();
+        isLastPointerMouse = false;
+        document.body.classList.add('touch-device-active');
+      };
+
+      const isTouchOrTabletInput = () => {
+        if (Date.now() - lastTouchInteractionAt < 4000) return true;
+        if (isLastPointerMouse) return false;
+        if (document.body.classList.contains('touch-device-active')) return true;
         try {
-          return Boolean(
-            (Date.now() - lastTouchInteractionAt < 2500) ||
-            (window.matchMedia && window.matchMedia('(any-pointer: coarse), (hover: none)').matches)
-          );
+          return Boolean(window.matchMedia && window.matchMedia('(any-pointer: coarse), (hover: none)').matches);
         } catch (e) {
-          return Date.now() - lastTouchInteractionAt < 2500;
+          return false;
         }
       };
 
+      document.addEventListener('pointerdown', (e) => {
+        if (e.pointerType === 'touch' || e.pointerType === 'pen') {
+          markTouchInputActive();
+        } else if (e.pointerType === 'mouse') {
+          isLastPointerMouse = true;
+          document.body.classList.remove('touch-device-active');
+        }
+      }, true);
+
       document.addEventListener('touchstart', (e) => {
-        lastTouchInteractionAt = Date.now();
+        markTouchInputActive();
         if (!e.touches || e.touches.length !== 1) {
           clearWordLongPressTimer();
           return;
@@ -4556,24 +4596,31 @@
         clearWordLongPressTimer();
       }, { passive: true });
 
-      // Capture-phase contextmenu & selectstart blockers so OS Copy/Translate menu NEVER overlaps tooltip
-      document.addEventListener('contextmenu', (e) => {
-        if (!isCoarseTouchDevice()) return;
-        const inSubtitle = e.target && e.target.closest && e.target.closest('.selectable-en, .script-row, #pinnedNowPlayingCard');
-        if (inSubtitle) {
-          e.preventDefault();
-          e.stopPropagation();
-        }
-      }, true);
+      // Capture-phase contextmenu, selectstart & dragstart blockers so OS Copy/Translate menu NEVER appears on touch/tablet
+      const SUBTITLE_GUARD_SELECTOR = '#scriptPanel, #scriptListContainer, .script-row, #pinnedNowPlayingCard, .selectable-en';
+      ['contextmenu', 'selectstart', 'dragstart'].forEach((evName) => {
+        document.addEventListener(evName, (e) => {
+          if (!isTouchOrTabletInput()) return;
+          const targetEl = e.target && e.target.nodeType === 1 ? e.target : (e.target && e.target.parentElement);
+          if (targetEl && targetEl.closest && targetEl.closest(SUBTITLE_GUARD_SELECTOR)) {
+            e.preventDefault();
+            e.stopPropagation();
+          }
+        }, true);
+      });
 
-      document.addEventListener('selectstart', (e) => {
-        if (!isCoarseTouchDevice()) return;
-        const inSubtitle = e.target && e.target.closest && e.target.closest('.selectable-en, .script-row, #pinnedNowPlayingCard');
-        if (inSubtitle) {
-          e.preventDefault();
-          e.stopPropagation();
-        }
-      }, true);
+      document.addEventListener('selectionchange', () => {
+        if (Date.now() - lastTouchInteractionAt > 1800) return;
+        try {
+          const sel = window.getSelection();
+          if (!sel || sel.isCollapsed) return;
+          const node = sel.anchorNode;
+          const el = node ? (node.nodeType === 1 ? node : node.parentElement) : null;
+          if (el && el.closest && el.closest(SUBTITLE_GUARD_SELECTOR)) {
+            sel.removeAllRanges();
+          }
+        } catch (err) {}
+      });
 
       const selCopyBtn = document.getElementById('selCopyBtn');
       if (selCopyBtn) {
@@ -5216,7 +5263,7 @@
     }
 
     // ==================== PWA Auto-Update & Cache-Bypass Refresh ====================
-    const APP_VERSION = '2026.12.23.15';
+    const APP_VERSION = '2026.12.23.16';
     const STORAGE_APP_VERSION_KEY = 'dual_sub_room_app_version_v1';
     const STORAGE_SESSION_RELOADED_VER_KEY = 'dual_sub_room_session_reloaded_ver_v1';
     let pwaSwRegistration = null;
@@ -5394,7 +5441,7 @@
           window.location.hostname === '127.0.0.1');
 
       if (canRegisterSw) {
-        navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' }).then((reg) => {
+        navigator.serviceWorker.register(`./sw.js?v=${APP_VERSION}`, { updateViaCache: 'none' }).then((reg) => {
           pwaSwRegistration = reg;
         }).catch(() => {});
       }
