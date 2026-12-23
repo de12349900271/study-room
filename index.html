@@ -1436,6 +1436,7 @@
     let savedVocab = loadSavedVocab();
     let bookmarkedSentences = loadBookmarkedSentences();
     let watchProgress = loadWatchProgress();
+    let hasLoadedRemoteWatchProgress = false;
     let lastProgressSaveAt = 0;
     let lastProgressSavedKey = '';
     let lastProgressSavedSec = -1;
@@ -1675,10 +1676,17 @@
     }
 
     function saveWatchProgressForVideo(videoId, rawTime, options = {}) {
-      const { force = false, markComplete = false, durationOverride = 0, syncCloud = true } = options;
+      const { force = false, markComplete = false, durationOverride = 0, syncCloud = true, allowResetZero = false } = options;
       if (!videoId) return false;
       const vObj = videos.find(x => x.videoId === videoId);
       if (!vObj) return false;
+
+      const prev = watchProgress[videoId];
+
+      // Guard: never overwrite remote/saved progress with initial default 0 before Firebase hydrates
+      if (!hasLoadedRemoteWatchProgress && !markComplete && !allowResetZero) {
+        if ((Number(rawTime) || 0) < 1) return false;
+      }
 
       const duration = Math.max(
         0,
@@ -1692,8 +1700,12 @@
       }
       safeTime = Math.round(safeTime * 10) / 10;
 
+      // Guard: do not clobber a saved non-zero position with 0 unless explicitly allowed
+      if (!allowResetZero && !markComplete && safeTime < 1 && prev && prev.lastTime >= 1) {
+        return false;
+      }
+
       const now = Date.now();
-      const prev = watchProgress[videoId];
       const sameVideo = lastProgressSavedKey === videoId;
 
       if (!force) {
@@ -1723,8 +1735,8 @@
         renderVideoLibrary();
       }
 
-      // Lightweight Firebase write: only update studyRoom/watchProgress/{videoId}
-      if (syncCloud && cloudDb && !isApplyingRemote && !cloudPermissionDenied) {
+      // Lightweight Firebase write: only write AFTER initial Firebase snapshot hydrated watchProgress
+      if (syncCloud && hasLoadedRemoteWatchProgress && cloudDb && !isApplyingRemote && !cloudPermissionDenied) {
         try {
           cloudDb.ref(`studyRoom/watchProgress/${videoId}`).set(entry).catch((err) => {
             if (isPermissionDeniedError(err)) {
@@ -2598,12 +2610,14 @@
       let resumeStartSeconds = 0;
       let resumeMessage = '';
       if (resetPlayback || videoChanged || applyResume) {
-        const shouldResume = (applyResume || videoChanged || resetPlayback) && resumeAppliedVideoId !== resolvedId;
+        const shouldResume = (applyResume || videoChanged || resetPlayback) && (resumeAppliedVideoId !== resolvedId || !hasLoadedRemoteWatchProgress);
         if (shouldResume) {
           const target = getResumeTargetForVideo(resolvedId);
           resumeStartSeconds = target.startSeconds || 0;
           resumeMessage = target.message || '';
-          resumeAppliedVideoId = resolvedId;
+          if (hasLoadedRemoteWatchProgress) {
+            resumeAppliedVideoId = resolvedId;
+          }
           pendingResumeSeconds = resumeStartSeconds;
         }
       }
@@ -3987,6 +4001,7 @@
         cloudPermissionDenied = false;
         const data = snapshot.val();
         if (!data) {
+          hasLoadedRemoteWatchProgress = true;
           // Cloud is empty -> upload current local data as the initial source
           if (videos && videos.length > 0) {
             pushStateToCloud(false);
@@ -4024,6 +4039,7 @@
             });
             saveWatchProgressLocal();
           }
+          hasLoadedRemoteWatchProgress = true;
 
           let resolvedTargetId;
           if (!hasCompletedInitialRemoteSync) {
@@ -4045,13 +4061,14 @@
           lastRemoteActiveVideoId = data.activeVideoId || null;
 
           const videoChanged = resolvedTargetId !== currentVideoId;
+          const shouldAutoResumeOnFirstSync = isFirstRemoteSync && lastKnownRawTime < 2 && resumeAppliedVideoId !== resolvedTargetId;
           applyCurrentVideo(resolvedTargetId, {
             persistLocal: true,
             persistCloud: false,
-            resetPlayback: videoChanged,
+            resetPlayback: videoChanged || shouldAutoResumeOnFirstSync,
             autoplay: false,
             forcePlayer: isFirstRemoteSync || videoChanged,
-            applyResume: isFirstRemoteSync || videoChanged,
+            applyResume: shouldAutoResumeOnFirstSync || videoChanged,
             skipSavePrevious: isFirstRemoteSync
           });
 
@@ -4230,10 +4247,39 @@
     }
 
     // ==================== PWA Auto-Update & Cache-Bypass Refresh ====================
-    const APP_VERSION = '2026.12.23.3';
+    const APP_VERSION = '2026.12.23.4';
+    const STORAGE_APP_VERSION_KEY = 'dual_sub_room_app_version_v1';
+    const STORAGE_PENDING_UPDATE_VERSION_KEY = 'dual_sub_room_pending_update_v1';
     let pwaSwRegistration = null;
     let detectedRemoteVersion = null;
     let pwaUpdateDismissedFor = null;
+    let isForceRefreshingApp = false;
+
+    function compareAppVersions(a, b) {
+      const pa = String(a || '').split('.').map(n => parseInt(n, 10) || 0);
+      const pb = String(b || '').split('.').map(n => parseInt(n, 10) || 0);
+      const len = Math.max(pa.length, pb.length);
+      for (let i = 0; i < len; i++) {
+        const na = pa[i] || 0;
+        const nb = pb[i] || 0;
+        if (na > nb) return 1;
+        if (na < nb) return -1;
+      }
+      return 0;
+    }
+
+    function readStoredAppVersion() {
+      try {
+        return (localStorage.getItem(STORAGE_APP_VERSION_KEY) || '').trim();
+      } catch (e) { return ''; }
+    }
+
+    function persistAppliedAppVersion(version) {
+      try {
+        if (version) localStorage.setItem(STORAGE_APP_VERSION_KEY, String(version).trim());
+        localStorage.removeItem(STORAGE_PENDING_UPDATE_VERSION_KEY);
+      } catch (e) {}
+    }
 
     function cleanupVersionQueryParam() {
       try {
@@ -4246,16 +4292,19 @@
     }
 
     function showPwaUpdateBanner(remoteVersion, notes) {
-      if (remoteVersion && pwaUpdateDismissedFor === remoteVersion) return;
-      detectedRemoteVersion = remoteVersion || detectedRemoteVersion || String(Date.now());
+      const ver = String(remoteVersion || '').trim();
+      // Never show a generic banner without a newer concrete version (prevents false-positive loops)
+      if (!ver) return;
+      if (compareAppVersions(ver, APP_VERSION) <= 0) return;
+      if (pwaUpdateDismissedFor === ver) return;
+      detectedRemoteVersion = ver;
       const banner = document.getElementById('pwaUpdateBanner');
       const textEl = document.getElementById('pwaUpdateBannerText');
       if (!banner) return;
       if (textEl) {
-        const verLabel = remoteVersion ? `v${remoteVersion}` : '최신 버전';
         textEl.textContent = notes
-          ? `새 버전(${verLabel}) · ${notes}`
-          : `새 버전(${verLabel}) 준비됨! 바로 업데이트하세요.`;
+          ? `새 버전(v${ver}) · ${notes}`
+          : `새 버전(v${ver}) 준비됨! 바로 업데이트하세요.`;
       }
       banner.classList.remove('hidden');
     }
@@ -4266,26 +4315,68 @@
       if (detectedRemoteVersion) pwaUpdateDismissedFor = detectedRemoteVersion;
     }
 
+    function waitForSwControllerChange(timeoutMs = 1500) {
+      if (!('serviceWorker' in navigator)) return Promise.resolve();
+      return new Promise((resolve) => {
+        let settled = false;
+        const done = () => {
+          if (settled) return;
+          settled = true;
+          resolve();
+        };
+        const timer = setTimeout(done, timeoutMs);
+        navigator.serviceWorker.addEventListener('controllerchange', () => {
+          clearTimeout(timer);
+          done();
+        }, { once: true });
+      });
+    }
+
     async function forceRefreshApp(targetVersion) {
-      showToast('🔄 최신 버전으로 새로고침 중...');
+      if (isForceRefreshingApp) return;
+      isForceRefreshingApp = true;
+      showToast('🔄 최신 버전으로 업데이트 중...');
+
+      const nextVer = String(targetVersion || APP_VERSION).trim();
+      try {
+        localStorage.setItem(STORAGE_PENDING_UPDATE_VERSION_KEY, nextVer);
+      } catch (e) {}
+
+      // 1) Update Service Worker & promote waiting worker BEFORE reloading
+      try {
+        if (pwaSwRegistration) {
+          await pwaSwRegistration.update().catch(() => {});
+          if (pwaSwRegistration.waiting) {
+            const ctrlPromise = waitForSwControllerChange(1500);
+            pwaSwRegistration.waiting.postMessage({ type: 'SKIP_WAITING' });
+            await ctrlPromise;
+          } else if (pwaSwRegistration.installing) {
+            await new Promise((resolve) => {
+              const worker = pwaSwRegistration.installing;
+              const timer = setTimeout(resolve, 1500);
+              worker.addEventListener('statechange', () => {
+                if (worker.state === 'activated' || worker.state === 'redundant') {
+                  clearTimeout(timer);
+                  resolve();
+                }
+              });
+            });
+          }
+        }
+      } catch (e) {}
+
+      // 2) Clear stale caches so the next load fetches strictly fresh HTML
       try {
         if ('caches' in window) {
           const keys = await caches.keys();
           await Promise.all(keys.map((k) => caches.delete(k)));
         }
       } catch (e) {}
-      try {
-        if (pwaSwRegistration) {
-          if (pwaSwRegistration.waiting) {
-            pwaSwRegistration.waiting.postMessage({ type: 'SKIP_WAITING' });
-          }
-          await pwaSwRegistration.update();
-        }
-      } catch (e) {}
+
+      // 3) Reload with a unique cache-busting query param
       try {
         const url = new URL(window.location.href);
-        const bustToken = targetVersion ? `${targetVersion}-${Date.now()}` : String(Date.now());
-        url.searchParams.set('_v', bustToken);
+        url.searchParams.set('_v', `${nextVer}-${Date.now()}`);
         window.location.replace(url.toString());
       } catch (e) {
         window.location.reload();
@@ -4300,10 +4391,14 @@
         if (!res.ok) return { hasUpdate: false };
         const data = await res.json();
         const remoteVersion = data && data.version ? String(data.version).trim() : '';
-        if (remoteVersion && remoteVersion !== APP_VERSION) {
+        if (remoteVersion && compareAppVersions(remoteVersion, APP_VERSION) > 0) {
           showPwaUpdateBanner(remoteVersion, data.notes || '');
           return { hasUpdate: true, version: remoteVersion };
         }
+        // We are already on the latest (or newer) version — persist it & hide any stale banner
+        persistAppliedAppVersion(APP_VERSION);
+        const banner = document.getElementById('pwaUpdateBanner');
+        if (banner) banner.classList.add('hidden');
         if (!silent) {
           showToast(`✅ 최신 버전(v${APP_VERSION})을 사용 중이에요!`);
         }
@@ -4316,18 +4411,28 @@
     function initPwaAutoUpdater() {
       cleanupVersionQueryParam();
 
+      // Record currently running APP_VERSION as applied in localStorage
+      const storedVer = readStoredAppVersion();
+      if (!storedVer || compareAppVersions(APP_VERSION, storedVer) >= 0) {
+        persistAppliedAppVersion(APP_VERSION);
+      }
+
       const refreshBtn = document.getElementById('pwaRefreshBtn');
       const updateNowBtn = document.getElementById('pwaUpdateNowBtn');
       const dismissBtn = document.getElementById('pwaUpdateDismissBtn');
 
       if (refreshBtn) {
         refreshBtn.addEventListener('click', async () => {
-          const result = await checkAppUpdate({ silent: true });
-          await forceRefreshApp(result.version || APP_VERSION);
+          const result = await checkAppUpdate({ silent: false });
+          if (result.hasUpdate) {
+            await forceRefreshApp(result.version);
+          } else {
+            await forceRefreshApp(APP_VERSION);
+          }
         });
       }
       if (updateNowBtn) {
-        updateNowBtn.addEventListener('click', () => forceRefreshApp(detectedRemoteVersion || String(Date.now())));
+        updateNowBtn.addEventListener('click', () => forceRefreshApp(detectedRemoteVersion || APP_VERSION));
       }
       if (dismissBtn) {
         dismissBtn.addEventListener('click', hidePwaUpdateBanner);
@@ -4342,14 +4447,16 @@
       if (canRegisterSw) {
         navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' }).then((reg) => {
           pwaSwRegistration = reg;
+          if (reg.waiting) {
+            reg.waiting.postMessage({ type: 'SKIP_WAITING' });
+          }
           reg.addEventListener('updatefound', () => {
             const newWorker = reg.installing;
             if (!newWorker) return;
             newWorker.addEventListener('statechange', () => {
               if (newWorker.state === 'installed' && navigator.serviceWorker.controller) {
-                checkAppUpdate({ silent: true }).then((res) => {
-                  if (!res.hasUpdate) showPwaUpdateBanner(null, '');
-                });
+                // Only show the banner if version.json actually reports a strictly newer version
+                checkAppUpdate({ silent: true });
               }
             });
           });

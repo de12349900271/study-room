@@ -1,19 +1,31 @@
-// Study Room Service Worker — Network-First strategy so PWA always receives the latest index.html
-const SW_CACHE_NAME = 'study-room-shell-v2026-12-23-3';
+// Study Room Service Worker — Strict Network-First strategy to prevent stale PWA rollbacks
+const SW_CACHE_NAME = 'study-room-shell-v2026-12-23-4';
 
 self.addEventListener('install', (event) => {
-  self.skipWaiting();
+  event.waitUntil(
+    caches.open(SW_CACHE_NAME)
+      .then((cache) =>
+        fetch('./index.html', { cache: 'no-store' })
+          .then((res) => {
+            if (res && res.ok) return cache.put('./index.html', res.clone());
+          })
+          .catch(() => {})
+      )
+      .then(() => self.skipWaiting())
+  );
 });
 
 self.addEventListener('activate', (event) => {
   event.waitUntil(
-    caches.keys().then((keys) =>
-      Promise.all(
-        keys
-          .filter((key) => key !== SW_CACHE_NAME)
-          .map((key) => caches.delete(key))
+    caches.keys()
+      .then((keys) =>
+        Promise.all(
+          keys
+            .filter((key) => key !== SW_CACHE_NAME)
+            .map((key) => caches.delete(key))
+        )
       )
-    ).then(() => self.clients.claim())
+      .then(() => self.clients.claim())
   );
 });
 
@@ -37,35 +49,46 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Network-First for HTML / app shell navigation so updates apply immediately when online
+  // Strict Network-First with no-store for HTML / app shell navigation
+  // Prevents closing & reopening the PWA (start_url: ./index.html) from loading a stale HTTP cache entry
   const isHtmlNav =
     req.mode === 'navigate' ||
     url.pathname.endsWith('/') ||
     url.pathname.endsWith('/index.html');
 
   if (isHtmlNav) {
-    const cacheMode = (url.searchParams.has('_v') || url.searchParams.has('_t')) ? 'no-store' : 'no-cache';
     event.respondWith(
-      fetch(req, { cache: cacheMode })
+      fetch(req, { cache: 'no-store' })
         .then((res) => {
           if (res && res.ok) {
             const clone = res.clone();
-            caches.open(SW_CACHE_NAME).then((cache) => cache.put('./index.html', clone)).catch(() => {});
+            event.waitUntil(
+              caches.open(SW_CACHE_NAME)
+                .then((cache) => cache.put('./index.html', clone))
+                .catch(() => {})
+            );
           }
           return res;
         })
-        .catch(() => caches.match('./index.html').then((cached) => cached || caches.match(req)))
+        .catch(() =>
+          caches.match('./index.html', { ignoreSearch: true })
+            .then((cached) => cached || caches.match(req, { ignoreSearch: true }))
+        )
     );
     return;
   }
 
   // Network-First for other same-origin static files (manifest, etc.)
   event.respondWith(
-    fetch(req, { cache: 'no-cache' })
+    fetch(req, { cache: 'no-store' })
       .then((res) => {
         if (res && res.ok) {
           const clone = res.clone();
-          caches.open(SW_CACHE_NAME).then((cache) => cache.put(req, clone)).catch(() => {});
+          event.waitUntil(
+            caches.open(SW_CACHE_NAME)
+              .then((cache) => cache.put(req, clone))
+              .catch(() => {})
+          );
         }
         return res;
       })
