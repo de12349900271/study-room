@@ -1,216 +1,430 @@
 <!DOCTYPE html>
-<html lang="ko">
+<html lang="ko" class="dark">
 <head>
-    <!-- PWA App Manifest & Icons -->
+  <!-- PWA App Manifest & Icons -->
   <link rel="manifest" href="./manifest.json" />
-  <meta name="theme-color" content="#FFFDF9" />
+  <meta name="theme-color" content="#0B0D11" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
-  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <link rel="apple-touch-icon" href="https://cdn-icons-png.flaticon.com/512/3898/3898082.png" />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%2312151C'/%3E%3Cpath d='M7 22v-5a9 9 0 0 1 18 0v5' fill='none' stroke='%23F5C451' stroke-width='2.4' stroke-linecap='round'/%3E%3Crect x='6' y='18' width='4' height='7' rx='2' fill='%23F5C451'/%3E%3Crect x='22' y='18' width='4' height='7' rx='2' fill='%23F5C451'/%3E%3C/svg%3E" />
 
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>나만의 유튜브 이중 자막 공부방</title>
-  <!-- Tailwind CSS CDN -->
-  <script src="https://cdn.tailwindcss.com"></script>
-  <!-- Google Fonts: Inter & Noto Sans KR -->
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="description" content="유튜브 실시간 단어 싱크(코노 하이라이트)와 문맥 번역, 단어장을 결합한 프리미엄 영어 학습 스튜디오" />
+  <title>Study Room · 유튜브 이중 자막 스튜디오</title>
+  <!-- Google Fonts: Plus Jakarta Sans, Inter, Noto Sans KR, JetBrains Mono -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+KR:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600;700&family=Noto+Sans+KR:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet" />
 
-  <script>
-    // Custom spring-light pastel theme tokens
-    tailwind.config = {
-      theme: {
-        extend: {
-          colors: {
-            cream: '#FFFDF9',
-            butterSoft: '#FFF3C4',
-            butter: '#FDE68A',
-            skySoft: '#E0F2FE',
-            skyAccent: '#38BDF8',
-            skyDark: '#0284C7',
-            mintSoft: '#DCFCE7',
-            mintAccent: '#16A34A',
-            coralSoft: '#FFE4E6',
-            coralAccent: '#FB7185',
-            espresso: '#292524',
-            slateWarm: '#57534E',
-            borderWarm: '#EFEAE0',
-          },
-          fontFamily: {
-            sans: ['Inter', 'Noto Sans KR', 'sans-serif'],
-          },
-        },
-      },
-    };
-  </script>
+  <style id="studio-utilities">*,:after,:before{--tw-border-spacing-x:0;--tw-border-spacing-y:0;--tw-translate-x:0;--tw-translate-y:0;--tw-rotate:0;--tw-skew-x:0;--tw-skew-y:0;--tw-scale-x:1;--tw-scale-y:1;--tw-pan-x: ;--tw-pan-y: ;--tw-pinch-zoom: ;--tw-scroll-snap-strictness:proximity;--tw-gradient-from-position: ;--tw-gradient-via-position: ;--tw-gradient-to-position: ;--tw-ordinal: ;--tw-slashed-zero: ;--tw-numeric-figure: ;--tw-numeric-spacing: ;--tw-numeric-fraction: ;--tw-ring-inset: ;--tw-ring-offset-width:0px;--tw-ring-offset-color:#fff;--tw-ring-color:rgba(59,130,246,.5);--tw-ring-offset-shadow:0 0 #0000;--tw-ring-shadow:0 0 #0000;--tw-shadow:0 0 #0000;--tw-shadow-colored:0 0 #0000;--tw-blur: ;--tw-brightness: ;--tw-contrast: ;--tw-grayscale: ;--tw-hue-rotate: ;--tw-invert: ;--tw-saturate: ;--tw-sepia: ;--tw-drop-shadow: ;--tw-backdrop-blur: ;--tw-backdrop-brightness: ;--tw-backdrop-contrast: ;--tw-backdrop-grayscale: ;--tw-backdrop-hue-rotate: ;--tw-backdrop-invert: ;--tw-backdrop-opacity: ;--tw-backdrop-saturate: ;--tw-backdrop-sepia: ;--tw-contain-size: ;--tw-contain-layout: ;--tw-contain-paint: ;--tw-contain-style: }::backdrop{--tw-border-spacing-x:0;--tw-border-spacing-y:0;--tw-translate-x:0;--tw-translate-y:0;--tw-rotate:0;--tw-skew-x:0;--tw-skew-y:0;--tw-scale-x:1;--tw-scale-y:1;--tw-pan-x: ;--tw-pan-y: ;--tw-pinch-zoom: ;--tw-scroll-snap-strictness:proximity;--tw-gradient-from-position: ;--tw-gradient-via-position: ;--tw-gradient-to-position: ;--tw-ordinal: ;--tw-slashed-zero: ;--tw-numeric-figure: ;--tw-numeric-spacing: ;--tw-numeric-fraction: ;--tw-ring-inset: ;--tw-ring-offset-width:0px;--tw-ring-offset-color:#fff;--tw-ring-color:rgba(59,130,246,.5);--tw-ring-offset-shadow:0 0 #0000;--tw-ring-shadow:0 0 #0000;--tw-shadow:0 0 #0000;--tw-shadow-colored:0 0 #0000;--tw-blur: ;--tw-brightness: ;--tw-contrast: ;--tw-grayscale: ;--tw-hue-rotate: ;--tw-invert: ;--tw-saturate: ;--tw-sepia: ;--tw-drop-shadow: ;--tw-backdrop-blur: ;--tw-backdrop-brightness: ;--tw-backdrop-contrast: ;--tw-backdrop-grayscale: ;--tw-backdrop-hue-rotate: ;--tw-backdrop-invert: ;--tw-backdrop-opacity: ;--tw-backdrop-saturate: ;--tw-backdrop-sepia: ;--tw-contain-size: ;--tw-contain-layout: ;--tw-contain-paint: ;--tw-contain-style: }/*! tailwindcss v3.4.17 | MIT License | https://tailwindcss.com*/*,:after,:before{box-sizing:border-box;border:0 solid #e5e7eb}:after,:before{--tw-content:""}:host,html{line-height:1.5;-webkit-text-size-adjust:100%;-moz-tab-size:4;-o-tab-size:4;tab-size:4;font-family:Inter,Noto Sans KR,-apple-system,BlinkMacSystemFont,sans-serif;font-feature-settings:normal;font-variation-settings:normal;-webkit-tap-highlight-color:transparent}body{margin:0;line-height:inherit}hr{height:0;color:inherit;border-top-width:1px}abbr:where([title]){-webkit-text-decoration:underline dotted;text-decoration:underline dotted}h1,h2,h3,h4,h5,h6{font-size:inherit;font-weight:inherit}a{color:inherit;text-decoration:inherit}b,strong{font-weight:bolder}code,kbd,pre,samp{font-family:JetBrains Mono,ui-monospace,SFMono-Regular,monospace;font-feature-settings:normal;font-variation-settings:normal;font-size:1em}small{font-size:80%}sub,sup{font-size:75%;line-height:0;position:relative;vertical-align:baseline}sub{bottom:-.25em}sup{top:-.5em}table{text-indent:0;border-color:inherit;border-collapse:collapse}button,input,optgroup,select,textarea{font-family:inherit;font-feature-settings:inherit;font-variation-settings:inherit;font-size:100%;font-weight:inherit;line-height:inherit;letter-spacing:inherit;color:inherit;margin:0;padding:0}button,select{text-transform:none}button,input:where([type=button]),input:where([type=reset]),input:where([type=submit]){-webkit-appearance:button;background-color:transparent;background-image:none}:-moz-focusring{outline:auto}:-moz-ui-invalid{box-shadow:none}progress{vertical-align:baseline}::-webkit-inner-spin-button,::-webkit-outer-spin-button{height:auto}[type=search]{-webkit-appearance:textfield;outline-offset:-2px}::-webkit-search-decoration{-webkit-appearance:none}::-webkit-file-upload-button{-webkit-appearance:button;font:inherit}summary{display:list-item}blockquote,dd,dl,figure,h1,h2,h3,h4,h5,h6,hr,p,pre{margin:0}fieldset{margin:0}fieldset,legend{padding:0}menu,ol,ul{list-style:none;margin:0;padding:0}dialog{padding:0}textarea{resize:vertical}input::-moz-placeholder,textarea::-moz-placeholder{opacity:1;color:#9ca3af}input::placeholder,textarea::placeholder{opacity:1;color:#9ca3af}[role=button],button{cursor:pointer}:disabled{cursor:default}audio,canvas,embed,iframe,img,object,svg,video{display:block;vertical-align:middle}img,video{max-width:100%;height:auto}[hidden]:where(:not([hidden=until-found])){display:none}.container{width:100%}@media (min-width:640px){.container{max-width:640px}}@media (min-width:768px){.container{max-width:768px}}@media (min-width:1024px){.container{max-width:1024px}}@media (min-width:1280px){.container{max-width:1280px}}@media (min-width:1536px){.container{max-width:1536px}}.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border-width:0}.pointer-events-none{pointer-events:none}.visible{visibility:visible}.fixed{position:fixed}.absolute{position:absolute}.relative{position:relative}.sticky{position:sticky}.inset-0{inset:0}.bottom-5{bottom:1.25rem}.left-1\/2{left:50%}.right-2{right:.5rem}.top-0{top:0}.top-1\/2{top:50%}.z-20{z-index:20}.z-30{z-index:30}.z-40{z-index:40}.z-50{z-index:50}.mx-auto{margin-left:auto;margin-right:auto}.mb-1\.5{margin-bottom:.375rem}.ml-0\.5{margin-left:.125rem}.mt-0\.5{margin-top:.125rem}.mt-1\.5{margin-top:.375rem}.mt-3{margin-top:.75rem}.mt-6{margin-top:1.5rem}.block{display:block}.inline-block{display:inline-block}.inline{display:inline}.flex{display:flex}.inline-flex{display:inline-flex}.grid{display:grid}.hidden{display:none}.aspect-video{aspect-ratio:16/9}.h-1\.5{height:.375rem}.h-12{height:3rem}.h-2{height:.5rem}.h-3\.5{height:.875rem}.h-7{height:1.75rem}.h-8{height:2rem}.h-full{height:100%}.max-h-\[62dvh\]{max-height:62dvh}.max-h-\[90dvh\]{max-height:90dvh}.min-h-0{min-height:0}.min-h-screen{min-height:100vh}.w-1\.5{width:.375rem}.w-2{width:.5rem}.w-3\.5{width:.875rem}.w-7{width:1.75rem}.w-8{width:2rem}.w-full{width:100%}.min-w-0{min-width:0}.min-w-\[34px\]{min-width:34px}.max-w-2xl{max-width:42rem}.max-w-\[1520px\]{max-width:1520px}.max-w-\[260px\]{max-width:260px}.max-w-md{max-width:28rem}.flex-1{flex:1 1 0%}.shrink-0{flex-shrink:0}.-translate-x-1\/2{--tw-translate-x:-50%}.-translate-x-1\/2,.-translate-y-1\/2{transform:translate(var(--tw-translate-x),var(--tw-translate-y)) rotate(var(--tw-rotate)) skewX(var(--tw-skew-x)) skewY(var(--tw-skew-y)) scaleX(var(--tw-scale-x)) scaleY(var(--tw-scale-y))}.-translate-y-1\/2{--tw-translate-y:-50%}.transform{transform:translate(var(--tw-translate-x),var(--tw-translate-y)) rotate(var(--tw-rotate)) skewX(var(--tw-skew-x)) skewY(var(--tw-skew-y)) scaleX(var(--tw-scale-x)) scaleY(var(--tw-scale-y))}.cursor-pointer{cursor:pointer}.select-none{-webkit-user-select:none;-moz-user-select:none;user-select:none}.select-all{-webkit-user-select:all;-moz-user-select:all;user-select:all}.appearance-none{-webkit-appearance:none;-moz-appearance:none;appearance:none}.grid-cols-1{grid-template-columns:repeat(1,minmax(0,1fr))}.flex-col{flex-direction:column}.flex-wrap{flex-wrap:wrap}.items-start{align-items:flex-start}.items-end{align-items:flex-end}.items-center{align-items:center}.justify-end{justify-content:flex-end}.justify-center{justify-content:center}.justify-between{justify-content:space-between}.gap-1{gap:.25rem}.gap-1\.5{gap:.375rem}.gap-2{gap:.5rem}.gap-2\.5{gap:.625rem}.gap-3{gap:.75rem}.space-y-1>:not([hidden])~:not([hidden]){--tw-space-y-reverse:0;margin-top:calc(.25rem*(1 - var(--tw-space-y-reverse)));margin-bottom:calc(.25rem*var(--tw-space-y-reverse))}.space-y-1\.5>:not([hidden])~:not([hidden]){--tw-space-y-reverse:0;margin-top:calc(.375rem*(1 - var(--tw-space-y-reverse)));margin-bottom:calc(.375rem*var(--tw-space-y-reverse))}.space-y-2>:not([hidden])~:not([hidden]){--tw-space-y-reverse:0;margin-top:calc(.5rem*(1 - var(--tw-space-y-reverse)));margin-bottom:calc(.5rem*var(--tw-space-y-reverse))}.space-y-2\.5>:not([hidden])~:not([hidden]){--tw-space-y-reverse:0;margin-top:calc(.625rem*(1 - var(--tw-space-y-reverse)));margin-bottom:calc(.625rem*var(--tw-space-y-reverse))}.space-y-3>:not([hidden])~:not([hidden]){--tw-space-y-reverse:0;margin-top:calc(.75rem*(1 - var(--tw-space-y-reverse)));margin-bottom:calc(.75rem*var(--tw-space-y-reverse))}.space-y-3\.5>:not([hidden])~:not([hidden]){--tw-space-y-reverse:0;margin-top:calc(.875rem*(1 - var(--tw-space-y-reverse)));margin-bottom:calc(.875rem*var(--tw-space-y-reverse))}.space-y-4>:not([hidden])~:not([hidden]){--tw-space-y-reverse:0;margin-top:calc(1rem*(1 - var(--tw-space-y-reverse)));margin-bottom:calc(1rem*var(--tw-space-y-reverse))}.self-start{align-self:flex-start}.overflow-hidden{overflow:hidden}.overflow-y-auto{overflow-y:auto}.scroll-smooth{scroll-behavior:smooth}.truncate{overflow:hidden;text-overflow:ellipsis}.truncate,.whitespace-nowrap{white-space:nowrap}.break-all{word-break:break-all}.rounded{border-radius:.25rem}.rounded-2xl{border-radius:1rem}.rounded-full{border-radius:9999px}.rounded-lg{border-radius:.5rem}.rounded-md{border-radius:.375rem}.rounded-xl{border-radius:.75rem}.border{border-width:1px}.border-b{border-bottom-width:1px}.border-l-2{border-left-width:2px}.border-t{border-top-width:1px}.border-dashed{border-style:dashed}.border-emeraldStudio\/20{border-color:rgba(52,211,153,.2)}.border-emeraldStudio\/25{border-color:rgba(52,211,153,.25)}.border-emeraldStudio\/35{border-color:rgba(52,211,153,.35)}.border-gold\/25{border-color:rgba(245,196,81,.25)}.border-gold\/30{border-color:rgba(245,196,81,.3)}.border-gold\/40{border-color:rgba(245,196,81,.4)}.border-roseStudio\/25{border-color:rgba(251,113,133,.25)}.border-roseStudio\/35{border-color:rgba(251,113,133,.35)}.border-skyStudio\/25{border-color:rgba(125,211,252,.25)}.border-transparent{border-color:transparent}.border-white\/\[0\.05\]{border-color:hsla(0,0%,100%,.05)}.border-white\/\[0\.06\]{border-color:hsla(0,0%,100%,.06)}.border-white\/\[0\.07\]{border-color:hsla(0,0%,100%,.07)}.border-white\/\[0\.08\]{border-color:hsla(0,0%,100%,.08)}.border-white\/\[0\.09\]{border-color:hsla(0,0%,100%,.09)}.border-white\/\[0\.12\]{border-color:hsla(0,0%,100%,.12)}.border-white\/\[0\.14\]{border-color:hsla(0,0%,100%,.14)}.border-white\/\[0\.1\]{border-color:hsla(0,0%,100%,.1)}.bg-\[\#0B0D11\]{--tw-bg-opacity:1;background-color:rgb(11 13 17/var(--tw-bg-opacity,1))}.bg-\[\#0B0D11\]\/65{background-color:rgba(11,13,17,.65)}.bg-\[\#0B0D11\]\/70{background-color:rgba(11,13,17,.7)}.bg-\[\#0B0D11\]\/75{background-color:rgba(11,13,17,.75)}.bg-\[\#0B0D11\]\/90{background-color:rgba(11,13,17,.9)}.bg-\[\#0E1117\]{--tw-bg-opacity:1;background-color:rgb(14 17 23/var(--tw-bg-opacity,1))}.bg-\[\#11141B\]{--tw-bg-opacity:1;background-color:rgb(17 20 27/var(--tw-bg-opacity,1))}.bg-\[\#12151C\]{--tw-bg-opacity:1;background-color:rgb(18 21 28/var(--tw-bg-opacity,1))}.bg-\[\#141821\]{--tw-bg-opacity:1;background-color:rgb(20 24 33/var(--tw-bg-opacity,1))}.bg-\[\#171B24\]{--tw-bg-opacity:1;background-color:rgb(23 27 36/var(--tw-bg-opacity,1))}.bg-\[\#181D27\]\/95{background-color:rgba(24,29,39,.95)}.bg-\[\#1A1F2B\]{--tw-bg-opacity:1;background-color:rgb(26 31 43/var(--tw-bg-opacity,1))}.bg-\[\#1E2432\]{--tw-bg-opacity:1;background-color:rgb(30 36 50/var(--tw-bg-opacity,1))}.bg-\[\#1E2432\]\/95{background-color:rgba(30,36,50,.95)}.bg-amber-400{--tw-bg-opacity:1;background-color:rgb(251 191 36/var(--tw-bg-opacity,1))}.bg-black{--tw-bg-opacity:1;background-color:rgb(0 0 0/var(--tw-bg-opacity,1))}.bg-black\/65{background-color:rgba(0,0,0,.65)}.bg-black\/75{background-color:rgba(0,0,0,.75)}.bg-emeraldStudio{--tw-bg-opacity:1;background-color:rgb(52 211 153/var(--tw-bg-opacity,1))}.bg-emeraldStudio\/10{background-color:rgba(52,211,153,.1)}.bg-gold{--tw-bg-opacity:1;background-color:rgb(245 196 81/var(--tw-bg-opacity,1))}.bg-gold\/10{background-color:rgba(245,196,81,.1)}.bg-gold\/15{background-color:rgba(245,196,81,.15)}.bg-gold\/20{background-color:rgba(245,196,81,.2)}.bg-obsidian{--tw-bg-opacity:1;background-color:rgb(11 13 17/var(--tw-bg-opacity,1))}.bg-roseStudio\/10{background-color:rgba(251,113,133,.1)}.bg-skyStudio{--tw-bg-opacity:1;background-color:rgb(125 211 252/var(--tw-bg-opacity,1))}.bg-skyStudio\/10{background-color:rgba(125,211,252,.1)}.bg-skyStudio\/15{background-color:rgba(125,211,252,.15)}.bg-white\/\[0\.04\]{background-color:hsla(0,0%,100%,.04)}.bg-white\/\[0\.05\]{background-color:hsla(0,0%,100%,.05)}.bg-white\/\[0\.06\]{background-color:hsla(0,0%,100%,.06)}.bg-gradient-to-br{background-image:linear-gradient(to bottom right,var(--tw-gradient-stops))}.from-\[\#232938\]{--tw-gradient-from:#232938 var(--tw-gradient-from-position);--tw-gradient-to:rgba(35,41,56,0) var(--tw-gradient-to-position);--tw-gradient-stops:var(--tw-gradient-from),var(--tw-gradient-to)}.to-\[\#141821\]{--tw-gradient-to:#141821 var(--tw-gradient-to-position)}.p-0\.5{padding:.125rem}.p-1{padding:.25rem}.p-2\.5{padding:.625rem}.p-3{padding:.75rem}.p-3\.5{padding:.875rem}.p-4{padding:1rem}.p-5{padding:1.25rem}.px-0\.5{padding-left:.125rem;padding-right:.125rem}.px-1\.5{padding-left:.375rem;padding-right:.375rem}.px-2{padding-left:.5rem;padding-right:.5rem}.px-2\.5{padding-left:.625rem;padding-right:.625rem}.px-3{padding-left:.75rem;padding-right:.75rem}.px-3\.5{padding-left:.875rem;padding-right:.875rem}.px-4{padding-left:1rem;padding-right:1rem}.px-5{padding-left:1.25rem;padding-right:1.25rem}.px-7{padding-left:1.75rem;padding-right:1.75rem}.py-0\.5{padding-top:.125rem;padding-bottom:.125rem}.py-1{padding-top:.25rem;padding-bottom:.25rem}.py-1\.5{padding-top:.375rem;padding-bottom:.375rem}.py-10{padding-top:2.5rem;padding-bottom:2.5rem}.py-12{padding-top:3rem;padding-bottom:3rem}.py-2{padding-top:.5rem;padding-bottom:.5rem}.py-2\.5{padding-top:.625rem;padding-bottom:.625rem}.py-3{padding-top:.75rem;padding-bottom:.75rem}.py-3\.5{padding-top:.875rem;padding-bottom:.875rem}.py-4{padding-top:1rem;padding-bottom:1rem}.pb-16{padding-bottom:4rem}.pb-3{padding-bottom:.75rem}.pl-0\.5{padding-left:.125rem}.pl-2\.5{padding-left:.625rem}.pl-3\.5{padding-left:.875rem}.pr-0\.5{padding-right:.125rem}.pr-7{padding-right:1.75rem}.pt-1{padding-top:.25rem}.pt-1\.5{padding-top:.375rem}.pt-2{padding-top:.5rem}.text-center{text-align:center}.text-right{text-align:right}.font-en{font-family:Plus Jakarta Sans,Inter,-apple-system,sans-serif}.font-mono{font-family:JetBrains Mono,ui-monospace,SFMono-Regular,monospace}.font-sans{font-family:Inter,Noto Sans KR,-apple-system,BlinkMacSystemFont,sans-serif}.text-2xl{font-size:1.5rem;line-height:2rem}.text-\[10\.5px\]{font-size:10.5px}.text-\[10px\]{font-size:10px}.text-\[11px\]{font-size:11px}.text-\[12px\]{font-size:12px}.text-\[13\.5px\]{font-size:13.5px}.text-\[14\.5px\]{font-size:14.5px}.text-\[15px\]{font-size:15px}.text-\[16px\]{font-size:16px}.text-\[19px\]{font-size:19px}.text-sm{font-size:.875rem;line-height:1.25rem}.text-xs{font-size:.75rem;line-height:1rem}.font-bold{font-weight:700}.font-medium{font-weight:500}.font-semibold{font-weight:600}.uppercase{text-transform:uppercase}.tabular-nums{--tw-numeric-spacing:tabular-nums;font-variant-numeric:var(--tw-ordinal) var(--tw-slashed-zero) var(--tw-numeric-figure) var(--tw-numeric-spacing) var(--tw-numeric-fraction)}.leading-\[1\.62\]{line-height:1.62}.leading-\[1\.64\]{line-height:1.64}.leading-\[1\.65\]{line-height:1.65}.leading-none{line-height:1}.leading-relaxed{line-height:1.625}.tracking-tight{letter-spacing:-.025em}.tracking-wider{letter-spacing:.05em}.text-\[\#F8D97B\]{--tw-text-opacity:1;color:rgb(248 217 123/var(--tw-text-opacity,1))}.text-emerald-200\/90{color:rgba(167,243,208,.9)}.text-emeraldStudio{--tw-text-opacity:1;color:rgb(52 211 153/var(--tw-text-opacity,1))}.text-gold{--tw-text-opacity:1;color:rgb(245 196 81/var(--tw-text-opacity,1))}.text-inkMuted{--tw-text-opacity:1;color:rgb(100 112 132/var(--tw-text-opacity,1))}.text-inkPrimary{--tw-text-opacity:1;color:rgb(243 245 248/var(--tw-text-opacity,1))}.text-inkSecondary{--tw-text-opacity:1;color:rgb(148 160 180/var(--tw-text-opacity,1))}.text-obsidian{--tw-text-opacity:1;color:rgb(11 13 17/var(--tw-text-opacity,1))}.text-roseStudio{--tw-text-opacity:1;color:rgb(251 113 133/var(--tw-text-opacity,1))}.text-sky-100\/90{color:rgba(224,242,254,.9)}.text-skyStudio{--tw-text-opacity:1;color:rgb(125 211 252/var(--tw-text-opacity,1))}.antialiased{-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale}.opacity-75{opacity:.75}.shadow-2xl{--tw-shadow:0 25px 50px -12px rgba(0,0,0,.25);--tw-shadow-colored:0 25px 50px -12px var(--tw-shadow-color)}.shadow-2xl,.shadow-inner{box-shadow:var(--tw-ring-offset-shadow,0 0 #0000),var(--tw-ring-shadow,0 0 #0000),var(--tw-shadow)}.shadow-inner{--tw-shadow:inset 0 2px 4px 0 rgba(0,0,0,.05);--tw-shadow-colored:inset 0 2px 4px 0 var(--tw-shadow-color)}.shadow-sm{--tw-shadow:0 1px 2px 0 rgba(0,0,0,.05);--tw-shadow-colored:0 1px 2px 0 var(--tw-shadow-color);box-shadow:var(--tw-ring-offset-shadow,0 0 #0000),var(--tw-ring-shadow,0 0 #0000),var(--tw-shadow)}.outline{outline-style:solid}.blur{--tw-blur:blur(8px)}.blur,.filter{filter:var(--tw-blur) var(--tw-brightness) var(--tw-contrast) var(--tw-grayscale) var(--tw-hue-rotate) var(--tw-invert) var(--tw-saturate) var(--tw-sepia) var(--tw-drop-shadow)}.backdrop-blur-md{--tw-backdrop-blur:blur(12px)}.backdrop-blur-md,.backdrop-blur-sm{-webkit-backdrop-filter:var(--tw-backdrop-blur) var(--tw-backdrop-brightness) var(--tw-backdrop-contrast) var(--tw-backdrop-grayscale) var(--tw-backdrop-hue-rotate) var(--tw-backdrop-invert) var(--tw-backdrop-opacity) var(--tw-backdrop-saturate) var(--tw-backdrop-sepia);backdrop-filter:var(--tw-backdrop-blur) var(--tw-backdrop-brightness) var(--tw-backdrop-contrast) var(--tw-backdrop-grayscale) var(--tw-backdrop-hue-rotate) var(--tw-backdrop-invert) var(--tw-backdrop-opacity) var(--tw-backdrop-saturate) var(--tw-backdrop-sepia)}.backdrop-blur-sm{--tw-backdrop-blur:blur(4px)}.backdrop-blur-xl{--tw-backdrop-blur:blur(24px);-webkit-backdrop-filter:var(--tw-backdrop-blur) var(--tw-backdrop-brightness) var(--tw-backdrop-contrast) var(--tw-backdrop-grayscale) var(--tw-backdrop-hue-rotate) var(--tw-backdrop-invert) var(--tw-backdrop-opacity) var(--tw-backdrop-saturate) var(--tw-backdrop-sepia);backdrop-filter:var(--tw-backdrop-blur) var(--tw-backdrop-brightness) var(--tw-backdrop-contrast) var(--tw-backdrop-grayscale) var(--tw-backdrop-hue-rotate) var(--tw-backdrop-invert) var(--tw-backdrop-opacity) var(--tw-backdrop-saturate) var(--tw-backdrop-sepia)}.transition{transition-property:color,background-color,border-color,text-decoration-color,fill,stroke,opacity,box-shadow,transform,filter,-webkit-backdrop-filter;transition-property:color,background-color,border-color,text-decoration-color,fill,stroke,opacity,box-shadow,transform,filter,backdrop-filter;transition-property:color,background-color,border-color,text-decoration-color,fill,stroke,opacity,box-shadow,transform,filter,backdrop-filter,-webkit-backdrop-filter;transition-timing-function:cubic-bezier(.4,0,.2,1);transition-duration:.15s}.transition-all{transition-property:all;transition-timing-function:cubic-bezier(.4,0,.2,1);transition-duration:.15s}.transition-colors{transition-property:color,background-color,border-color,text-decoration-color,fill,stroke;transition-timing-function:cubic-bezier(.4,0,.2,1);transition-duration:.15s}.placeholder\:text-inkMuted::-moz-placeholder{--tw-text-opacity:1;color:rgb(100 112 132/var(--tw-text-opacity,1))}.placeholder\:text-inkMuted::placeholder{--tw-text-opacity:1;color:rgb(100 112 132/var(--tw-text-opacity,1))}.hover\:border-roseStudio\/30:hover{border-color:rgba(251,113,133,.3)}.hover\:border-white\/\[0\.18\]:hover{border-color:hsla(0,0%,100%,.18)}.hover\:bg-\[\#222836\]:hover{--tw-bg-opacity:1;background-color:rgb(34 40 54/var(--tw-bg-opacity,1))}.hover\:bg-\[\#232938\]:hover{--tw-bg-opacity:1;background-color:rgb(35 41 56/var(--tw-bg-opacity,1))}.hover\:bg-emeraldStudio\/15:hover{background-color:rgba(52,211,153,.15)}.hover\:bg-emeraldStudio\/20:hover{background-color:rgba(52,211,153,.2)}.hover\:bg-gold\/10:hover{background-color:rgba(245,196,81,.1)}.hover\:bg-gold\/20:hover{background-color:rgba(245,196,81,.2)}.hover\:bg-gold\/25:hover{background-color:rgba(245,196,81,.25)}.hover\:bg-roseStudio\/10:hover{background-color:rgba(251,113,133,.1)}.hover\:bg-roseStudio\/15:hover{background-color:rgba(251,113,133,.15)}.hover\:bg-roseStudio\/20:hover{background-color:rgba(251,113,133,.2)}.hover\:bg-skyStudio\/20:hover{background-color:rgba(125,211,252,.2)}.hover\:bg-skyStudio\/25:hover{background-color:rgba(125,211,252,.25)}.hover\:bg-white\/\[0\.08\]:hover{background-color:hsla(0,0%,100%,.08)}.hover\:bg-white\/\[0\.12\]:hover{background-color:hsla(0,0%,100%,.12)}.hover\:bg-white\/\[0\.14\]:hover{background-color:hsla(0,0%,100%,.14)}.hover\:bg-white\/\[0\.1\]:hover{background-color:hsla(0,0%,100%,.1)}.hover\:text-gold:hover{--tw-text-opacity:1;color:rgb(245 196 81/var(--tw-text-opacity,1))}.hover\:text-inkPrimary:hover{--tw-text-opacity:1;color:rgb(243 245 248/var(--tw-text-opacity,1))}.hover\:text-roseStudio:hover{--tw-text-opacity:1;color:rgb(251 113 133/var(--tw-text-opacity,1))}.hover\:underline:hover{text-decoration-line:underline}.hover\:opacity-85:hover{opacity:.85}.hover\:brightness-105:hover{--tw-brightness:brightness(1.05);filter:var(--tw-blur) var(--tw-brightness) var(--tw-contrast) var(--tw-grayscale) var(--tw-hue-rotate) var(--tw-invert) var(--tw-saturate) var(--tw-sepia) var(--tw-drop-shadow)}.focus\:border-gold\/40:focus{border-color:rgba(245,196,81,.4)}.focus\:border-gold\/50:focus{border-color:rgba(245,196,81,.5)}.focus\:outline-none:focus{outline:2px solid transparent;outline-offset:2px}.focus\:ring-2:focus{--tw-ring-offset-shadow:var(--tw-ring-inset) 0 0 0 var(--tw-ring-offset-width) var(--tw-ring-offset-color);--tw-ring-shadow:var(--tw-ring-inset) 0 0 0 calc(2px + var(--tw-ring-offset-width)) var(--tw-ring-color);box-shadow:var(--tw-ring-offset-shadow),var(--tw-ring-shadow),var(--tw-shadow,0 0 #0000)}.focus\:ring-gold\/30:focus{--tw-ring-color:rgba(245,196,81,.3)}.focus\:ring-gold\/35:focus{--tw-ring-color:rgba(245,196,81,.35)}.active\:scale-95:active{--tw-scale-x:.95;--tw-scale-y:.95;transform:translate(var(--tw-translate-x),var(--tw-translate-y)) rotate(var(--tw-rotate)) skewX(var(--tw-skew-x)) skewY(var(--tw-skew-y)) scaleX(var(--tw-scale-x)) scaleY(var(--tw-scale-y))}@media (min-width:640px){.sm\:mt-1{margin-top:.25rem}.sm\:inline{display:inline}.sm\:hidden{display:none}.sm\:grid-cols-2{grid-template-columns:repeat(2,minmax(0,1fr))}.sm\:flex-row{flex-direction:row}.sm\:items-start{align-items:flex-start}.sm\:items-center{align-items:center}.sm\:gap-3{gap:.75rem}.sm\:p-4{padding:1rem}.sm\:px-2{padding-left:.5rem;padding-right:.5rem}.sm\:px-4{padding-left:1rem;padding-right:1rem}.sm\:px-5{padding-left:1.25rem;padding-right:1.25rem}.sm\:py-3\.5{padding-top:.875rem;padding-bottom:.875rem}.sm\:text-\[11px\]{font-size:11px}.sm\:text-\[14px\]{font-size:14px}.sm\:text-\[16\.5px\]{font-size:16.5px}.sm\:text-base{font-size:1rem;line-height:1.5rem}.sm\:text-sm{font-size:.875rem;line-height:1.25rem}.sm\:text-xs{font-size:.75rem;line-height:1rem}}@media (min-width:1024px){.lg\:static{position:static}.lg\:sticky{position:sticky}.lg\:right-2\.5{right:.625rem}.lg\:top-\[82px\]{top:82px}.lg\:z-auto{z-index:auto}.lg\:col-span-5{grid-column:span 5/span 5}.lg\:col-span-7{grid-column:span 7/span 7}.lg\:ml-1{margin-left:.25rem}.lg\:block{display:block}.lg\:inline{display:inline}.lg\:flex{display:flex}.lg\:grid{display:grid}.lg\:hidden{display:none}.lg\:h-4{height:1rem}.lg\:h-9{height:2.25rem}.lg\:h-\[62px\]{height:62px}.lg\:max-h-\[48vh\]{max-height:48vh}.lg\:max-h-\[calc\(100vh-208px\)\]{max-height:calc(100vh - 208px)}.lg\:max-h-none{max-height:none}.lg\:w-4{width:1rem}.lg\:w-9{width:2.25rem}.lg\:min-w-\[38px\]{min-width:38px}.lg\:max-w-\[340px\]{max-width:340px}.lg\:flex-initial{flex:0 1 auto}.lg\:grid-cols-12{grid-template-columns:repeat(12,minmax(0,1fr))}.lg\:items-start{align-items:flex-start}.lg\:items-stretch{align-items:stretch}.lg\:gap-2\.5{gap:.625rem}.lg\:gap-3{gap:.75rem}.lg\:gap-4{gap:1rem}.lg\:gap-7{gap:1.75rem}.lg\:space-y-2\.5>:not([hidden])~:not([hidden]){--tw-space-y-reverse:0;margin-top:calc(.625rem*(1 - var(--tw-space-y-reverse)));margin-bottom:calc(.625rem*var(--tw-space-y-reverse))}.lg\:space-y-3>:not([hidden])~:not([hidden]){--tw-space-y-reverse:0;margin-top:calc(.75rem*(1 - var(--tw-space-y-reverse)));margin-bottom:calc(.75rem*var(--tw-space-y-reverse))}.lg\:space-y-3\.5>:not([hidden])~:not([hidden]){--tw-space-y-reverse:0;margin-top:calc(.875rem*(1 - var(--tw-space-y-reverse)));margin-bottom:calc(.875rem*var(--tw-space-y-reverse))}.lg\:space-y-4>:not([hidden])~:not([hidden]){--tw-space-y-reverse:0;margin-top:calc(1rem*(1 - var(--tw-space-y-reverse)));margin-bottom:calc(1rem*var(--tw-space-y-reverse))}.lg\:overflow-visible{overflow:visible}.lg\:overflow-y-auto{overflow-y:auto}.lg\:rounded-2xl{border-radius:1rem}.lg\:rounded-lg{border-radius:.5rem}.lg\:rounded-xl{border-radius:.75rem}.lg\:border-b-0{border-bottom-width:0}.lg\:border-t{border-top-width:1px}.lg\:border-white\/\[0\.06\]{border-color:hsla(0,0%,100%,.06)}.lg\:bg-transparent{background-color:transparent}.lg\:p-0{padding:0}.lg\:p-3{padding:.75rem}.lg\:p-3\.5{padding:.875rem}.lg\:p-5{padding:1.25rem}.lg\:px-2{padding-left:.5rem;padding-right:.5rem}.lg\:px-2\.5{padding-left:.625rem;padding-right:.625rem}.lg\:px-3{padding-left:.75rem;padding-right:.75rem}.lg\:px-3\.5{padding-left:.875rem;padding-right:.875rem}.lg\:px-4{padding-left:1rem;padding-right:1rem}.lg\:px-7{padding-left:1.75rem;padding-right:1.75rem}.lg\:py-1{padding-top:.25rem;padding-bottom:.25rem}.lg\:py-1\.5{padding-top:.375rem;padding-bottom:.375rem}.lg\:py-2{padding-top:.5rem;padding-bottom:.5rem}.lg\:py-3\.5{padding-top:.875rem;padding-bottom:.875rem}.lg\:py-6{padding-top:1.5rem;padding-bottom:1.5rem}.lg\:pb-4{padding-bottom:1rem}.lg\:pb-5{padding-bottom:1.25rem}.lg\:pl-3\.5{padding-left:.875rem}.lg\:pr-1{padding-right:.25rem}.lg\:pr-9{padding-right:2.25rem}.lg\:text-\[11px\]{font-size:11px}.lg\:text-\[13px\]{font-size:13px}.lg\:text-\[17px\]{font-size:17px}.lg\:text-base{font-size:1rem;line-height:1.5rem}.lg\:text-sm{font-size:.875rem;line-height:1.25rem}.lg\:text-xs{font-size:.75rem;line-height:1rem}.lg\:backdrop-blur-none{--tw-backdrop-blur: ;-webkit-backdrop-filter:var(--tw-backdrop-blur) var(--tw-backdrop-brightness) var(--tw-backdrop-contrast) var(--tw-backdrop-grayscale) var(--tw-backdrop-hue-rotate) var(--tw-backdrop-invert) var(--tw-backdrop-opacity) var(--tw-backdrop-saturate) var(--tw-backdrop-sepia);backdrop-filter:var(--tw-backdrop-blur) var(--tw-backdrop-brightness) var(--tw-backdrop-contrast) var(--tw-backdrop-grayscale) var(--tw-backdrop-hue-rotate) var(--tw-backdrop-invert) var(--tw-backdrop-opacity) var(--tw-backdrop-saturate) var(--tw-backdrop-sepia)}}@media (min-width:1280px){.xl\:inline{display:inline}}</style>
 
   <style>
-    ::-webkit-scrollbar { width: 6px; height: 6px; }
-    ::-webkit-scrollbar-track { background: #FFFDF9; }
-    ::-webkit-scrollbar-thumb { background: #E5DEC9; border-radius: 9999px; }
-    ::-webkit-scrollbar-thumb:hover { background: #D4CCB6; }
+    :root {
+      --bg-canvas: #0B0D11;
+      --bg-surface: #12151C;
+      --bg-elevated: #171B24;
+      --bg-active-row: #19202B;
+      --border-subtle: rgba(255, 255, 255, 0.075);
+      --border-strong: rgba(255, 255, 255, 0.14);
+      --text-primary: #F3F5F8;
+      --text-secondary: #94A0B4;
+      --text-muted: #647084;
+      --accent-gold: #F5C451;
+      --accent-gold-ink: #0B0D11;
+      --accent-emerald: #34D399;
+      --accent-sky: #7DD3FC;
+      --accent-rose: #FB7185;
+    }
 
+    * {
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      background-color: var(--bg-canvas);
+      color: var(--text-primary);
+      color-scheme: dark;
+    }
+
+    body {
+      background-image:
+        radial-gradient(ellipse 80% 45% at 22% -10%, rgba(245, 196, 81, 0.045), transparent 60%),
+        radial-gradient(ellipse 65% 40% at 88% 0%, rgba(125, 211, 252, 0.035), transparent 55%);
+      background-attachment: fixed;
+    }
+
+    /* Refined studio scrollbars */
+    ::-webkit-scrollbar { width: 5px; height: 5px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.12); border-radius: 9999px; }
+    ::-webkit-scrollbar-thumb:hover { background: rgba(255, 255, 255, 0.24); }
+
+    /* Elevated dark surfaces with hairline sheen */
+    .studio-card {
+      background: linear-gradient(180deg, rgba(24, 28, 38, 0.92) 0%, rgba(18, 21, 28, 0.96) 100%);
+      border: 1px solid var(--border-subtle);
+      box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.045),
+        0 12px 32px -16px rgba(0, 0, 0, 0.72);
+    }
+
+    @media (min-width: 1024px) {
+      .lg-studio-card {
+        background: linear-gradient(180deg, rgba(24, 28, 38, 0.92) 0%, rgba(18, 21, 28, 0.96) 100%);
+        border: 1px solid var(--border-subtle);
+        box-shadow:
+          inset 0 1px 0 rgba(255, 255, 255, 0.045),
+          0 12px 32px -16px rgba(0, 0, 0, 0.72);
+      }
+    }
+
+    .studio-subsurface {
+      background-color: rgba(11, 13, 17, 0.65);
+      border: 1px solid var(--border-subtle);
+    }
+
+    /* Custom sleek range scrubber */
+    .studio-scrubber {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 5px;
+      background: rgba(255, 255, 255, 0.12);
+      border-radius: 9999px;
+      outline: none;
+      cursor: pointer;
+      transition: background-color 0.15s ease, height 0.15s ease;
+    }
+    .studio-scrubber:hover {
+      background: rgba(255, 255, 255, 0.18);
+    }
+    .studio-scrubber::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 13px;
+      height: 13px;
+      border-radius: 9999px;
+      background: var(--accent-gold);
+      border: 2px solid #0B0D11;
+      box-shadow: 0 0 0 2px rgba(245, 196, 81, 0.22);
+      transition: transform 0.14s ease, box-shadow 0.14s ease;
+    }
+    .studio-scrubber::-webkit-slider-thumb:hover {
+      transform: scale(1.18);
+      box-shadow: 0 0 0 4px rgba(245, 196, 81, 0.28);
+    }
+    .studio-scrubber::-moz-range-thumb {
+      width: 13px;
+      height: 13px;
+      border-radius: 9999px;
+      background: var(--accent-gold);
+      border: 2px solid #0B0D11;
+      box-shadow: 0 0 0 2px rgba(245, 196, 81, 0.22);
+    }
+
+    /* Select dropdown dark theme */
+    select option {
+      background-color: #12151C;
+      color: #F3F5F8;
+    }
+
+    /* Korean subtitle reveal modes */
     .ko-blur {
-      filter: blur(5px);
+      filter: blur(5.5px);
+      opacity: 0.72;
       user-select: none;
       transition: filter 0.2s ease, opacity 0.2s ease;
       cursor: pointer;
     }
-    .ko-blur:hover, .ko-blur.revealed { filter: blur(0px); user-select: auto; }
+    .ko-blur:hover, .ko-blur.revealed {
+      filter: blur(0px);
+      opacity: 1;
+      user-select: auto;
+    }
 
     .ko-hide {
-      background-color: #F3EFE6;
+      background-color: rgba(255, 255, 255, 0.06);
       color: transparent !important;
       border-radius: 6px;
       user-select: none;
-      transition: all 0.2s ease;
+      transition: background-color 0.2s ease, color 0.2s ease;
       cursor: pointer;
     }
     .ko-hide:hover, .ko-hide.revealed {
       background-color: transparent;
-      color: #57534E !important;
+      color: var(--text-secondary) !important;
       user-select: auto;
     }
 
+    /* Inline curated / saved vocabulary pill */
     .inline-vocab-pill {
-      background-color: #FFF3C4;
-      color: #292524;
+      background-color: rgba(245, 196, 81, 0.13);
+      color: #F8D97B;
       padding: 0 5px;
       border-radius: 6px;
       font-weight: 600;
-      box-shadow: inset 0 -2px 0 #FDE68A;
+      box-shadow: inset 0 -1.5px 0 rgba(245, 196, 81, 0.45);
       cursor: pointer;
-      transition: all 0.15s ease;
+      transition: background-color 0.15s ease, color 0.15s ease, transform 0.15s ease;
     }
     .inline-vocab-pill:hover {
-      background-color: #FDE68A;
-      transform: translateY(-1px);
+      background-color: rgba(245, 196, 81, 0.24);
+      color: #FFF4D2;
+      transform: translateY(-0.5px);
     }
 
-    /* Individual hover-block word tokens for instant 1-click copy */
+    /* Individual hover-block word tokens for 1-click copy */
     .word-copy-enabled .word-token {
       display: inline;
-      padding: 1px 2px;
+      padding: 1px 3px;
       margin: 0 -1px;
       border-radius: 5px;
       cursor: pointer;
-      transition: background-color 0.14s ease, box-shadow 0.14s ease, color 0.14s ease;
+      transition: background-color 0.14s ease, color 0.14s ease;
     }
     .word-copy-enabled .word-token:hover {
-      background-color: #E0F2FE;
-      color: #0369A1;
-      box-shadow: inset 0 -2px 0 #7DD3FC;
+      background-color: rgba(125, 211, 252, 0.15);
+      color: #BAE6FD;
     }
     .word-copy-enabled .word-token.copied-flash {
-      background-color: #DCFCE7 !important;
-      color: #15803D !important;
-      box-shadow: inset 0 -2px 0 #86EFAC !important;
+      background-color: rgba(52, 211, 153, 0.22) !important;
+      color: #6EE7B7 !important;
     }
 
-    /* Karaoke (코노) real-time word-by-word highlight */
+    /* Subtitle card states */
+    .script-row {
+      position: relative;
+      background-color: rgba(255, 255, 255, 0.018);
+      border: 1px solid rgba(255, 255, 255, 0.04);
+      border-left: 3px solid transparent;
+      transition: background-color 0.2s ease, border-color 0.2s ease, box-shadow 0.22s ease, transform 0.18s ease;
+    }
+    .script-row:hover {
+      background-color: rgba(255, 255, 255, 0.045);
+      border-color: rgba(255, 255, 255, 0.085);
+      border-left-color: rgba(255, 255, 255, 0.18);
+    }
+    .script-row.row-active {
+      background: linear-gradient(135deg, rgba(31, 39, 54, 0.96) 0%, rgba(23, 28, 39, 0.96) 100%);
+      border-color: rgba(245, 196, 81, 0.26);
+      border-left: 3px solid var(--accent-gold);
+      box-shadow:
+        0 10px 28px -10px rgba(0, 0, 0, 0.78),
+        0 0 0 1px rgba(245, 196, 81, 0.12),
+        inset 0 1px 0 rgba(255, 255, 255, 0.06);
+    }
+    .script-row.row-active .row-time-pill {
+      background-color: rgba(245, 196, 81, 0.16);
+      border-color: rgba(245, 196, 81, 0.34);
+      color: #F7D372;
+    }
+
+    /* English & Korean typography hierarchy */
+    .subtitle-en-text {
+      font-family: 'Plus Jakarta Sans', 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      letter-spacing: -0.012em;
+      word-spacing: 0.02em;
+      color: #EEF1F6;
+    }
+    .script-row.row-active .subtitle-en-text {
+      color: #FFFFFF;
+    }
+    .subtitle-ko-text {
+      font-family: 'Noto Sans KR', -apple-system, sans-serif;
+      color: #94A0B4;
+      letter-spacing: -0.015em;
+    }
+    .script-row.row-active .subtitle-ko-text {
+      color: #B4C0D3;
+    }
+
+    /* Karaoke (코노 / Shorts-inspired studio) real-time word highlight */
     .karaoke-word {
       display: inline-block;
-      padding: 0 3px;
+      padding: 1px 2.5px;
+      margin: 0 -1px;
       border-radius: 6px;
       cursor: pointer;
-      transition: background-color 0.14s ease, color 0.14s ease, box-shadow 0.14s ease, transform 0.14s ease;
+      color: inherit;
+      transition:
+        background-color 0.13s cubic-bezier(0.22, 1, 0.36, 1),
+        color 0.13s ease,
+        box-shadow 0.16s ease,
+        transform 0.14s cubic-bezier(0.22, 1, 0.36, 1),
+        padding 0.12s ease,
+        opacity 0.18s ease;
     }
     .karaoke-word:hover {
-      background-color: #E0F2FE;
-      color: #0369A1;
+      background-color: rgba(255, 255, 255, 0.09);
+      color: #F8D97B;
     }
     .karaoke-word.word-active {
-      background: linear-gradient(120deg, #FEF08A 0%, #A7F3D0 100%);
-      color: #1C1917;
+      background: linear-gradient(135deg, #F8D36A 0%, #EEB634 100%);
+      color: #0B0D11 !important;
       font-weight: 700;
-      box-shadow: 0 1px 0 0 #34D399, 0 2px 6px rgba(250, 204, 21, 0.28);
-      transform: translateY(-0.5px);
+      padding: 1px 5px;
+      margin: 0 0.5px;
+      border-radius: 7px;
+      box-shadow:
+        0 3px 12px rgba(245, 196, 81, 0.32),
+        inset 0 1px 0 rgba(255, 255, 255, 0.45);
+      transform: translateY(-1px) scale(1.03);
     }
     .karaoke-word.word-passed {
-      color: #78716C;
-      box-shadow: inset 0 -2px 0 rgba(52, 211, 153, 0.45);
+      color: rgba(243, 245, 248, 0.42);
+    }
+    .karaoke-word.word-passed:hover {
+      color: rgba(248, 217, 123, 0.9);
     }
 
+    /* Subtle animations */
     @keyframes softPulse {
       0%, 100% { opacity: 1; transform: scale(1); }
-      50% { opacity: 0.55; transform: scale(0.92); }
+      50% { opacity: 0.45; transform: scale(0.88); }
     }
-    .sync-dot { animation: softPulse 1.8s infinite ease-in-out; }
+    .sync-dot { animation: softPulse 2s infinite ease-in-out; }
 
     @keyframes toastIn {
-      from { opacity: 0; transform: translate(-50%, 12px); }
+      from { opacity: 0; transform: translate(-50%, 10px); }
       to { opacity: 1; transform: translate(-50%, 0); }
     }
-    .toast-anim { animation: toastIn 0.22s ease-out forwards; }
+    .toast-anim { animation: toastIn 0.2s cubic-bezier(0.22, 1, 0.36, 1) forwards; }
 
     @keyframes popIn {
       from { opacity: 0; transform: translate(-50%, 6px) scale(0.95); }
       to { opacity: 1; transform: translate(-50%, 0) scale(1); }
     }
-    .selection-pop { animation: popIn 0.16s ease-out forwards; }
+    .selection-pop { animation: popIn 0.16s cubic-bezier(0.22, 1, 0.36, 1) forwards; }
+
+    /* Mobile 2-split layout (tuned for Galaxy Z Fold 3 folded cover screen 320px~400px & all phones) */
+    @media (max-width: 1023px) {
+      html, body {
+        height: 100dvh;
+        overflow: hidden;
+      }
+
+      #mobileVocabDrawer.mobile-open {
+        display: flex !important;
+      }
+
+      #mobileExtrasBar.mobile-extras-open {
+        display: flex !important;
+      }
+
+      .studio-scrubber {
+        height: 4px;
+      }
+      .studio-scrubber::-webkit-slider-thumb {
+        width: 11px;
+        height: 11px;
+      }
+    }
+
+    /* Ultra-narrow cover screen micro-refinements (Galaxy Z Fold 3 folded ~344px) */
+    @media (max-width: 390px) {
+      .fold-compact-btn {
+        padding-left: 0.42rem !important;
+        padding-right: 0.42rem !important;
+        font-size: 11px !important;
+      }
+      .subtitle-en-text {
+        font-size: 15.5px !important;
+        line-height: 1.62 !important;
+      }
+      .subtitle-ko-text {
+        font-size: 13px !important;
+        line-height: 1.58 !important;
+      }
+    }
   </style>
+
   <!-- Firebase Realtime Database & Auth (Compat SDK for secure real-time sync) -->
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
 </head>
-<body class="bg-cream text-espresso font-sans antialiased min-h-screen flex flex-col">
+<body class="bg-obsidian text-inkPrimary font-sans antialiased min-h-screen flex flex-col">
 
-  <!-- Header -->
-  <header class="sticky top-0 z-30 bg-cream/95 backdrop-blur-md border-b border-borderWarm">
-    <div class="max-w-7xl mx-auto px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
-      <div class="flex items-center gap-2.5 min-w-0">
-        <div class="w-10 h-10 rounded-2xl bg-butterSoft border border-butter flex items-center justify-center shadow-sm shrink-0 text-xl">
-          🎧
+  <!-- Studio Header -->
+  <header class="shrink-0 sticky top-0 z-30 bg-[#0B0D11]/92 backdrop-blur-xl border-b border-white/[0.07]">
+    <div class="max-w-[1520px] mx-auto px-2.5 sm:px-5 lg:px-7 h-12 lg:h-[62px] flex items-center justify-between gap-2 lg:gap-4">
+      <!-- Brand + Cloud Sync -->
+      <div class="flex items-center gap-2 lg:gap-3 min-w-0 shrink-0">
+        <div class="w-7 h-7 lg:w-9 lg:h-9 rounded-lg lg:rounded-xl bg-gradient-to-br from-[#232938] to-[#141821] border border-white/[0.1] flex items-center justify-center shadow-inner shrink-0">
+          <svg width="16" height="16" class="w-3.5 h-3.5 lg:w-4 lg:h-4 text-gold" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M3 18v-6a9 9 0 0 1 18 0v6" />
+            <path d="M21 19a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3zM3 19a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H3z" />
+          </svg>
         </div>
-        <div class="min-w-0">
-          <h1 class="text-base sm:text-lg font-bold tracking-tight truncate">
-            나만의 유튜브 이중 자막 공부방
-          </h1>
-          <div class="flex items-center gap-1.5 flex-wrap">
-            <p class="text-[11px] sm:text-xs text-slateWarm truncate">
-              문맥 맞춤 번역 · 드래그 단어 추출 · 무료 발음 &amp; 영영사전
-            </p>
+        <div class="min-w-0 hidden lg:block">
+          <div class="flex items-center gap-2.5">
+            <h1 class="font-en text-[15px] font-bold tracking-tight text-inkPrimary truncate">
+              Study Room
+            </h1>
+            <span class="text-[11px] font-medium text-inkMuted hidden xl:inline">이중 자막 · 실시간 코노 싱크</span>
             <button
               id="cloudSyncBadge"
               type="button"
               title="클라우드 동기화 및 내 계정 보안 설정 열기"
-              class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#FAF7F0] text-slateWarm border border-borderWarm hover:opacity-85 active:scale-95 transition cursor-pointer"
+              class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-semibold bg-white/[0.05] text-inkSecondary border border-white/[0.08] hover:bg-white/[0.1] active:scale-95 transition cursor-pointer"
             >
               ☁️ 연결 중...
             </button>
           </div>
         </div>
+        <!-- Mobile compact heading (screen-reader + tiny indicator) -->
+        <span class="lg:hidden sr-only">Study Room 유튜브 이중 자막 공부방</span>
       </div>
 
-      <div class="flex items-center gap-2 w-full sm:w-auto justify-end">
-        <select
-          id="videoSwitcher"
-          aria-label="저장된 영상 선택"
-          class="flex-1 sm:flex-initial max-w-[240px] px-3 py-2 rounded-xl bg-white border border-borderWarm text-xs sm:text-sm font-medium text-espresso focus:outline-none focus:ring-2 focus:ring-skyAccent/40 truncate"
-        ></select>
+      <!-- Right Controls: Video Selector + Cloud (mobile) + Add Video -->
+      <div class="flex items-center gap-1.5 lg:gap-2.5 flex-1 lg:flex-initial justify-end min-w-0">
+        <div class="relative flex-1 lg:flex-initial min-w-0 max-w-[260px] lg:max-w-[340px]">
+          <select
+            id="videoSwitcher"
+            aria-label="저장된 영상 선택"
+            class="w-full appearance-none pl-2.5 pr-7 lg:pl-3.5 lg:pr-9 py-1.5 lg:py-2 rounded-lg lg:rounded-xl bg-[#141821] border border-white/[0.09] hover:border-white/[0.18] text-[12px] lg:text-[13px] font-medium text-inkPrimary focus:outline-none focus:ring-2 focus:ring-gold/35 focus:border-gold/50 truncate transition cursor-pointer"
+          ></select>
+          <svg width="14" height="14" class="pointer-events-none absolute right-2 lg:right-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-inkMuted" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+            <path fill-rule="evenodd" d="M5.23 7.21a.75.75 0 011.06.02L10 11.168l3.71-3.938a.75.75 0 111.08 1.04l-4.25 4.5a.75.75 0 01-1.08 0l-4.25-4.5a.75.75 0 01.02-1.06z" clip-rule="evenodd" />
+          </svg>
+        </div>
+
+        <!-- Mobile Cloud Auth shortcut button -->
+        <button
+          id="mobileAuthBtn"
+          type="button"
+          title="클라우드 동기화 및 계정 설정"
+          class="lg:hidden shrink-0 w-8 h-8 rounded-lg bg-[#141821] border border-white/[0.09] text-inkSecondary hover:text-inkPrimary flex items-center justify-center active:scale-95 transition text-xs"
+        >
+          ☁️
+        </button>
 
         <button
           id="openAddModalBtn"
-          class="shrink-0 px-3.5 py-2 rounded-xl bg-skySoft text-skyDark hover:bg-sky-200/70 active:scale-95 transition text-xs sm:text-sm font-bold flex items-center gap-1.5 border border-sky-200"
+          type="button"
+          class="shrink-0 px-2.5 lg:px-3.5 py-1.5 lg:py-2 rounded-lg lg:rounded-xl bg-gold/15 text-[#F8D97B] hover:bg-gold/25 active:scale-95 transition text-[12px] lg:text-[13px] font-semibold flex items-center gap-1.5 border border-gold/25"
         >
-          <span>➕</span>
-          <span>새 영상 / 이어붙이기</span>
+          <span class="text-gold font-bold leading-none">+</span>
+          <span class="hidden sm:inline">새 영상 / 이어붙이기</span>
+          <span class="sm:hidden">추가</span>
         </button>
       </div>
     </div>
   </header>
 
-  <!-- Main Workspace -->
-  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-4 sm:py-6">
-    <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 lg:gap-6 items-start">
+  <!-- Main Workspace: PC 7:5 Studio Split | Mobile Fixed-Top Video + Scrollable Subtitle 2-Split -->
+  <main class="flex-1 min-h-0 flex flex-col lg:block max-w-[1520px] w-full mx-auto lg:px-7 lg:py-6 overflow-hidden lg:overflow-visible">
+    <div class="flex-1 min-h-0 flex flex-col lg:grid lg:grid-cols-12 lg:gap-7 lg:items-start">
 
-      <!-- LEFT COLUMN -->
-      <section class="lg:col-span-6 lg:sticky lg:top-24 space-y-4">
-        <div class="bg-white rounded-3xl border border-borderWarm shadow-sm overflow-hidden">
-          <div class="relative w-full aspect-video bg-neutral-900">
+      <!-- LEFT COLUMN (PC: ~58.5% wider video stage | Mobile: Fixed Top Pane) -->
+      <section class="shrink-0 lg:col-span-7 lg:sticky lg:top-[82px] lg:space-y-4 z-20 bg-obsidian lg:bg-transparent">
+
+        <!-- Video Player + Integrated Studio Deck -->
+        <div class="lg-studio-card lg:rounded-2xl overflow-hidden border-b border-white/[0.08] lg:border-b-0">
+          <!-- 16:9 Cinema Stage -->
+          <div class="relative w-full aspect-video bg-black">
             <iframe
               id="ytIframe"
               class="w-full h-full"
@@ -223,36 +437,14 @@
             ></iframe>
           </div>
 
-          <div class="px-4 py-3 bg-[#FAF7F0] border-t border-borderWarm space-y-2.5">
-            <div class="flex items-center justify-between gap-2 flex-wrap">
-              <div class="flex items-center gap-2">
-                <span id="syncStatusDot" class="w-2 h-2 rounded-full bg-mintAccent sync-dot"></span>
-                <span id="syncStatusText" class="text-xs font-semibold text-mintAccent">
-                  실시간 싱크 대기 중
-                </span>
-              </div>
-
-              <div class="flex items-center gap-2">
-                <a
-                  id="openYoutubeExternalBtn"
-                  href="https://www.youtube.com/watch?v=2CSG93xOEdg"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  class="px-2.5 py-1 rounded-lg bg-coralSoft text-rose-700 hover:bg-rose-200/70 transition text-xs font-semibold flex items-center gap-1"
-                >
-                  <span>📺</span>
-                  <span>유튜브 새 창으로 열기</span>
-                </a>
-                <span id="currentTimeBadge" class="text-xs font-mono font-bold bg-white border border-borderWarm px-2.5 py-1 rounded-lg text-espresso">
-                  00:00
-                </span>
-              </div>
-            </div>
-
-            <div class="flex items-center gap-2.5">
+          <!-- Compact Control Deck -->
+          <div class="px-2.5 py-2 lg:px-4 lg:py-3.5 bg-[#11141B] lg:border-t lg:border-white/[0.06] space-y-2 lg:space-y-3">
+            <!-- Row 1: Scrubber + Fallback Play + Current Time -->
+            <div class="flex items-center gap-2 lg:gap-3">
               <button
                 id="fallbackPlayBtn"
-                class="px-3 py-1.5 rounded-xl bg-white border border-borderWarm text-xs font-bold text-espresso hover:bg-butterSoft transition shrink-0 shadow-sm"
+                type="button"
+                class="fold-compact-btn px-2.5 lg:px-3 py-1 lg:py-1.5 rounded-lg bg-[#1A1F2B] hover:bg-[#232938] border border-white/[0.09] text-[11px] lg:text-xs font-semibold text-inkPrimary transition shrink-0 active:scale-95"
               >
                 ▶ 싱크 타이머
               </button>
@@ -263,18 +455,22 @@
                 max="820"
                 value="0"
                 aria-label="영상 시간 탐색 슬라이더"
-                class="flex-1 accent-coralAccent h-1.5 bg-borderWarm rounded-lg cursor-pointer"
+                class="studio-scrubber flex-1"
               />
+              <span id="currentTimeBadge" class="shrink-0 text-[11px] lg:text-xs font-mono font-semibold bg-[#0B0D11] border border-white/[0.08] px-2 py-0.5 lg:px-2.5 lg:py-1 rounded-md lg:rounded-lg text-inkPrimary tabular-nums">
+                00:00
+              </span>
             </div>
 
-            <div class="flex items-center justify-between gap-2 flex-wrap">
-              <div class="inline-flex items-center gap-1 bg-white border border-borderWarm rounded-xl px-2 py-1 shadow-xs">
-                <span class="text-[11px] font-bold text-slateWarm pr-1">🎤 싱크</span>
+            <!-- Row 2: Sync Offset Controls + Mobile Quick Actions -->
+            <div class="flex items-center justify-between gap-1.5 flex-wrap">
+              <div class="inline-flex items-center gap-1 bg-[#0B0D11]/90 border border-white/[0.07] rounded-lg lg:rounded-xl px-1.5 lg:px-2 py-1">
+                <span class="text-[10px] lg:text-[11px] font-semibold text-inkMuted pl-0.5 pr-0.5 lg:pr-1">싱크</span>
                 <button
                   id="syncOffsetMinusBtn"
                   type="button"
                   title="싱크 오프셋 -0.2초"
-                  class="px-2 py-0.5 rounded-lg bg-[#FAF7F0] hover:bg-butterSoft active:scale-95 border border-borderWarm text-[11px] font-mono font-bold text-espresso transition"
+                  class="fold-compact-btn px-1.5 lg:px-2 py-0.5 rounded-md bg-[#171B24] hover:bg-[#222836] active:scale-95 border border-white/[0.08] text-[11px] font-mono font-semibold text-inkPrimary transition"
                 >
                   -0.2s
                 </button>
@@ -282,7 +478,7 @@
                   id="syncOffsetResetBtn"
                   type="button"
                   title="싱크 오프셋 초기화 (0초)"
-                  class="px-2 py-0.5 rounded-lg bg-skySoft/70 hover:bg-skySoft active:scale-95 border border-sky-200 text-[11px] font-mono font-bold text-skyDark transition"
+                  class="fold-compact-btn px-1.5 lg:px-2 py-0.5 rounded-md bg-gold/12 hover:bg-gold/22 active:scale-95 border border-gold/25 text-[11px] font-mono font-semibold text-[#F8D97B] transition"
                 >
                   0s
                 </button>
@@ -290,105 +486,169 @@
                   id="syncOffsetPlusBtn"
                   type="button"
                   title="싱크 오프셋 +0.2초"
-                  class="px-2 py-0.5 rounded-lg bg-[#FAF7F0] hover:bg-mintSoft active:scale-95 border border-borderWarm text-[11px] font-mono font-bold text-espresso transition"
+                  class="fold-compact-btn px-1.5 lg:px-2 py-0.5 rounded-md bg-[#171B24] hover:bg-[#222836] active:scale-95 border border-white/[0.08] text-[11px] font-mono font-semibold text-inkPrimary transition"
                 >
                   +0.2s
                 </button>
-                <span id="syncOffsetBadge" class="ml-1 text-[11px] font-mono font-bold text-mintAccent min-w-[38px] text-right">
+                <span id="syncOffsetBadge" class="ml-0.5 lg:ml-1 text-[11px] font-mono font-bold text-emeraldStudio min-w-[34px] lg:min-w-[38px] text-right tabular-nums">
                   0.0s
                 </span>
               </div>
-              <span class="text-[11px] text-slateWarm">단어 클릭 시 해당 시점으로 즉시 점프</span>
-            </div>
 
-            <p class="text-[11px] text-slateWarm leading-relaxed">
-              💡 자막의 영어 단어에 <b>마우스를 올리면 블럭</b>이 생기고, <b>클릭하면 바로 복사</b>돼요! 여러 단어를 <b>드래그</b>하면 <b>단어장 추가 · 영영사전 · 발음</b> 팝업도 떠요!
-            </p>
-          </div>
-        </div>
+              <!-- Mobile compact triggers: Key Expressions drawer + More bar -->
+              <div class="flex lg:hidden items-center gap-1">
+                <button
+                  id="mobileVocabToggleBtn"
+                  type="button"
+                  class="fold-compact-btn px-2 py-1 rounded-lg bg-gold/12 border border-gold/25 text-[11px] font-semibold text-[#F8D97B] flex items-center gap-1 active:scale-95 transition"
+                >
+                  <span>표현</span>
+                  <span id="mobileVocabBadgeCount" class="font-mono text-[10px] text-gold">0</span>
+                </button>
+                <button
+                  id="mobileExtrasToggleBtn"
+                  type="button"
+                  aria-label="추가 컨트롤 열기"
+                  class="w-7 h-7 rounded-lg bg-[#171B24] border border-white/[0.08] text-inkSecondary hover:text-inkPrimary flex items-center justify-center text-xs active:scale-95 transition"
+                >
+                  ⋯
+                </button>
+              </div>
 
-        <!-- Pinned Active Dual-Subtitle Card -->
-        <div class="bg-white rounded-3xl border border-borderWarm shadow-sm p-4 sm:p-5 space-y-3">
-          <div class="flex items-center justify-between gap-2">
-            <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-coralSoft text-rose-700 text-xs font-bold">
-              ✨ 지금 나오는 문장
-            </span>
-            <span id="pinnedTimeLabel" class="text-xs font-mono font-semibold text-slateWarm">00:00</span>
-          </div>
-
-          <p id="pinnedEn" class="selectable-en text-base sm:text-lg font-semibold leading-relaxed text-espresso"></p>
-          <p id="pinnedKo" class="text-sm sm:text-base text-slateWarm leading-relaxed border-l-4 border-skySoft pl-3 py-0.5 transition-all"></p>
-        </div>
-
-        <!-- Active Vocabulary Card -->
-        <div class="bg-gradient-to-br from-butterSoft/70 via-white to-skySoft/40 rounded-3xl border border-borderWarm shadow-sm p-4 sm:p-5 space-y-3">
-          <div class="flex items-center justify-between gap-2">
-            <span class="inline-flex items-center gap-1.5 text-xs font-bold text-espresso">
-              💡 핵심 표현 카드
-            </span>
-            <div class="flex items-center gap-1.5">
-              <button
-                id="quickAddCustomBtn"
-                class="text-[11px] font-bold text-skyDark bg-skySoft border border-sky-200 hover:bg-sky-200/70 px-2.5 py-1 rounded-full transition"
-              >
-                ➕ 내 단어 직접 추가
-              </button>
-              <span id="activeVocabCount" class="text-xs font-semibold text-slateWarm bg-white/80 px-2 py-0.5 rounded-full border border-borderWarm">
-                0개
+              <!-- Desktop right-side hint -->
+              <span class="hidden lg:inline text-[11px] text-inkMuted">
+                단어를 클릭하면 해당 시점으로 즉시 점프합니다
               </span>
             </div>
+
+            <!-- Row 3: Live Sync Status + External YouTube Link (Always visible on PC, toggleable on Mobile) -->
+            <div id="mobileExtrasBar" class="hidden lg:flex items-center justify-between gap-2 flex-wrap pt-2 border-t border-white/[0.06]">
+              <div class="flex items-center gap-2 min-w-0">
+                <span id="syncStatusDot" class="w-2 h-2 rounded-full bg-emeraldStudio sync-dot shrink-0"></span>
+                <span id="syncStatusText" class="text-[11px] lg:text-xs font-medium text-emeraldStudio truncate">
+                  실시간 싱크 대기 중
+                </span>
+              </div>
+
+              <div class="flex items-center gap-2">
+                <a
+                  id="openYoutubeExternalBtn"
+                  href="https://www.youtube.com/watch?v=2CSG93xOEdg"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  class="px-2.5 py-1 rounded-lg bg-white/[0.05] text-inkSecondary hover:text-inkPrimary hover:bg-white/[0.1] border border-white/[0.08] transition text-[11px] lg:text-xs font-medium flex items-center gap-1.5"
+                >
+                  <svg width="14" height="14" class="w-3.5 h-3.5 text-roseStudio shrink-0" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                    <path d="M23.5 6.2a3 3 0 0 0-2.1-2.1C19.5 3.6 12 3.6 12 3.6s-7.5 0-9.4.5A3 3 0 0 0 .5 6.2 31.4 31.4 0 0 0 0 12a31.4 31.4 0 0 0 .5 5.8 3 3 0 0 0 2.1 2.1c1.9.5 9.4.5 9.4.5s7.5 0 9.4-.5a3 3 0 0 0 2.1-2.1A31.4 31.4 0 0 0 24 12a31.4 31.4 0 0 0-.5-5.8zM9.6 15.6V8.4l6.3 3.6-6.3 3.6z" />
+                  </svg>
+                  <span>YouTube 열기</span>
+                </a>
+              </div>
+            </div>
           </div>
-          <div id="activeVocabContainer" class="space-y-2.5"></div>
+        </div>
+
+        <!-- PC Cinema Pinned Active Dual-Subtitle Card (Hidden on mobile so 2-split stays ultra clean) -->
+        <div class="hidden lg:block studio-card rounded-2xl p-5 space-y-3">
+          <div class="flex items-center justify-between gap-2">
+            <span class="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-gold">
+              <span class="w-1.5 h-1.5 rounded-full bg-gold"></span>
+              Now Playing
+            </span>
+            <span id="pinnedTimeLabel" class="text-xs font-mono font-semibold text-inkMuted tabular-nums">00:00</span>
+          </div>
+
+          <p id="pinnedEn" class="selectable-en subtitle-en-text text-[19px] font-semibold leading-[1.62]"></p>
+          <p id="pinnedKo" class="subtitle-ko-text text-[14.5px] leading-[1.65] border-l-2 border-gold/40 pl-3.5 py-0.5 transition-all"></p>
+        </div>
+
+        <!-- Active Vocabulary Card (PC: always below Pinned Card | Mobile: slide-up sheet on tap) -->
+        <div id="mobileVocabDrawer" class="hidden lg:block fixed inset-0 z-40 lg:static lg:z-auto items-end lg:items-stretch justify-center bg-black/65 lg:bg-transparent backdrop-blur-sm lg:backdrop-blur-none p-2.5 lg:p-0">
+          <div class="studio-card w-full max-h-[62dvh] lg:max-h-none overflow-y-auto lg:overflow-visible rounded-2xl p-4 lg:p-5 space-y-3">
+            <div class="flex items-center justify-between gap-2">
+              <div class="flex items-center gap-2">
+                <span class="text-xs font-bold tracking-tight text-inkPrimary">
+                  핵심 표현
+                </span>
+                <span id="activeVocabCount" class="text-[11px] font-mono font-semibold text-gold bg-gold/12 px-2 py-0.5 rounded-full border border-gold/25">
+                  0개
+                </span>
+              </div>
+              <div class="flex items-center gap-1.5">
+                <button
+                  id="quickAddCustomBtn"
+                  type="button"
+                  class="text-[11px] font-semibold text-skyStudio bg-skyStudio/10 border border-skyStudio/25 hover:bg-skyStudio/20 px-2.5 py-1 rounded-lg transition"
+                >
+                  + 직접 추가
+                </button>
+                <button
+                  id="closeMobileVocabBtn"
+                  type="button"
+                  class="lg:hidden w-7 h-7 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] text-inkSecondary text-xs font-bold flex items-center justify-center"
+                >
+                  ✕
+                </button>
+              </div>
+            </div>
+            <div id="activeVocabContainer" class="space-y-2.5"></div>
+          </div>
         </div>
       </section>
 
-      <!-- RIGHT COLUMN -->
-      <section class="lg:col-span-6 space-y-4">
-        <div class="bg-white rounded-3xl border border-borderWarm shadow-sm p-3 sm:p-4 space-y-3">
-          <div class="flex items-center gap-2">
+      <!-- RIGHT COLUMN (PC: ~41.5% sleek script column | Mobile: Bottom Scrollable Pane) -->
+      <section class="flex-1 min-h-0 flex flex-col lg:col-span-5 lg:space-y-3.5">
+
+        <!-- Tabs & Subtitle Display Controls -->
+        <div class="shrink-0 lg-studio-card lg:rounded-2xl px-2.5 py-2 lg:p-3.5 bg-[#0E1117] lg:bg-transparent border-b border-white/[0.07] lg:border-b-0 space-y-2 lg:space-y-3">
+          <div class="flex items-center gap-1.5 p-1 rounded-xl bg-[#0B0D11] border border-white/[0.06]">
             <button
               id="tabScriptBtn"
-              class="flex-1 py-2.5 px-3 rounded-2xl text-xs sm:text-sm font-bold bg-espresso text-cream transition flex items-center justify-center gap-1.5"
+              type="button"
+              class="flex-1 py-1.5 lg:py-2 px-2.5 rounded-lg text-[12px] lg:text-[13px] font-semibold bg-[#1E2432] text-inkPrimary shadow-sm transition flex items-center justify-center gap-1.5 border border-white/[0.08]"
             >
-              <span>📜 이중 자막 스크립트</span>
-              <span id="scriptCountBadge" class="text-xs opacity-80">(0)</span>
+              <span>스크립트</span>
+              <span id="scriptCountBadge" class="text-[11px] font-mono text-gold">(0)</span>
             </button>
             <button
               id="tabVocabBtn"
-              class="flex-1 py-2.5 px-3 rounded-2xl text-xs sm:text-sm font-bold bg-[#FAF7F0] text-slateWarm hover:bg-butterSoft/60 transition flex items-center justify-center gap-1.5"
+              type="button"
+              class="flex-1 py-1.5 lg:py-2 px-2.5 rounded-lg text-[12px] lg:text-[13px] font-semibold text-inkSecondary hover:text-inkPrimary transition flex items-center justify-center gap-1.5 border border-transparent"
             >
-              <span>⭐ 내 단어장</span>
-              <span id="savedVocabCountBadge" class="text-xs bg-butter text-espresso px-2 py-0.5 rounded-full font-bold">0</span>
+              <span>내 단어장</span>
+              <span id="savedVocabCountBadge" class="text-[11px] font-mono bg-gold/15 text-[#F8D97B] px-1.5 py-0.5 rounded-full font-semibold">0</span>
             </button>
           </div>
 
-          <div id="scriptControlsBar" class="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 pt-2.5 border-t border-borderWarm">
-            <div class="inline-flex p-1 bg-[#FAF7F0] rounded-xl border border-borderWarm self-start">
-              <button data-ko-mode="show" class="ko-mode-btn px-2.5 py-1.5 rounded-lg text-xs font-bold bg-white text-espresso shadow-sm transition">
-                한글 보이기
+          <div id="scriptControlsBar" class="flex items-center justify-between gap-1.5 flex-wrap">
+            <!-- KO display mode segmented control -->
+            <div class="inline-flex p-0.5 bg-[#0B0D11] rounded-lg border border-white/[0.07]">
+              <button data-ko-mode="show" type="button" class="ko-mode-btn fold-compact-btn px-2 lg:px-2.5 py-1 rounded-md text-[11px] font-semibold bg-[#1E2432] text-inkPrimary shadow-sm transition">
+                한글
               </button>
-              <button data-ko-mode="blur" class="ko-mode-btn px-2.5 py-1.5 rounded-lg text-xs font-semibold text-slateWarm hover:text-espresso transition">
-                흐리게(블러)
+              <button data-ko-mode="blur" type="button" class="ko-mode-btn fold-compact-btn px-2 lg:px-2.5 py-1 rounded-md text-[11px] font-medium text-inkMuted hover:text-inkPrimary transition">
+                블러
               </button>
-              <button data-ko-mode="hide" class="ko-mode-btn px-2.5 py-1.5 rounded-lg text-xs font-semibold text-slateWarm hover:text-espresso transition">
-                한글 숨기기
+              <button data-ko-mode="hide" type="button" class="ko-mode-btn fold-compact-btn px-2 lg:px-2.5 py-1 rounded-md text-[11px] font-medium text-inkMuted hover:text-inkPrimary transition">
+                숨김
               </button>
             </div>
 
-            <div class="flex flex-wrap items-center gap-1.5 self-start sm:self-auto">
+            <!-- Copy & Auto-scroll toggles -->
+            <div class="flex items-center gap-1.5">
               <button
                 id="wordCopyToggle"
-                class="px-3 py-1.5 rounded-xl bg-skySoft text-skyDark border border-sky-200 text-xs font-bold flex items-center gap-1.5 transition"
+                type="button"
+                class="fold-compact-btn px-2 lg:px-2.5 py-1 rounded-lg bg-skyStudio/12 text-skyStudio border border-skyStudio/25 text-[11px] font-semibold flex items-center gap-1 transition"
                 title="자막 단어에 마우스를 올리면 블럭이 생기고, 클릭하면 바로 복사됩니다"
               >
-                <span>📋</span>
-                <span id="wordCopyLabel">단어 클릭 복사 ON</span>
+                <span id="wordCopyLabel">복사 ON</span>
               </button>
               <button
                 id="autoScrollToggle"
-                class="px-3 py-1.5 rounded-xl bg-mintSoft text-mintAccent border border-green-200 text-xs font-bold flex items-center gap-1.5 transition"
+                type="button"
+                class="fold-compact-btn px-2 lg:px-2.5 py-1 rounded-lg bg-emeraldStudio/12 text-emeraldStudio border border-emeraldStudio/25 text-[11px] font-semibold flex items-center gap-1 transition"
               >
-                <span>🔁</span>
                 <span id="autoScrollLabel">자동 스크롤 ON</span>
               </button>
             </div>
@@ -396,253 +656,253 @@
         </div>
 
         <!-- TAB 1: Dual-Subtitle Script Panel -->
-        <div id="scriptPanel" class="bg-white rounded-3xl border border-borderWarm shadow-sm overflow-hidden">
-          <div id="scriptListContainer" class="lg:max-h-[68vh] lg:overflow-y-auto scroll-smooth p-2.5 sm:p-3 space-y-2"></div>
+        <div id="scriptPanel" class="flex-1 min-h-0 flex flex-col lg:block lg-studio-card lg:rounded-2xl overflow-hidden">
+          <div id="scriptListContainer" class="flex-1 min-h-0 overflow-y-auto lg:max-h-[calc(100vh-208px)] scroll-smooth px-2.5 py-2.5 lg:p-3 space-y-2 lg:space-y-2.5 pb-16 lg:pb-4"></div>
         </div>
 
         <!-- TAB 2: Persistent Vocabulary Notebook Panel -->
-        <div id="vocabPanel" class="hidden bg-white rounded-3xl border border-borderWarm shadow-sm p-4 sm:p-5 space-y-4">
-          <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-borderWarm">
+        <div id="vocabPanel" class="hidden flex-1 min-h-0 overflow-y-auto lg:overflow-visible lg-studio-card lg:rounded-2xl p-3 lg:p-5 space-y-4 pb-16 lg:pb-5">
+          <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-white/[0.07]">
             <div>
-              <h2 class="text-base font-bold text-espresso">⭐ 내 단어장 (자동 저장)</h2>
-              <p class="text-xs text-slateWarm mt-0.5">드래그 추출 단어와 별표(⭐) 단어가 모두 기기에 저장됩니다.</p>
+              <h2 class="text-sm lg:text-base font-bold text-inkPrimary">내 단어장</h2>
+              <p class="text-[11px] lg:text-xs text-inkMuted mt-0.5">드래그 추출 및 별표 단어가 자동 저장됩니다.</p>
             </div>
             <div class="flex flex-wrap items-center gap-1.5">
-              <button id="exportCsvBtn" class="px-3 py-2 rounded-xl bg-mintSoft text-mintAccent border border-green-200 hover:bg-green-200/70 text-xs font-bold transition">
-                📥 CSV 다운로드
+              <button id="exportCsvBtn" type="button" class="px-2.5 py-1.5 rounded-lg bg-emeraldStudio/12 text-emeraldStudio border border-emeraldStudio/25 hover:bg-emeraldStudio/20 text-[11px] font-semibold transition">
+                CSV
               </button>
-              <button id="backupJsonBtn" class="px-3 py-2 rounded-xl bg-skySoft text-skyDark border border-sky-200 hover:bg-sky-200/70 text-xs font-bold transition">
-                💾 JSON 백업
+              <button id="backupJsonBtn" type="button" class="px-2.5 py-1.5 rounded-lg bg-skyStudio/12 text-skyStudio border border-skyStudio/25 hover:bg-skyStudio/20 text-[11px] font-semibold transition">
+                백업
               </button>
-              <label for="restoreJsonInput" class="cursor-pointer px-3 py-2 rounded-xl bg-butterSoft text-espresso border border-butter hover:bg-butter/80 text-xs font-bold transition">
-                📂 복원
+              <label for="restoreJsonInput" class="cursor-pointer px-2.5 py-1.5 rounded-lg bg-gold/12 text-[#F8D97B] border border-gold/25 hover:bg-gold/20 text-[11px] font-semibold transition">
+                복원
               </label>
               <input id="restoreJsonInput" type="file" accept=".json" class="hidden" />
             </div>
           </div>
 
           <!-- Inline Direct Add Custom Word Form -->
-          <div class="rounded-2xl bg-[#FAF7F0] border border-borderWarm p-3.5 space-y-2.5">
+          <div class="rounded-xl studio-subsurface p-3 lg:p-3.5 space-y-2.5">
             <div class="flex items-center justify-between gap-2 flex-wrap">
-              <span class="text-xs font-bold text-espresso">✍️ 모르는 단어 직접 추가하기</span>
+              <span class="text-xs font-semibold text-inkPrimary">단어 직접 추가</span>
               <div class="flex items-center gap-1.5">
-                <button id="inlineSpeakBtn" type="button" class="px-2 py-1 rounded-lg bg-white border border-borderWarm text-[11px] font-bold text-espresso hover:bg-butterSoft transition">
+                <button id="inlineSpeakBtn" type="button" class="px-2 py-1 rounded-md bg-[#171B24] border border-white/[0.08] text-[11px] font-semibold text-inkPrimary hover:bg-[#222836] transition">
                   🔊 발음
                 </button>
-                <button id="inlineFetchDictBtn" type="button" class="px-2 py-1 rounded-lg bg-skySoft border border-sky-200 text-[11px] font-bold text-skyDark hover:bg-sky-200/70 transition">
-                  🔎 무료 영영뜻 채우기
+                <button id="inlineFetchDictBtn" type="button" class="px-2 py-1 rounded-md bg-skyStudio/12 border border-skyStudio/25 text-[11px] font-semibold text-skyStudio hover:bg-skyStudio/20 transition">
+                  영영사전
                 </button>
-                <a id="inlineNaverDictLink" href="https://en.dict.naver.com/" target="_blank" rel="noopener noreferrer" class="px-2 py-1 rounded-lg bg-mintSoft border border-green-200 text-[11px] font-bold text-mintAccent hover:bg-green-200/70 transition">
-                  네이버 사전
+                <a id="inlineNaverDictLink" href="https://en.dict.naver.com/" target="_blank" rel="noopener noreferrer" class="px-2 py-1 rounded-md bg-emeraldStudio/12 border border-emeraldStudio/25 text-[11px] font-semibold text-emeraldStudio hover:bg-emeraldStudio/20 transition">
+                  네이버 ↗
                 </a>
               </div>
             </div>
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
-              <input id="inlineWordInput" type="text" placeholder="영단어 또는 숙어 (예: go rogue)" class="px-3 py-2 rounded-xl bg-white border border-borderWarm text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-skyAccent/40" />
-              <input id="inlineMeaningInput" type="text" placeholder="한국어 뜻 (직접 입력)" class="px-3 py-2 rounded-xl bg-white border border-borderWarm text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-skyAccent/40" />
+              <input id="inlineWordInput" type="text" placeholder="영단어 또는 숙어 (예: go rogue)" class="px-3 py-2 rounded-lg bg-[#12151C] border border-white/[0.09] text-xs lg:text-sm text-inkPrimary placeholder:text-inkMuted focus:outline-none focus:ring-2 focus:ring-gold/30 focus:border-gold/40" />
+              <input id="inlineMeaningInput" type="text" placeholder="한국어 뜻" class="px-3 py-2 rounded-lg bg-[#12151C] border border-white/[0.09] text-xs lg:text-sm text-inkPrimary placeholder:text-inkMuted focus:outline-none focus:ring-2 focus:ring-gold/30 focus:border-gold/40" />
             </div>
             <div class="flex gap-2">
-              <input id="inlineNoteInput" type="text" placeholder="메모 / 영영풀이 / 예문 (선택)" class="flex-1 px-3 py-2 rounded-xl bg-white border border-borderWarm text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-skyAccent/40" />
-              <button id="inlineAddWordBtn" type="button" class="shrink-0 px-4 py-2 rounded-xl bg-espresso text-cream hover:opacity-90 active:scale-95 transition text-xs font-bold">
+              <input id="inlineNoteInput" type="text" placeholder="메모 / 영영풀이 / 예문 (선택)" class="flex-1 px-3 py-2 rounded-lg bg-[#12151C] border border-white/[0.09] text-xs lg:text-sm text-inkPrimary placeholder:text-inkMuted focus:outline-none focus:ring-2 focus:ring-gold/30 focus:border-gold/40" />
+              <button id="inlineAddWordBtn" type="button" class="shrink-0 px-3.5 py-2 rounded-lg bg-gold text-obsidian hover:brightness-105 active:scale-95 transition text-xs font-bold">
                 + 추가
               </button>
             </div>
-            <p id="inlineDictStatus" class="text-[11px] text-slateWarm hidden"></p>
+            <p id="inlineDictStatus" class="text-[11px] text-inkSecondary hidden"></p>
           </div>
 
           <div class="flex items-center gap-2">
             <input
               id="vocabSearchInput"
               type="text"
-              placeholder="저장한 영단어 또는 한국어 뜻 검색..."
-              class="flex-1 px-3.5 py-2.5 rounded-xl bg-cream border border-borderWarm text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-skyAccent/40"
+              placeholder="저장한 영단어 또는 뜻 검색..."
+              class="flex-1 px-3 py-2 rounded-lg bg-[#0B0D11] border border-white/[0.09] text-xs lg:text-sm text-inkPrimary placeholder:text-inkMuted focus:outline-none focus:ring-2 focus:ring-gold/30"
             />
-            <button id="clearAllVocabBtn" class="shrink-0 px-3 py-2.5 rounded-xl bg-coralSoft text-rose-700 hover:bg-rose-200/70 text-xs font-bold transition">
-              전체 비우기
+            <button id="clearAllVocabBtn" type="button" class="shrink-0 px-3 py-2 rounded-lg bg-roseStudio/12 text-roseStudio border border-roseStudio/25 hover:bg-roseStudio/20 text-xs font-semibold transition">
+              비우기
             </button>
           </div>
 
-          <div id="savedVocabList" class="space-y-2.5 lg:max-h-[52vh] lg:overflow-y-auto pr-1"></div>
+          <div id="savedVocabList" class="space-y-2.5 lg:max-h-[48vh] lg:overflow-y-auto pr-0.5"></div>
         </div>
       </section>
     </div>
   </main>
 
-  <footer class="max-w-7xl w-full mx-auto px-4 sm:px-6 py-5 text-center text-xs text-slateWarm">
-    나만의 유튜브 이중 자막 공부방 · 내 단어장 자동 노란 형광펜 연동 업그레이드 버전
+  <footer class="hidden lg:block max-w-[1520px] w-full mx-auto px-7 py-4 text-center text-[11px] text-inkMuted border-t border-white/[0.05] mt-6">
+    Study Room · Dual-Subtitle &amp; Word-Level Karaoke Sync Studio
   </footer>
 
   <!-- Floating Selection Popup (Appears when user highlights English text in subtitles!) -->
   <div id="selectionPopup" class="fixed z-50 hidden selection-pop">
-    <div class="flex items-center gap-1 bg-espresso text-cream rounded-2xl shadow-xl px-2 py-1.5 border border-white/10">
-      <button id="selAddBtn" class="px-2.5 py-1 rounded-xl bg-butter text-espresso hover:bg-amber-300 text-xs font-bold whitespace-nowrap transition">
+    <div class="flex items-center gap-1 bg-[#181D27]/95 backdrop-blur-xl text-inkPrimary rounded-xl shadow-2xl px-1.5 py-1.5 border border-white/[0.14]">
+      <button id="selAddBtn" type="button" class="px-2.5 py-1 rounded-lg bg-gold text-obsidian hover:brightness-105 text-xs font-bold whitespace-nowrap transition">
         ⭐ 단어장 추가
       </button>
-      <button id="selSpeakBtn" class="px-2 py-1 rounded-xl hover:bg-white/15 text-xs font-semibold whitespace-nowrap transition" title="발음 듣기">
+      <button id="selSpeakBtn" type="button" class="px-2 py-1 rounded-lg hover:bg-white/[0.1] text-xs font-semibold whitespace-nowrap transition" title="발음 듣기">
         🔊
       </button>
-      <a id="selNaverBtn" href="https://en.dict.naver.com/" target="_blank" rel="noopener noreferrer" class="px-2.5 py-1 rounded-xl hover:bg-white/15 text-xs font-semibold whitespace-nowrap transition">
+      <a id="selNaverBtn" href="https://en.dict.naver.com/" target="_blank" rel="noopener noreferrer" class="px-2.5 py-1 rounded-lg hover:bg-white/[0.1] text-xs font-semibold whitespace-nowrap transition text-inkPrimary">
         🔍 사전
       </a>
     </div>
   </div>
 
   <!-- Modal: Custom Word Extractor / Quick Add -->
-  <div id="customWordModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-espresso/45 backdrop-blur-sm p-4">
-    <div class="bg-white w-full max-w-md rounded-3xl border border-borderWarm shadow-2xl overflow-hidden flex flex-col">
-      <div class="px-5 py-4 bg-[#FAF7F0] border-b border-borderWarm flex items-center justify-between gap-2">
+  <div id="customWordModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/75 backdrop-blur-sm p-3 sm:p-4">
+    <div class="studio-card w-full max-w-md rounded-2xl overflow-hidden flex flex-col">
+      <div class="px-5 py-4 bg-[#171B24] border-b border-white/[0.07] flex items-center justify-between gap-2">
         <div>
-          <h3 class="text-base font-bold text-espresso">⭐ 내 단어장에 직접 추가</h3>
-          <p class="text-xs text-slateWarm mt-0.5">무료 영영사전 뜻과 발음도 바로 확인할 수 있어요!</p>
+          <h3 class="text-sm sm:text-base font-bold text-inkPrimary">⭐ 내 단어장에 직접 추가</h3>
+          <p class="text-[11px] sm:text-xs text-inkMuted mt-0.5">무료 영영사전 뜻과 발음도 바로 확인할 수 있어요</p>
         </div>
-        <button id="closeCustomWordModalBtn" class="w-8 h-8 rounded-full hover:bg-borderWarm flex items-center justify-center text-slateWarm font-bold">✕</button>
+        <button id="closeCustomWordModalBtn" type="button" class="w-8 h-8 rounded-lg hover:bg-white/[0.08] flex items-center justify-center text-inkSecondary font-bold transition">✕</button>
       </div>
 
-      <div class="p-5 space-y-3">
+      <div class="p-5 space-y-3.5">
         <div class="flex flex-wrap items-center gap-1.5">
-          <button id="cwSpeakBtn" type="button" class="px-3 py-1.5 rounded-xl bg-butterSoft border border-butter text-xs font-bold text-espresso hover:bg-butter transition">
+          <button id="cwSpeakBtn" type="button" class="px-3 py-1.5 rounded-lg bg-gold/12 border border-gold/25 text-xs font-semibold text-[#F8D97B] hover:bg-gold/20 transition">
             🔊 발음 듣기
           </button>
-          <button id="cwFetchDictBtn" type="button" class="px-3 py-1.5 rounded-xl bg-skySoft border border-sky-200 text-xs font-bold text-skyDark hover:bg-sky-200/70 transition">
-            🔎 무료 영영뜻 자동 조회
+          <button id="cwFetchDictBtn" type="button" class="px-3 py-1.5 rounded-lg bg-skyStudio/12 border border-skyStudio/25 text-xs font-semibold text-skyStudio hover:bg-skyStudio/20 transition">
+            🔎 무료 영영뜻 조회
           </button>
-          <a id="cwNaverLink" href="https://en.dict.naver.com/" target="_blank" rel="noopener noreferrer" class="px-3 py-1.5 rounded-xl bg-mintSoft border border-green-200 text-xs font-bold text-mintAccent hover:bg-green-200/70 transition">
+          <a id="cwNaverLink" href="https://en.dict.naver.com/" target="_blank" rel="noopener noreferrer" class="px-3 py-1.5 rounded-lg bg-emeraldStudio/12 border border-emeraldStudio/25 text-xs font-semibold text-emeraldStudio hover:bg-emeraldStudio/20 transition">
             네이버 사전 ↗
           </a>
         </div>
 
-        <div id="cwPhoneticBox" class="hidden rounded-2xl bg-skySoft/50 border border-sky-200 px-3.5 py-2.5 text-xs text-sky-950 space-y-1">
+        <div id="cwPhoneticBox" class="hidden rounded-xl bg-skyStudio/10 border border-skyStudio/25 px-3.5 py-2.5 text-xs text-inkPrimary space-y-1">
           <div class="flex items-center gap-2">
-            <span class="font-bold">발음 기호:</span>
-            <span id="cwPhoneticText" class="font-mono text-skyDark font-semibold"></span>
+            <span class="font-semibold text-inkSecondary">발음 기호:</span>
+            <span id="cwPhoneticText" class="font-mono text-skyStudio font-semibold"></span>
           </div>
-          <p id="cwAutoDefText" class="leading-relaxed"></p>
+          <p id="cwAutoDefText" class="leading-relaxed text-inkSecondary"></p>
         </div>
 
         <div>
-          <label for="cwWordInput" class="block text-xs font-bold text-espresso mb-1">영단어 / 숙어</label>
-          <input id="cwWordInput" type="text" class="w-full px-3.5 py-2.5 rounded-xl border border-borderWarm bg-cream text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-skyAccent/40" />
+          <label for="cwWordInput" class="block text-xs font-semibold text-inkSecondary mb-1.5">영단어 / 숙어</label>
+          <input id="cwWordInput" type="text" class="w-full px-3.5 py-2.5 rounded-xl border border-white/[0.1] bg-[#0B0D11] text-sm font-semibold text-inkPrimary focus:outline-none focus:ring-2 focus:ring-gold/35" />
         </div>
 
         <div>
-          <label for="cwMeaningInput" class="block text-xs font-bold text-espresso mb-1">한국어 뜻</label>
-          <input id="cwMeaningInput" type="text" placeholder="사전에서 확인한 한국어 뜻을 적어주세요!" class="w-full px-3.5 py-2.5 rounded-xl border border-borderWarm bg-cream text-sm focus:outline-none focus:ring-2 focus:ring-skyAccent/40" />
+          <label for="cwMeaningInput" class="block text-xs font-semibold text-inkSecondary mb-1.5">한국어 뜻</label>
+          <input id="cwMeaningInput" type="text" placeholder="사전에서 확인한 한국어 뜻을 적어주세요" class="w-full px-3.5 py-2.5 rounded-xl border border-white/[0.1] bg-[#0B0D11] text-sm text-inkPrimary placeholder:text-inkMuted focus:outline-none focus:ring-2 focus:ring-gold/35" />
         </div>
 
         <div>
-          <label for="cwNoteInput" class="block text-xs font-bold text-espresso mb-1">뉘앙스 메모 / 영영풀이 (선택)</label>
-          <textarea id="cwNoteInput" rows="3" placeholder="예문이나 기억할 팁을 적어두면 복습할 때 꿀이에요!" class="w-full px-3.5 py-2 rounded-xl border border-borderWarm bg-cream text-xs leading-relaxed focus:outline-none focus:ring-2 focus:ring-skyAccent/40"></textarea>
+          <label for="cwNoteInput" class="block text-xs font-semibold text-inkSecondary mb-1.5">뉘앙스 메모 / 영영풀이 (선택)</label>
+          <textarea id="cwNoteInput" rows="3" placeholder="예문이나 기억할 팁을 적어두면 복습에 좋아요" class="w-full px-3.5 py-2 rounded-xl border border-white/[0.1] bg-[#0B0D11] text-xs text-inkPrimary placeholder:text-inkMuted leading-relaxed focus:outline-none focus:ring-2 focus:ring-gold/35"></textarea>
         </div>
       </div>
 
-      <div class="px-5 py-3.5 bg-[#FAF7F0] border-t border-borderWarm flex items-center justify-end gap-2">
-        <button id="cancelCustomWordBtn" class="px-4 py-2 rounded-xl bg-white border border-borderWarm text-xs font-semibold text-slateWarm hover:bg-cream transition">취소</button>
-        <button id="saveCustomWordBtn" class="px-4 py-2 rounded-xl bg-espresso text-cream hover:opacity-90 active:scale-95 transition text-xs font-bold">⭐ 단어장에 저장</button>
+      <div class="px-5 py-3.5 bg-[#171B24] border-t border-white/[0.07] flex items-center justify-end gap-2">
+        <button id="cancelCustomWordBtn" type="button" class="px-4 py-2 rounded-xl bg-white/[0.05] border border-white/[0.09] text-xs font-semibold text-inkSecondary hover:text-inkPrimary hover:bg-white/[0.1] transition">취소</button>
+        <button id="saveCustomWordBtn" type="button" class="px-4 py-2 rounded-xl bg-gold text-obsidian hover:brightness-105 active:scale-95 transition text-xs font-bold">⭐ 단어장에 저장</button>
       </div>
     </div>
   </div>
 
   <!-- Modal: 새 영상 등록 / 자막 이어 붙이기 -->
-  <div id="addVideoModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-espresso/45 backdrop-blur-sm p-4">
-    <div class="bg-white w-full max-w-2xl rounded-3xl border border-borderWarm shadow-2xl overflow-hidden flex flex-col max-h-[92vh]">
-      <div class="px-5 py-4 bg-[#FAF7F0] border-b border-borderWarm flex items-center justify-between gap-2">
+  <div id="addVideoModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/75 backdrop-blur-sm p-3 sm:p-4">
+    <div class="studio-card w-full max-w-2xl rounded-2xl overflow-hidden flex flex-col max-h-[90dvh]">
+      <div class="px-5 py-4 bg-[#171B24] border-b border-white/[0.07] flex items-center justify-between gap-2">
         <div>
-          <h3 class="text-base font-bold text-espresso">➕ 새 영상 / 자막 이어 붙이기</h3>
-          <p class="text-xs text-slateWarm mt-0.5">짧은 영상 등록은 물론, 1시간짜리 긴 영상 자막도 뒤에 찰칵 이어 붙일 수 있어요!</p>
+          <h3 class="text-sm sm:text-base font-bold text-inkPrimary">새 영상 등록 · 자막 이어 붙이기</h3>
+          <p class="text-[11px] sm:text-xs text-inkMuted mt-0.5">새 영상 등록은 물론, 긴 영상 자막도 뒤에 깔끔하게 이어 붙일 수 있어요</p>
         </div>
-        <button id="closeAddModalBtn" class="w-8 h-8 rounded-full hover:bg-borderWarm flex items-center justify-center text-slateWarm font-bold">✕</button>
+        <button id="closeAddModalBtn" type="button" class="w-8 h-8 rounded-lg hover:bg-white/[0.08] flex items-center justify-center text-inkSecondary font-bold transition">✕</button>
       </div>
 
       <div class="p-5 overflow-y-auto space-y-4">
-        <div class="rounded-2xl bg-mintSoft/70 border border-green-200 px-4 py-3 text-xs text-emerald-900 leading-relaxed">
-          🛡️ <b>안심하세요!</b> 유료 API 키나 로그인, 별도 서버가 전혀 필요하지 않으며 모든 영상 목록과 단어장은 <b>내 기기 브라우저(localStorage)</b>에만 저장됩니다.
+        <div class="rounded-xl bg-emeraldStudio/10 border border-emeraldStudio/25 px-4 py-3 text-xs text-emerald-200/90 leading-relaxed">
+          🛡️ 모든 영상 목록과 단어장은 브라우저(<b>localStorage</b>)와 연결된 클라우드 DB에 안전하게 저장됩니다.
         </div>
 
-        <div class="rounded-2xl bg-skySoft/60 border border-sky-200 px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
-          <div class="text-xs text-sky-950 leading-relaxed">
-            <b>제미나이에게 자막 뽑아달라고 할 때</b> 아래 버튼을 눌러 요청 양식을 복사해 보세요!
+        <div class="rounded-xl bg-skyStudio/10 border border-skyStudio/25 px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+          <div class="text-xs text-sky-100/90 leading-relaxed">
+            <b>제미나이에게 자막 추출을 요청할 때</b> 아래 양식을 바로 복사해 사용해 보세요.
           </div>
-          <button id="copyPromptBtn" class="shrink-0 px-3.5 py-2 rounded-xl bg-skyDark text-white hover:bg-sky-700 active:scale-95 transition text-xs font-bold shadow-sm">
-            📋 제미나이 요청용 프롬프트 복사
+          <button id="copyPromptBtn" type="button" class="shrink-0 px-3.5 py-2 rounded-xl bg-skyStudio text-obsidian hover:brightness-105 active:scale-95 transition text-xs font-bold">
+            📋 요청 프롬프트 복사
           </button>
         </div>
 
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
-            <label for="modalVideoInput" class="block text-xs font-bold text-espresso mb-1">유튜브 링크 또는 ID (새 영상 등록 시)</label>
-            <input id="modalVideoInput" type="text" placeholder="예: https://youtu.be/2CSG93xOEdg" class="w-full px-3.5 py-2 rounded-xl border border-borderWarm bg-cream text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-skyAccent/40" />
+            <label for="modalVideoInput" class="block text-xs font-semibold text-inkSecondary mb-1.5">유튜브 링크 또는 ID (새 영상 등록 시)</label>
+            <input id="modalVideoInput" type="text" placeholder="예: https://youtu.be/2CSG93xOEdg" class="w-full px-3.5 py-2 rounded-xl border border-white/[0.1] bg-[#0B0D11] text-xs sm:text-sm text-inkPrimary placeholder:text-inkMuted focus:outline-none focus:ring-2 focus:ring-gold/35" />
           </div>
           <div>
-            <label for="modalVideoTitleInput" class="block text-xs font-bold text-espresso mb-1">영상 제목 (선택)</label>
-            <input id="modalVideoTitleInput" type="text" placeholder="예: CNN AI Safety Interview" class="w-full px-3.5 py-2 rounded-xl border border-borderWarm bg-cream text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-skyAccent/40" />
+            <label for="modalVideoTitleInput" class="block text-xs font-semibold text-inkSecondary mb-1.5">영상 제목 (선택)</label>
+            <input id="modalVideoTitleInput" type="text" placeholder="예: CNN AI Safety Interview" class="w-full px-3.5 py-2 rounded-xl border border-white/[0.1] bg-[#0B0D11] text-xs sm:text-sm text-inkPrimary placeholder:text-inkMuted focus:outline-none focus:ring-2 focus:ring-gold/35" />
           </div>
         </div>
 
         <div>
-          <div class="flex items-center justify-between mb-1">
-            <label for="modalJsonInput" class="text-xs font-bold text-espresso">JSON 자막 데이터 붙여넣기</label>
-            <button id="fillSampleJsonBtn" class="text-xs font-semibold text-skyDark hover:underline">예시 형식 채우기</button>
+          <div class="flex items-center justify-between mb-1.5">
+            <label for="modalJsonInput" class="text-xs font-semibold text-inkSecondary">JSON 자막 데이터 붙여넣기</label>
+            <button id="fillSampleJsonBtn" type="button" class="text-xs font-semibold text-skyStudio hover:underline">예시 형식 채우기</button>
           </div>
-          <textarea id="modalJsonInput" rows="8" placeholder='{"videoId": "2CSG93xOEdg", "title": "영상 제목", "subtitles": [{"time": 0, "en": "English line", "ko": "자연스러운 한국어 번역", "vocab": [{"word": "expression", "meaning": "뜻", "note": "뉘앙스"}]}]}' class="w-full px-3.5 py-2.5 rounded-xl border border-borderWarm bg-cream font-mono text-xs leading-relaxed focus:outline-none focus:ring-2 focus:ring-skyAccent/40"></textarea>
-          <p id="modalErrorText" class="text-xs text-rose-600 font-semibold mt-1.5 hidden"></p>
+          <textarea id="modalJsonInput" rows="8" placeholder='{"videoId": "2CSG93xOEdg", "title": "영상 제목", "subtitles": [{"time": 0, "en": "English line", "ko": "자연스러운 한국어 번역", "vocab": [{"word": "expression", "meaning": "뜻", "note": "뉘앙스"}]}]}' class="w-full px-3.5 py-2.5 rounded-xl border border-white/[0.1] bg-[#0B0D11] font-mono text-xs text-inkPrimary placeholder:text-inkMuted leading-relaxed focus:outline-none focus:ring-2 focus:ring-gold/35"></textarea>
+          <p id="modalErrorText" class="text-xs text-roseStudio font-semibold mt-1.5 hidden"></p>
         </div>
       </div>
 
-      <div class="px-5 py-3.5 bg-[#FAF7F0] border-t border-borderWarm flex flex-wrap items-center justify-end gap-2">
-        <button id="cancelModalBtn" class="px-4 py-2 rounded-xl bg-white border border-borderWarm text-xs font-semibold text-slateWarm hover:bg-cream transition">취소</button>
-        <button id="appendChunkBtn" class="px-4 py-2 rounded-xl bg-butterSoft text-espresso border border-butter hover:bg-butter active:scale-95 transition text-xs font-bold">+ 기존 자막 뒤에 이어 붙이기</button>
-        <button id="registerNewVideoBtn" class="px-4 py-2 rounded-xl bg-espresso text-cream hover:opacity-90 active:scale-95 transition text-xs font-bold">새 영상으로 등록</button>
+      <div class="px-5 py-3.5 bg-[#171B24] border-t border-white/[0.07] flex flex-wrap items-center justify-end gap-2">
+        <button id="cancelModalBtn" type="button" class="px-4 py-2 rounded-xl bg-white/[0.05] border border-white/[0.09] text-xs font-semibold text-inkSecondary hover:text-inkPrimary transition">취소</button>
+        <button id="appendChunkBtn" type="button" class="px-4 py-2 rounded-xl bg-gold/15 text-[#F8D97B] border border-gold/25 hover:bg-gold/25 active:scale-95 transition text-xs font-bold">+ 기존 자막 뒤에 이어 붙이기</button>
+        <button id="registerNewVideoBtn" type="button" class="px-4 py-2 rounded-xl bg-gold text-obsidian hover:brightness-105 active:scale-95 transition text-xs font-bold">새 영상으로 등록</button>
       </div>
     </div>
   </div>
 
   <!-- Modal: 클라우드 동기화 및 계정 보안 -->
-  <div id="authModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-espresso/45 backdrop-blur-sm p-4">
-    <div class="bg-white w-full max-w-md rounded-3xl border border-borderWarm shadow-2xl overflow-hidden flex flex-col max-h-[90vh]">
-      <div class="px-5 py-4 bg-[#FAF7F0] border-b border-borderWarm flex items-center justify-between gap-2">
+  <div id="authModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/75 backdrop-blur-sm p-3 sm:p-4">
+    <div class="studio-card w-full max-w-md rounded-2xl overflow-hidden flex flex-col max-h-[90dvh]">
+      <div class="px-5 py-4 bg-[#171B24] border-b border-white/[0.07] flex items-center justify-between gap-2">
         <div>
-          <h3 class="text-base font-bold text-espresso">🔐 클라우드 동기화 · 내 계정 보안</h3>
-          <p class="text-xs text-slateWarm mt-0.5">내 계정으로 로그인해 공부방 데이터를 안전하게 동기화해요</p>
+          <h3 class="text-sm sm:text-base font-bold text-inkPrimary">🔐 클라우드 동기화 · 계정 보안</h3>
+          <p class="text-[11px] sm:text-xs text-inkMuted mt-0.5">내 계정으로 로그인해 공부방 데이터를 동기화해요</p>
         </div>
-        <button id="closeAuthModalBtn" type="button" class="w-8 h-8 rounded-full hover:bg-borderWarm flex items-center justify-center text-slateWarm font-bold">✕</button>
+        <button id="closeAuthModalBtn" type="button" class="w-8 h-8 rounded-lg hover:bg-white/[0.08] flex items-center justify-center text-inkSecondary font-bold transition">✕</button>
       </div>
 
       <div class="p-5 overflow-y-auto space-y-4">
-        <div id="authSyncSummary" class="rounded-2xl bg-[#FAF7F0] border border-borderWarm px-4 py-3 text-xs text-espresso leading-relaxed">
+        <div id="authSyncSummary" class="rounded-xl studio-subsurface px-4 py-3 text-xs text-inkSecondary leading-relaxed">
           연결 상태를 확인하고 있어요...
         </div>
 
         <!-- 로그인 완료 상태 -->
         <div id="authSignedInView" class="hidden space-y-3">
-          <div class="rounded-2xl bg-mintSoft/60 border border-green-200 px-4 py-3 space-y-2">
+          <div class="rounded-xl bg-emeraldStudio/10 border border-emeraldStudio/25 px-4 py-3 space-y-2">
             <div class="flex items-center justify-between gap-2">
-              <span class="text-[11px] font-bold text-emerald-900">로그인된 계정</span>
-              <span id="authUserEmail" class="text-xs font-semibold text-espresso truncate"></span>
+              <span class="text-[11px] font-semibold text-emeraldStudio">로그인된 계정</span>
+              <span id="authUserEmail" class="text-xs font-semibold text-inkPrimary truncate"></span>
             </div>
-            <div class="pt-1 border-t border-green-200/70 space-y-1.5">
+            <div class="pt-1.5 border-t border-emeraldStudio/20 space-y-1.5">
               <div class="flex items-center justify-between gap-2">
-                <span class="text-[11px] font-bold text-emerald-900">내 Firebase UID</span>
-                <button id="copyUidBtn" type="button" class="px-2.5 py-1 rounded-lg bg-white border border-green-200 text-[11px] font-bold text-emerald-800 hover:bg-mintSoft transition">
+                <span class="text-[11px] font-semibold text-emeraldStudio">내 Firebase UID</span>
+                <button id="copyUidBtn" type="button" class="px-2.5 py-1 rounded-lg bg-[#0B0D11] border border-emeraldStudio/25 text-[11px] font-semibold text-emeraldStudio hover:bg-emeraldStudio/15 transition">
                   📋 UID 복사
                 </button>
               </div>
-              <code id="authUserUid" class="block w-full px-2.5 py-1.5 rounded-lg bg-white/90 border border-green-200/80 text-[11px] font-mono text-espresso break-all select-all"></code>
+              <code id="authUserUid" class="block w-full px-2.5 py-1.5 rounded-lg bg-[#0B0D11] border border-white/[0.08] text-[11px] font-mono text-inkPrimary break-all select-all"></code>
             </div>
           </div>
 
-          <div class="rounded-2xl bg-skySoft/50 border border-sky-200 px-4 py-3 space-y-2 text-xs text-sky-950 leading-relaxed">
-            <p class="font-bold">🛡️ 내 계정만 DB 접근 허용하기 (1회 설정)</p>
-            <p class="text-[11px]">아래 버튼으로 보안 규칙을 복사해 <b>Firebase Console → Realtime Database → 규칙</b>에 붙여넣고 게시하면 타인의 읽기/쓰기가 완전히 차단돼요.</p>
-            <button id="copyRulesBtn" type="button" class="w-full px-3 py-2 rounded-xl bg-skyDark text-white hover:bg-sky-700 active:scale-95 transition text-xs font-bold shadow-sm">
+          <div class="rounded-xl bg-skyStudio/10 border border-skyStudio/25 px-4 py-3 space-y-2 text-xs text-sky-100/90 leading-relaxed">
+            <p class="font-bold text-skyStudio">🛡️ 내 계정만 DB 접근 허용하기 (1회 설정)</p>
+            <p class="text-[11px] text-inkSecondary">아래 버튼으로 보안 규칙을 복사해 <b>Firebase Console → Realtime Database → 규칙</b>에 붙여넣고 게시하면 타인의 읽기/쓰기가 완전히 차단돼요.</p>
+            <button id="copyRulesBtn" type="button" class="w-full px-3 py-2 rounded-xl bg-skyStudio text-obsidian hover:brightness-105 active:scale-95 transition text-xs font-bold">
               📋 내 UID용 DB 보안 규칙 복사
             </button>
           </div>
 
           <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
-            <button id="manualCloudPushBtn" type="button" class="flex-1 px-3.5 py-2 rounded-xl bg-butterSoft text-espresso border border-butter hover:bg-butter active:scale-95 transition text-xs font-bold">
+            <button id="manualCloudPushBtn" type="button" class="flex-1 px-3.5 py-2 rounded-xl bg-gold/15 text-[#F8D97B] border border-gold/25 hover:bg-gold/25 active:scale-95 transition text-xs font-bold">
               ☁️ 지금 기기 데이터 업로드
             </button>
-            <button id="authSignOutBtn" type="button" class="px-3.5 py-2 rounded-xl bg-white border border-borderWarm text-xs font-semibold text-rose-700 hover:bg-coralSoft/50 transition">
+            <button id="authSignOutBtn" type="button" class="px-3.5 py-2 rounded-xl bg-white/[0.05] border border-white/[0.09] text-xs font-semibold text-roseStudio hover:bg-roseStudio/15 transition">
               로그아웃
             </button>
           </div>
@@ -650,35 +910,35 @@
 
         <!-- 로그아웃 상태 -->
         <div id="authSignedOutView" class="space-y-3">
-          <div class="rounded-2xl bg-butterSoft/60 border border-butter px-4 py-3 text-xs text-espresso leading-relaxed">
-            💡 로그인하지 않아도 현재 기기(<b>localStorage</b>)에서는 영상·자막·단어장이 그대로 안전하게 저장돼요. 클라우드 실시간 동기화와 DB 잠금을 쓰려면 로그인해 주세요.
+          <div class="rounded-xl bg-gold/10 border border-gold/25 px-4 py-3 text-xs text-inkSecondary leading-relaxed">
+            💡 로그인하지 않아도 현재 기기(<b>localStorage</b>)에서는 영상·자막·단어장이 안전하게 저장돼요. 클라우드 실시간 동기화와 DB 잠금을 쓰려면 로그인해 주세요.
           </div>
 
-          <button id="googleSignInBtn" type="button" class="w-full px-4 py-2.5 rounded-xl bg-espresso text-cream hover:opacity-90 active:scale-95 transition text-xs sm:text-sm font-bold flex items-center justify-center gap-2 shadow-sm">
+          <button id="googleSignInBtn" type="button" class="w-full px-4 py-2.5 rounded-xl bg-gold text-obsidian hover:brightness-105 active:scale-95 transition text-xs sm:text-sm font-bold flex items-center justify-center gap-2">
             <span>🔑</span>
             <span>Google 계정으로 로그인</span>
           </button>
 
-          <details class="rounded-2xl border border-borderWarm bg-cream/70 px-4 py-2.5">
-            <summary class="text-xs font-semibold text-slateWarm cursor-pointer select-none">이메일 / 비밀번호로 로그인 (선택)</summary>
+          <details class="rounded-xl border border-white/[0.08] bg-[#0B0D11]/70 px-4 py-2.5">
+            <summary class="text-xs font-semibold text-inkSecondary cursor-pointer select-none">이메일 / 비밀번호로 로그인 (선택)</summary>
             <form id="emailSignInForm" class="mt-3 space-y-2.5">
-              <input id="authEmailInput" type="email" autocomplete="email" required placeholder="Firebase에 등록한 이메일" class="w-full px-3 py-2 rounded-xl border border-borderWarm bg-white text-xs focus:outline-none focus:ring-2 focus:ring-skyAccent/40" />
-              <input id="authPasswordInput" type="password" autocomplete="current-password" required placeholder="비밀번호" class="w-full px-3 py-2 rounded-xl border border-borderWarm bg-white text-xs focus:outline-none focus:ring-2 focus:ring-skyAccent/40" />
-              <button type="submit" class="w-full px-3.5 py-2 rounded-xl bg-skySoft text-skyDark border border-sky-200 hover:bg-sky-200/70 active:scale-95 transition text-xs font-bold">
+              <input id="authEmailInput" type="email" autocomplete="email" required placeholder="Firebase에 등록한 이메일" class="w-full px-3 py-2 rounded-xl border border-white/[0.1] bg-[#12151C] text-xs text-inkPrimary placeholder:text-inkMuted focus:outline-none focus:ring-2 focus:ring-gold/35" />
+              <input id="authPasswordInput" type="password" autocomplete="current-password" required placeholder="비밀번호" class="w-full px-3 py-2 rounded-xl border border-white/[0.1] bg-[#12151C] text-xs text-inkPrimary placeholder:text-inkMuted focus:outline-none focus:ring-2 focus:ring-gold/35" />
+              <button type="submit" class="w-full px-3.5 py-2 rounded-xl bg-skyStudio/15 text-skyStudio border border-skyStudio/25 hover:bg-skyStudio/25 active:scale-95 transition text-xs font-bold">
                 이메일로 로그인
               </button>
             </form>
           </details>
         </div>
 
-        <p id="authErrorText" class="hidden rounded-xl bg-coralSoft/70 border border-rose-200 px-3 py-2 text-xs text-rose-800 font-semibold leading-relaxed"></p>
+        <p id="authErrorText" class="hidden rounded-xl bg-roseStudio/12 border border-roseStudio/25 px-3 py-2 text-xs text-roseStudio font-semibold leading-relaxed"></p>
       </div>
     </div>
   </div>
 
   <!-- Toast Notification -->
-  <div id="toastContainer" class="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 pointer-events-none hidden">
-    <div id="toastMessage" class="toast-anim px-4 py-2.5 rounded-2xl bg-espresso text-cream text-xs sm:text-sm font-semibold shadow-lg"></div>
+  <div id="toastContainer" class="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 pointer-events-none hidden">
+    <div id="toastMessage" class="toast-anim px-4 py-2.5 rounded-xl bg-[#1E2432]/95 backdrop-blur-md text-inkPrimary border border-white/[0.12] text-xs sm:text-sm font-semibold shadow-2xl whitespace-nowrap"></div>
   </div>
 
   <script src="https://www.youtube.com/iframe_api"></script>
@@ -1055,9 +1315,9 @@
       if (!badge) return;
       badge.textContent = formatSyncOffset(syncOffset);
       if (syncOffset === 0) {
-        badge.className = 'ml-1 text-[11px] font-mono font-bold text-mintAccent min-w-[38px] text-right';
+        badge.className = 'ml-0.5 lg:ml-1 text-[11px] font-mono font-bold text-emeraldStudio min-w-[34px] lg:min-w-[38px] text-right tabular-nums';
       } else {
-        badge.className = 'ml-1 text-[11px] font-mono font-bold text-skyDark min-w-[38px] text-right';
+        badge.className = 'ml-0.5 lg:ml-1 text-[11px] font-mono font-bold text-gold min-w-[34px] lg:min-w-[38px] text-right tabular-nums';
       }
     }
 
@@ -1224,8 +1484,8 @@
       const dot = document.getElementById('syncStatusDot');
       const text = document.getElementById('syncStatusText');
       text.textContent = label;
-      dot.className = isActive ? 'w-2 h-2 rounded-full bg-mintAccent sync-dot' : 'w-2 h-2 rounded-full bg-amber-400';
-      text.className = isActive ? 'text-xs font-semibold text-mintAccent' : 'text-xs font-semibold text-slateWarm';
+      dot.className = isActive ? 'w-2 h-2 rounded-full bg-emeraldStudio sync-dot shrink-0' : 'w-2 h-2 rounded-full bg-amber-400 shrink-0';
+      text.className = isActive ? 'text-[11px] lg:text-xs font-medium text-emeraldStudio truncate' : 'text-[11px] lg:text-xs font-medium text-inkMuted truncate';
     }
 
     function toggleFallbackTimer() {
@@ -1318,14 +1578,22 @@
     }
 
     function highlightActiveRow(shouldScroll = false) {
+      const listBox = document.getElementById('scriptListContainer');
       document.querySelectorAll('.script-row').forEach((row, idx) => {
         if (idx === activeIndex) {
-          row.classList.add('bg-coralSoft/60', 'ring-2', 'ring-coralAccent/50', 'shadow-sm');
-          row.classList.remove('hover:bg-[#FAF7F0]', 'bg-white');
-          if (autoScroll && shouldScroll) row.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          row.classList.add('row-active');
+          if (autoScroll && shouldScroll) {
+            if (listBox && listBox.scrollHeight > listBox.clientHeight) {
+              const rowRect = row.getBoundingClientRect();
+              const listRect = listBox.getBoundingClientRect();
+              const targetTop = listBox.scrollTop + (rowRect.top - listRect.top) - (listBox.clientHeight / 2) + (rowRect.height / 2);
+              listBox.scrollTo({ top: Math.max(0, targetTop), behavior: 'smooth' });
+            } else {
+              row.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            }
+          }
         } else {
-          row.classList.remove('bg-coralSoft/60', 'ring-2', 'ring-coralAccent/50', 'shadow-sm');
-          row.classList.add('hover:bg-[#FAF7F0]', 'bg-white');
+          row.classList.remove('row-active');
         }
       });
     }
@@ -1414,6 +1682,7 @@
       const seg = (vid.subtitles || [])[activeIndex];
       const container = document.getElementById('activeVocabContainer');
       const countEl = document.getElementById('activeVocabCount');
+      const mobileBadgeEl = document.getElementById('mobileVocabBadgeCount');
       container.innerHTML = '';
 
       let listToRender = [];
@@ -1425,26 +1694,27 @@
         listToRender = getMergedVocabForSegment(seg);
       }
       countEl.textContent = `${listToRender.length}개`;
+      if (mobileBadgeEl) mobileBadgeEl.textContent = String(listToRender.length);
 
       if (listToRender.length === 0) {
-        container.innerHTML = `<div class="text-xs text-slateWarm bg-white/80 rounded-2xl border border-borderWarm px-3.5 py-3">이 구간에 지정된 핵심 표현이 없어요. 영어 문장에서 모르는 단어를 <b>드래그</b>하거나 위 <b>+ 내 단어 직접 추가</b>를 눌러보세요!</div>`;
+        container.innerHTML = `<div class="text-xs text-inkMuted bg-[#0B0D11]/65 rounded-xl border border-white/[0.06] px-3.5 py-3 leading-relaxed">이 구간에 지정된 핵심 표현이 없습니다. 영어 단어를 <b class="text-inkSecondary">드래그</b>하거나 <b class="text-skyStudio">+ 직접 추가</b>를 눌러 저장해 보세요.</div>`;
         return;
       }
 
       listToRender.forEach(item => {
         const saved = isVocabSaved(item.word);
         const card = document.createElement('div');
-        card.className = 'bg-white rounded-2xl border border-borderWarm p-3.5 flex items-start justify-between gap-3 shadow-sm';
+        card.className = 'bg-[#0B0D11]/75 rounded-xl border border-white/[0.08] p-3.5 flex items-start justify-between gap-3';
         card.innerHTML = `
-          <div class="space-y-1 min-w-0">
+          <div class="space-y-1.5 min-w-0">
             <div class="flex items-center gap-2 flex-wrap">
-              <span class="bg-butterSoft px-2 py-0.5 rounded-lg text-sm font-bold text-espresso">${escapeHtml(item.word)}</span>
-              <span class="text-sm font-semibold text-espresso">${escapeHtml(item.meaning || '')}</span>
-              <button class="speak-inline-btn text-xs px-1.5 py-0.5 rounded-lg bg-[#FAF7F0] hover:bg-butterSoft transition" title="발음 듣기">🔊</button>
+              <span class="bg-gold/15 border border-gold/25 px-2 py-0.5 rounded-md font-en text-[13.5px] font-bold text-[#F8D97B]">${escapeHtml(item.word)}</span>
+              <span class="text-[13.5px] font-medium text-inkPrimary">${escapeHtml(item.meaning || '')}</span>
+              <button class="speak-inline-btn text-xs px-1.5 py-0.5 rounded-md bg-white/[0.06] hover:bg-white/[0.14] text-inkSecondary hover:text-inkPrimary transition" title="발음 듣기">🔊</button>
             </div>
-            ${item.note ? `<p class="text-xs text-slateWarm leading-relaxed">💬 ${escapeHtml(item.note)}</p>` : ''}
+            ${item.note ? `<p class="text-xs text-inkSecondary leading-relaxed">${escapeHtml(item.note)}</p>` : ''}
           </div>
-          <button class="star-btn shrink-0 w-9 h-9 rounded-xl border transition flex items-center justify-center text-base ${saved ? 'bg-butter border-amber-300 text-amber-600' : 'bg-[#FAF7F0] border-borderWarm text-slateWarm hover:bg-butterSoft'}">
+          <button class="star-btn shrink-0 w-8 h-8 rounded-lg border transition flex items-center justify-center text-sm ${saved ? 'bg-gold/20 border-gold/40 text-gold' : 'bg-white/[0.04] border-white/[0.09] text-inkMuted hover:bg-gold/10 hover:text-gold'}">
             ${saved ? '⭐' : '☆'}
           </button>
         `;
@@ -1513,17 +1783,16 @@
       container.innerHTML = '';
 
       if (subs.length === 0) {
-        container.innerHTML = `<div class="text-center py-12 px-4 text-sm text-slateWarm">아직 자막이 없습니다. 오른쪽 위 <b>새 영상 / 이어붙이기</b> 버튼을 눌러 JSON을 추가해 보세요!</div>`;
+        container.innerHTML = `<div class="text-center py-12 px-4 text-sm text-inkMuted">아직 자막이 없습니다. 오른쪽 위 <b class="text-gold">+ 추가</b> 버튼을 눌러 JSON을 등록해 보세요.</div>`;
         return;
       }
 
       subs.forEach((seg, idx) => {
         const row = document.createElement('div');
-        row.className = 'script-row rounded-2xl p-3 sm:p-3.5 cursor-pointer transition-all border border-transparent';
+        row.className = 'script-row rounded-xl px-3.5 py-3 sm:px-4 sm:py-3.5 cursor-pointer';
         row.dataset.segIdx = idx;
         row.dataset.segTime = seg.time;
-        if (idx === activeIndex) row.classList.add('bg-coralSoft/60', 'ring-2', 'ring-coralAccent/50', 'shadow-sm');
-        else row.classList.add('hover:bg-[#FAF7F0]', 'bg-white');
+        if (idx === activeIndex) row.classList.add('row-active');
 
         const koClass = koDisplayMode === 'blur' ? 'ko-blur' : (koDisplayMode === 'hide' ? 'ko-hide' : '');
         const mergedVocab = getMergedVocabForSegment(seg);
@@ -1531,28 +1800,28 @@
           .filter(v => v && v.word)
           .map(v => {
             const badgeClass = v.isUserSaved
-              ? 'bg-butterSoft text-espresso border border-butter'
-              : 'bg-skySoft text-skyDark';
+              ? 'bg-gold/15 text-[#F8D97B] border border-gold/30'
+              : 'bg-white/[0.05] text-inkSecondary border border-white/[0.09]';
             const prefix = v.isUserSaved ? '⭐ ' : '';
-            return `<span class="inline-block text-[11px] font-semibold px-2 py-0.5 rounded-full ${badgeClass}">${prefix}${escapeHtml(v.word)}</span>`;
+            return `<span class="inline-block text-[11px] font-medium px-2 py-0.5 rounded-md ${badgeClass}">${prefix}${escapeHtml(v.word)}</span>`;
           })
           .join('');
 
         const koHtml = seg.ko
-          ? `<p class="ko-line text-xs sm:text-sm leading-relaxed text-slateWarm inline-block px-0.5 ${koClass}">${escapeHtml(seg.ko)}</p>`
+          ? `<p class="ko-line subtitle-ko-text text-[13.5px] sm:text-[14px] leading-[1.62] inline-block px-0.5 ${koClass}">${escapeHtml(seg.ko)}</p>`
           : '';
 
         row.innerHTML = `
-          <div class="flex items-start gap-2.5 sm:gap-3">
-            <span class="shrink-0 mt-0.5 text-[11px] font-mono font-bold px-2 py-0.5 rounded-lg bg-[#FAF7F0] border border-borderWarm text-slateWarm">
+          <div class="flex flex-col sm:flex-row sm:items-start gap-1.5 sm:gap-3">
+            <span class="row-time-pill self-start shrink-0 sm:mt-1 text-[10.5px] sm:text-[11px] font-mono font-semibold px-1.5 sm:px-2 py-0.5 rounded-md bg-white/[0.04] border border-white/[0.07] text-inkMuted tabular-nums transition-colors">
               ${formatTime(seg.time)}
             </span>
             <div class="flex-1 min-w-0 space-y-1.5">
-              <p class="selectable-en text-sm sm:text-[15px] font-medium leading-relaxed text-espresso">
+              <p class="selectable-en subtitle-en-text text-[16px] sm:text-[16.5px] lg:text-[17px] font-medium leading-[1.64]">
                 ${renderSegmentEnglish(seg, mergedVocab, idx)}
               </p>
               ${koHtml}
-              ${vocabBadges ? `<div class="flex flex-wrap gap-1.5 pt-0.5">${vocabBadges}</div>` : ''}
+              ${vocabBadges ? `<div class="flex flex-wrap gap-1.5 pt-1">${vocabBadges}</div>` : ''}
             </div>
           </div>
         `;
@@ -1589,26 +1858,26 @@
       });
 
       if (filtered.length === 0) {
-        container.innerHTML = `<div class="text-center py-12 px-4 rounded-2xl bg-[#FAF7F0] border border-dashed border-borderWarm space-y-2"><div class="text-3xl">📝</div><p class="text-sm font-bold text-espresso">${query ? '검색 결과가 없어요' : '아직 저장한 단어가 없어요'}</p><p class="text-xs text-slateWarm">자막을 드래그하거나 위 입력 칸에서 직접 추가해보세요!</p></div>`;
+        container.innerHTML = `<div class="text-center py-10 px-4 rounded-xl bg-[#0B0D11]/65 border border-dashed border-white/[0.1] space-y-1.5"><div class="text-2xl opacity-75">📝</div><p class="text-sm font-semibold text-inkPrimary">${query ? '검색 결과가 없어요' : '아직 저장한 단어가 없어요'}</p><p class="text-xs text-inkMuted">자막을 드래그하거나 위 입력 칸에서 직접 추가해보세요</p></div>`;
         return;
       }
 
       filtered.forEach(item => {
         const el = document.createElement('div');
-        el.className = 'rounded-2xl border border-borderWarm bg-cream p-3.5 flex items-start justify-between gap-3';
+        el.className = 'rounded-xl border border-white/[0.08] bg-[#0B0D11]/70 p-3.5 flex items-start justify-between gap-3';
         el.innerHTML = `
-          <div class="space-y-1 min-w-0">
+          <div class="space-y-1.5 min-w-0">
             <div class="flex items-center gap-2 flex-wrap">
-              <span class="bg-butterSoft px-2 py-0.5 rounded-lg text-sm font-bold text-espresso">${escapeHtml(item.word)}</span>
-              <span class="text-sm font-semibold text-espresso">${escapeHtml(item.meaning || '')}</span>
-              <button class="saved-speak-btn text-xs px-1.5 py-0.5 rounded-lg bg-white border border-borderWarm hover:bg-butterSoft transition" title="발음 듣기">🔊</button>
-              <a href="${naverDictUrl(item.word)}" target="_blank" rel="noopener noreferrer" class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-mintSoft text-mintAccent hover:bg-green-200/70 transition">사전↗</a>
-              ${typeof item.time === 'number' ? `<span class="text-[11px] font-mono text-slateWarm bg-white px-2 py-0.5 rounded-full border border-borderWarm">${formatTime(item.time)}</span>` : ''}
+              <span class="bg-gold/15 border border-gold/25 px-2 py-0.5 rounded-md font-en text-[13.5px] font-bold text-[#F8D97B]">${escapeHtml(item.word)}</span>
+              <span class="text-[13.5px] font-medium text-inkPrimary">${escapeHtml(item.meaning || '')}</span>
+              <button class="saved-speak-btn text-xs px-1.5 py-0.5 rounded-md bg-white/[0.06] hover:bg-white/[0.14] text-inkSecondary hover:text-inkPrimary transition" title="발음 듣기">🔊</button>
+              <a href="${naverDictUrl(item.word)}" target="_blank" rel="noopener noreferrer" class="text-[11px] font-semibold px-2 py-0.5 rounded-md bg-emeraldStudio/12 text-emeraldStudio border border-emeraldStudio/25 hover:bg-emeraldStudio/20 transition">사전 ↗</a>
+              ${typeof item.time === 'number' ? `<span class="text-[11px] font-mono text-inkMuted bg-white/[0.04] px-2 py-0.5 rounded-md border border-white/[0.07] tabular-nums">${formatTime(item.time)}</span>` : ''}
             </div>
-            ${item.note ? `<p class="text-xs text-slateWarm leading-relaxed">${escapeHtml(item.note)}</p>` : ''}
-            ${item.videoTitle ? `<p class="text-[11px] text-slateWarm/70 truncate">📺 ${escapeHtml(item.videoTitle)}</p>` : ''}
+            ${item.note ? `<p class="text-xs text-inkSecondary leading-relaxed">${escapeHtml(item.note)}</p>` : ''}
+            ${item.videoTitle ? `<p class="text-[11px] text-inkMuted truncate">${escapeHtml(item.videoTitle)}</p>` : ''}
           </div>
-          <button class="delete-vocab-btn shrink-0 px-2.5 py-1.5 rounded-xl bg-white border border-borderWarm text-xs font-semibold text-slateWarm hover:text-rose-600 hover:border-rose-200 transition">삭제</button>
+          <button class="delete-vocab-btn shrink-0 px-2.5 py-1 rounded-lg bg-white/[0.04] border border-white/[0.08] text-xs font-medium text-inkMuted hover:text-roseStudio hover:border-roseStudio/30 hover:bg-roseStudio/10 transition">삭제</button>
         `;
         el.querySelector('.saved-speak-btn').addEventListener('click', () => speakEnglish(item.word));
         el.querySelector('.delete-vocab-btn').addEventListener('click', () => toggleSaveVocab(item, item.time));
@@ -1782,25 +2051,51 @@
       const vocabPanel = document.getElementById('vocabPanel');
       const scriptControlsBar = document.getElementById('scriptControlsBar');
 
+      const activeTabCls = 'flex-1 py-1.5 lg:py-2 px-2.5 rounded-lg text-[12px] lg:text-[13px] font-semibold bg-[#1E2432] text-inkPrimary shadow-sm transition flex items-center justify-center gap-1.5 border border-white/[0.08]';
+      const inactiveTabCls = 'flex-1 py-1.5 lg:py-2 px-2.5 rounded-lg text-[12px] lg:text-[13px] font-semibold text-inkSecondary hover:text-inkPrimary transition flex items-center justify-center gap-1.5 border border-transparent';
+
       tabScriptBtn.addEventListener('click', () => {
-        tabScriptBtn.className = 'flex-1 py-2.5 px-3 rounded-2xl text-xs sm:text-sm font-bold bg-espresso text-cream transition flex items-center justify-center gap-1.5';
-        tabVocabBtn.className = 'flex-1 py-2.5 px-3 rounded-2xl text-xs sm:text-sm font-bold bg-[#FAF7F0] text-slateWarm hover:bg-butterSoft/60 transition flex items-center justify-center gap-1.5';
+        tabScriptBtn.className = activeTabCls;
+        tabVocabBtn.className = inactiveTabCls;
         scriptPanel.classList.remove('hidden'); scriptControlsBar.classList.remove('hidden'); vocabPanel.classList.add('hidden');
       });
 
       tabVocabBtn.addEventListener('click', () => {
-        tabVocabBtn.className = 'flex-1 py-2.5 px-3 rounded-2xl text-xs sm:text-sm font-bold bg-espresso text-cream transition flex items-center justify-center gap-1.5';
-        tabScriptBtn.className = 'flex-1 py-2.5 px-3 rounded-2xl text-xs sm:text-sm font-bold bg-[#FAF7F0] text-slateWarm hover:bg-butterSoft/60 transition flex items-center justify-center gap-1.5';
+        tabVocabBtn.className = activeTabCls;
+        tabScriptBtn.className = inactiveTabCls;
         vocabPanel.classList.remove('hidden'); scriptPanel.classList.add('hidden'); scriptControlsBar.classList.add('hidden'); renderSavedVocabList();
       });
+
+      // Mobile compact drawers (Key Expressions sheet + Extra sync/YouTube bar)
+      const mobileVocabDrawer = document.getElementById('mobileVocabDrawer');
+      const mobileVocabToggleBtn = document.getElementById('mobileVocabToggleBtn');
+      const closeMobileVocabBtn = document.getElementById('closeMobileVocabBtn');
+      if (mobileVocabToggleBtn && mobileVocabDrawer) {
+        mobileVocabToggleBtn.addEventListener('click', () => {
+          mobileVocabDrawer.classList.toggle('mobile-open');
+        });
+        if (closeMobileVocabBtn) {
+          closeMobileVocabBtn.addEventListener('click', () => mobileVocabDrawer.classList.remove('mobile-open'));
+        }
+        mobileVocabDrawer.addEventListener('click', (e) => {
+          if (e.target === mobileVocabDrawer) mobileVocabDrawer.classList.remove('mobile-open');
+        });
+      }
+      const mobileExtrasToggleBtn = document.getElementById('mobileExtrasToggleBtn');
+      const mobileExtrasBar = document.getElementById('mobileExtrasBar');
+      if (mobileExtrasToggleBtn && mobileExtrasBar) {
+        mobileExtrasToggleBtn.addEventListener('click', () => {
+          mobileExtrasBar.classList.toggle('mobile-extras-open');
+        });
+      }
 
       document.querySelectorAll('.ko-mode-btn').forEach(btn => {
         btn.addEventListener('click', () => {
           koDisplayMode = btn.dataset.koMode;
           document.querySelectorAll('.ko-mode-btn').forEach(b => {
             b.className = b === btn
-              ? 'ko-mode-btn px-2.5 py-1.5 rounded-lg text-xs font-bold bg-white text-espresso shadow-sm transition'
-              : 'ko-mode-btn px-2.5 py-1.5 rounded-lg text-xs font-semibold text-slateWarm hover:text-espresso transition';
+              ? 'ko-mode-btn fold-compact-btn px-2 lg:px-2.5 py-1 rounded-md text-[11px] font-semibold bg-[#1E2432] text-inkPrimary shadow-sm transition'
+              : 'ko-mode-btn fold-compact-btn px-2 lg:px-2.5 py-1 rounded-md text-[11px] font-medium text-inkMuted hover:text-inkPrimary transition';
           });
           renderScriptList(); renderPinnedCard();
         });
@@ -1811,11 +2106,11 @@
         wordCopyMode = !wordCopyMode;
         document.body.classList.toggle('word-copy-enabled', wordCopyMode);
         const btn = document.getElementById('wordCopyToggle');
-        document.getElementById('wordCopyLabel').textContent = wordCopyMode ? '단어 클릭 복사 ON' : '단어 클릭 복사 OFF';
+        document.getElementById('wordCopyLabel').textContent = wordCopyMode ? '복사 ON' : '복사 OFF';
         btn.className = wordCopyMode
-          ? 'px-3 py-1.5 rounded-xl bg-skySoft text-skyDark border border-sky-200 text-xs font-bold flex items-center gap-1.5 transition'
-          : 'px-3 py-1.5 rounded-xl bg-[#FAF7F0] text-slateWarm border border-borderWarm text-xs font-semibold flex items-center gap-1.5 transition';
-        showToast(wordCopyMode ? '📋 단어 클릭 복사 ON! 마우스 올려서 콕 클릭해봐요!' : '단어 클릭 복사를 껐어요. 문장 클릭 시 바로 이동합니다.');
+          ? 'fold-compact-btn px-2 lg:px-2.5 py-1 rounded-lg bg-skyStudio/12 text-skyStudio border border-skyStudio/25 text-[11px] font-semibold flex items-center gap-1 transition'
+          : 'fold-compact-btn px-2 lg:px-2.5 py-1 rounded-lg bg-white/[0.04] text-inkMuted border border-white/[0.08] text-[11px] font-medium flex items-center gap-1 transition';
+        showToast(wordCopyMode ? '📋 단어 클릭 복사 ON' : '단어 클릭 복사 OFF · 문장 클릭 시 즉시 이동');
       });
 
       document.getElementById('autoScrollToggle').addEventListener('click', () => {
@@ -1823,8 +2118,8 @@
         const btn = document.getElementById('autoScrollToggle');
         document.getElementById('autoScrollLabel').textContent = autoScroll ? '자동 스크롤 ON' : '자동 스크롤 OFF';
         btn.className = autoScroll
-          ? 'px-3 py-1.5 rounded-xl bg-mintSoft text-mintAccent border border-green-200 text-xs font-bold flex items-center gap-1.5 self-start sm:self-auto transition'
-          : 'px-3 py-1.5 rounded-xl bg-[#FAF7F0] text-slateWarm border border-borderWarm text-xs font-semibold flex items-center gap-1.5 self-start sm:self-auto transition';
+          ? 'fold-compact-btn px-2 lg:px-2.5 py-1 rounded-lg bg-emeraldStudio/12 text-emeraldStudio border border-emeraldStudio/25 text-[11px] font-semibold flex items-center gap-1 transition'
+          : 'fold-compact-btn px-2 lg:px-2.5 py-1 rounded-lg bg-white/[0.04] text-inkMuted border border-white/[0.08] text-[11px] font-medium flex items-center gap-1 transition';
       });
 
       // Selection popup events
@@ -1999,17 +2294,29 @@
 
     function updateCloudBadge(text, variant) {
       const badge = document.getElementById('cloudSyncBadge');
-      if (!badge) return;
+      const mobileBtn = document.getElementById('mobileAuthBtn');
       const resolved = variant === true ? 'ok' : (variant === false ? 'error' : (variant || 'neutral'));
-      const base = 'inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold border hover:opacity-85 active:scale-95 transition cursor-pointer';
+      const base = 'inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-semibold border hover:opacity-85 active:scale-95 transition cursor-pointer';
       const toneMap = {
-        ok: 'bg-mintSoft text-mintAccent border-green-200',
-        warn: 'bg-butterSoft text-amber-900 border-butter',
-        error: 'bg-coralSoft text-rose-700 border-rose-200',
-        neutral: 'bg-[#FAF7F0] text-slateWarm border-borderWarm'
+        ok: 'bg-emeraldStudio/12 text-emeraldStudio border-emeraldStudio/25',
+        warn: 'bg-gold/12 text-[#F8D97B] border-gold/25',
+        error: 'bg-roseStudio/12 text-roseStudio border-roseStudio/25',
+        neutral: 'bg-white/[0.05] text-inkSecondary border-white/[0.08]'
       };
-      badge.textContent = text;
-      badge.className = `${base} ${toneMap[resolved] || toneMap.neutral}`;
+      if (badge) {
+        badge.textContent = text;
+        badge.className = `${base} ${toneMap[resolved] || toneMap.neutral}`;
+      }
+      if (mobileBtn) {
+        const mobileTone = {
+          ok: 'border-emeraldStudio/35 text-emeraldStudio bg-emeraldStudio/10',
+          warn: 'border-gold/30 text-[#F8D97B] bg-gold/10',
+          error: 'border-roseStudio/35 text-roseStudio bg-roseStudio/10',
+          neutral: 'border-white/[0.09] text-inkSecondary bg-[#141821]'
+        };
+        mobileBtn.title = text;
+        mobileBtn.className = `lg:hidden shrink-0 w-8 h-8 rounded-lg border flex items-center justify-center active:scale-95 transition text-xs ${mobileTone[resolved] || mobileTone.neutral}`;
+      }
     }
 
     function buildOwnerRulesJson(uid) {
@@ -2194,6 +2501,7 @@
     function initAuthEvents() {
       const authModal = document.getElementById('authModal');
       const badgeBtn = document.getElementById('cloudSyncBadge');
+      const mobileAuthBtn = document.getElementById('mobileAuthBtn');
       const closeBtn = document.getElementById('closeAuthModalBtn');
       const googleBtn = document.getElementById('googleSignInBtn');
       const emailForm = document.getElementById('emailSignInForm');
@@ -2214,6 +2522,7 @@
       };
 
       if (badgeBtn) badgeBtn.addEventListener('click', openAuthModal);
+      if (mobileAuthBtn) mobileAuthBtn.addEventListener('click', openAuthModal);
       if (closeBtn) closeBtn.addEventListener('click', closeAuthModal);
       if (authModal) {
         authModal.addEventListener('click', (e) => { if (e.target === authModal) closeAuthModal(); });

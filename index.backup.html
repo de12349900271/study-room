@@ -1,0 +1,2341 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <!-- PWA App Manifest & Icons -->
+  <link rel="manifest" href="./manifest.json" />
+  <meta name="theme-color" content="#FFFDF9" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <link rel="apple-touch-icon" href="https://cdn-icons-png.flaticon.com/512/3898/3898082.png" />
+
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>나만의 유튜브 이중 자막 공부방</title>
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Inter & Noto Sans KR -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+KR:wght@400;500;600;700&display=swap" rel="stylesheet" />
+
+  <script>
+    // Custom spring-light pastel theme tokens
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            cream: '#FFFDF9',
+            butterSoft: '#FFF3C4',
+            butter: '#FDE68A',
+            skySoft: '#E0F2FE',
+            skyAccent: '#38BDF8',
+            skyDark: '#0284C7',
+            mintSoft: '#DCFCE7',
+            mintAccent: '#16A34A',
+            coralSoft: '#FFE4E6',
+            coralAccent: '#FB7185',
+            espresso: '#292524',
+            slateWarm: '#57534E',
+            borderWarm: '#EFEAE0',
+          },
+          fontFamily: {
+            sans: ['Inter', 'Noto Sans KR', 'sans-serif'],
+          },
+        },
+      },
+    };
+  </script>
+
+  <style>
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: #FFFDF9; }
+    ::-webkit-scrollbar-thumb { background: #E5DEC9; border-radius: 9999px; }
+    ::-webkit-scrollbar-thumb:hover { background: #D4CCB6; }
+
+    .ko-blur {
+      filter: blur(5px);
+      user-select: none;
+      transition: filter 0.2s ease, opacity 0.2s ease;
+      cursor: pointer;
+    }
+    .ko-blur:hover, .ko-blur.revealed { filter: blur(0px); user-select: auto; }
+
+    .ko-hide {
+      background-color: #F3EFE6;
+      color: transparent !important;
+      border-radius: 6px;
+      user-select: none;
+      transition: all 0.2s ease;
+      cursor: pointer;
+    }
+    .ko-hide:hover, .ko-hide.revealed {
+      background-color: transparent;
+      color: #57534E !important;
+      user-select: auto;
+    }
+
+    .inline-vocab-pill {
+      background-color: #FFF3C4;
+      color: #292524;
+      padding: 0 5px;
+      border-radius: 6px;
+      font-weight: 600;
+      box-shadow: inset 0 -2px 0 #FDE68A;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .inline-vocab-pill:hover {
+      background-color: #FDE68A;
+      transform: translateY(-1px);
+    }
+
+    /* Individual hover-block word tokens for instant 1-click copy */
+    .word-copy-enabled .word-token {
+      display: inline;
+      padding: 1px 2px;
+      margin: 0 -1px;
+      border-radius: 5px;
+      cursor: pointer;
+      transition: background-color 0.14s ease, box-shadow 0.14s ease, color 0.14s ease;
+    }
+    .word-copy-enabled .word-token:hover {
+      background-color: #E0F2FE;
+      color: #0369A1;
+      box-shadow: inset 0 -2px 0 #7DD3FC;
+    }
+    .word-copy-enabled .word-token.copied-flash {
+      background-color: #DCFCE7 !important;
+      color: #15803D !important;
+      box-shadow: inset 0 -2px 0 #86EFAC !important;
+    }
+
+    /* Karaoke (코노) real-time word-by-word highlight */
+    .karaoke-word {
+      display: inline-block;
+      padding: 0 3px;
+      border-radius: 6px;
+      cursor: pointer;
+      transition: background-color 0.14s ease, color 0.14s ease, box-shadow 0.14s ease, transform 0.14s ease;
+    }
+    .karaoke-word:hover {
+      background-color: #E0F2FE;
+      color: #0369A1;
+    }
+    .karaoke-word.word-active {
+      background: linear-gradient(120deg, #FEF08A 0%, #A7F3D0 100%);
+      color: #1C1917;
+      font-weight: 700;
+      box-shadow: 0 1px 0 0 #34D399, 0 2px 6px rgba(250, 204, 21, 0.28);
+      transform: translateY(-0.5px);
+    }
+    .karaoke-word.word-passed {
+      color: #78716C;
+      box-shadow: inset 0 -2px 0 rgba(52, 211, 153, 0.45);
+    }
+
+    @keyframes softPulse {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.55; transform: scale(0.92); }
+    }
+    .sync-dot { animation: softPulse 1.8s infinite ease-in-out; }
+
+    @keyframes toastIn {
+      from { opacity: 0; transform: translate(-50%, 12px); }
+      to { opacity: 1; transform: translate(-50%, 0); }
+    }
+    .toast-anim { animation: toastIn 0.22s ease-out forwards; }
+
+    @keyframes popIn {
+      from { opacity: 0; transform: translate(-50%, 6px) scale(0.95); }
+      to { opacity: 1; transform: translate(-50%, 0) scale(1); }
+    }
+    .selection-pop { animation: popIn 0.16s ease-out forwards; }
+  </style>
+  <!-- Firebase Realtime Database & Auth (Compat SDK for secure real-time sync) -->
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
+</head>
+<body class="bg-cream text-espresso font-sans antialiased min-h-screen flex flex-col">
+
+  <!-- Header -->
+  <header class="sticky top-0 z-30 bg-cream/95 backdrop-blur-md border-b border-borderWarm">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <div class="w-10 h-10 rounded-2xl bg-butterSoft border border-butter flex items-center justify-center shadow-sm shrink-0 text-xl">
+          🎧
+        </div>
+        <div class="min-w-0">
+          <h1 class="text-base sm:text-lg font-bold tracking-tight truncate">
+            나만의 유튜브 이중 자막 공부방
+          </h1>
+          <div class="flex items-center gap-1.5 flex-wrap">
+            <p class="text-[11px] sm:text-xs text-slateWarm truncate">
+              문맥 맞춤 번역 · 드래그 단어 추출 · 무료 발음 &amp; 영영사전
+            </p>
+            <button
+              id="cloudSyncBadge"
+              type="button"
+              title="클라우드 동기화 및 내 계정 보안 설정 열기"
+              class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#FAF7F0] text-slateWarm border border-borderWarm hover:opacity-85 active:scale-95 transition cursor-pointer"
+            >
+              ☁️ 연결 중...
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2 w-full sm:w-auto justify-end">
+        <select
+          id="videoSwitcher"
+          aria-label="저장된 영상 선택"
+          class="flex-1 sm:flex-initial max-w-[240px] px-3 py-2 rounded-xl bg-white border border-borderWarm text-xs sm:text-sm font-medium text-espresso focus:outline-none focus:ring-2 focus:ring-skyAccent/40 truncate"
+        ></select>
+
+        <button
+          id="openAddModalBtn"
+          class="shrink-0 px-3.5 py-2 rounded-xl bg-skySoft text-skyDark hover:bg-sky-200/70 active:scale-95 transition text-xs sm:text-sm font-bold flex items-center gap-1.5 border border-sky-200"
+        >
+          <span>➕</span>
+          <span>새 영상 / 이어붙이기</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Workspace -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-4 sm:py-6">
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 lg:gap-6 items-start">
+
+      <!-- LEFT COLUMN -->
+      <section class="lg:col-span-6 lg:sticky lg:top-24 space-y-4">
+        <div class="bg-white rounded-3xl border border-borderWarm shadow-sm overflow-hidden">
+          <div class="relative w-full aspect-video bg-neutral-900">
+            <iframe
+              id="ytIframe"
+              class="w-full h-full"
+              src="https://www.youtube.com/embed/2CSG93xOEdg?enablejsapi=1&rel=0&modestbranding=1&playsinline=1"
+              title="YouTube video player"
+              frameborder="0"
+              referrerpolicy="strict-origin-when-cross-origin"
+              allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+              allowfullscreen
+            ></iframe>
+          </div>
+
+          <div class="px-4 py-3 bg-[#FAF7F0] border-t border-borderWarm space-y-2.5">
+            <div class="flex items-center justify-between gap-2 flex-wrap">
+              <div class="flex items-center gap-2">
+                <span id="syncStatusDot" class="w-2 h-2 rounded-full bg-mintAccent sync-dot"></span>
+                <span id="syncStatusText" class="text-xs font-semibold text-mintAccent">
+                  실시간 싱크 대기 중
+                </span>
+              </div>
+
+              <div class="flex items-center gap-2">
+                <a
+                  id="openYoutubeExternalBtn"
+                  href="https://www.youtube.com/watch?v=2CSG93xOEdg"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  class="px-2.5 py-1 rounded-lg bg-coralSoft text-rose-700 hover:bg-rose-200/70 transition text-xs font-semibold flex items-center gap-1"
+                >
+                  <span>📺</span>
+                  <span>유튜브 새 창으로 열기</span>
+                </a>
+                <span id="currentTimeBadge" class="text-xs font-mono font-bold bg-white border border-borderWarm px-2.5 py-1 rounded-lg text-espresso">
+                  00:00
+                </span>
+              </div>
+            </div>
+
+            <div class="flex items-center gap-2.5">
+              <button
+                id="fallbackPlayBtn"
+                class="px-3 py-1.5 rounded-xl bg-white border border-borderWarm text-xs font-bold text-espresso hover:bg-butterSoft transition shrink-0 shadow-sm"
+              >
+                ▶ 싱크 타이머
+              </button>
+              <input
+                id="timeScrubber"
+                type="range"
+                min="0"
+                max="820"
+                value="0"
+                aria-label="영상 시간 탐색 슬라이더"
+                class="flex-1 accent-coralAccent h-1.5 bg-borderWarm rounded-lg cursor-pointer"
+              />
+            </div>
+
+            <div class="flex items-center justify-between gap-2 flex-wrap">
+              <div class="inline-flex items-center gap-1 bg-white border border-borderWarm rounded-xl px-2 py-1 shadow-xs">
+                <span class="text-[11px] font-bold text-slateWarm pr-1">🎤 싱크</span>
+                <button
+                  id="syncOffsetMinusBtn"
+                  type="button"
+                  title="싱크 오프셋 -0.2초"
+                  class="px-2 py-0.5 rounded-lg bg-[#FAF7F0] hover:bg-butterSoft active:scale-95 border border-borderWarm text-[11px] font-mono font-bold text-espresso transition"
+                >
+                  -0.2s
+                </button>
+                <button
+                  id="syncOffsetResetBtn"
+                  type="button"
+                  title="싱크 오프셋 초기화 (0초)"
+                  class="px-2 py-0.5 rounded-lg bg-skySoft/70 hover:bg-skySoft active:scale-95 border border-sky-200 text-[11px] font-mono font-bold text-skyDark transition"
+                >
+                  0s
+                </button>
+                <button
+                  id="syncOffsetPlusBtn"
+                  type="button"
+                  title="싱크 오프셋 +0.2초"
+                  class="px-2 py-0.5 rounded-lg bg-[#FAF7F0] hover:bg-mintSoft active:scale-95 border border-borderWarm text-[11px] font-mono font-bold text-espresso transition"
+                >
+                  +0.2s
+                </button>
+                <span id="syncOffsetBadge" class="ml-1 text-[11px] font-mono font-bold text-mintAccent min-w-[38px] text-right">
+                  0.0s
+                </span>
+              </div>
+              <span class="text-[11px] text-slateWarm">단어 클릭 시 해당 시점으로 즉시 점프</span>
+            </div>
+
+            <p class="text-[11px] text-slateWarm leading-relaxed">
+              💡 자막의 영어 단어에 <b>마우스를 올리면 블럭</b>이 생기고, <b>클릭하면 바로 복사</b>돼요! 여러 단어를 <b>드래그</b>하면 <b>단어장 추가 · 영영사전 · 발음</b> 팝업도 떠요!
+            </p>
+          </div>
+        </div>
+
+        <!-- Pinned Active Dual-Subtitle Card -->
+        <div class="bg-white rounded-3xl border border-borderWarm shadow-sm p-4 sm:p-5 space-y-3">
+          <div class="flex items-center justify-between gap-2">
+            <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-coralSoft text-rose-700 text-xs font-bold">
+              ✨ 지금 나오는 문장
+            </span>
+            <span id="pinnedTimeLabel" class="text-xs font-mono font-semibold text-slateWarm">00:00</span>
+          </div>
+
+          <p id="pinnedEn" class="selectable-en text-base sm:text-lg font-semibold leading-relaxed text-espresso"></p>
+          <p id="pinnedKo" class="text-sm sm:text-base text-slateWarm leading-relaxed border-l-4 border-skySoft pl-3 py-0.5 transition-all"></p>
+        </div>
+
+        <!-- Active Vocabulary Card -->
+        <div class="bg-gradient-to-br from-butterSoft/70 via-white to-skySoft/40 rounded-3xl border border-borderWarm shadow-sm p-4 sm:p-5 space-y-3">
+          <div class="flex items-center justify-between gap-2">
+            <span class="inline-flex items-center gap-1.5 text-xs font-bold text-espresso">
+              💡 핵심 표현 카드
+            </span>
+            <div class="flex items-center gap-1.5">
+              <button
+                id="quickAddCustomBtn"
+                class="text-[11px] font-bold text-skyDark bg-skySoft border border-sky-200 hover:bg-sky-200/70 px-2.5 py-1 rounded-full transition"
+              >
+                ➕ 내 단어 직접 추가
+              </button>
+              <span id="activeVocabCount" class="text-xs font-semibold text-slateWarm bg-white/80 px-2 py-0.5 rounded-full border border-borderWarm">
+                0개
+              </span>
+            </div>
+          </div>
+          <div id="activeVocabContainer" class="space-y-2.5"></div>
+        </div>
+      </section>
+
+      <!-- RIGHT COLUMN -->
+      <section class="lg:col-span-6 space-y-4">
+        <div class="bg-white rounded-3xl border border-borderWarm shadow-sm p-3 sm:p-4 space-y-3">
+          <div class="flex items-center gap-2">
+            <button
+              id="tabScriptBtn"
+              class="flex-1 py-2.5 px-3 rounded-2xl text-xs sm:text-sm font-bold bg-espresso text-cream transition flex items-center justify-center gap-1.5"
+            >
+              <span>📜 이중 자막 스크립트</span>
+              <span id="scriptCountBadge" class="text-xs opacity-80">(0)</span>
+            </button>
+            <button
+              id="tabVocabBtn"
+              class="flex-1 py-2.5 px-3 rounded-2xl text-xs sm:text-sm font-bold bg-[#FAF7F0] text-slateWarm hover:bg-butterSoft/60 transition flex items-center justify-center gap-1.5"
+            >
+              <span>⭐ 내 단어장</span>
+              <span id="savedVocabCountBadge" class="text-xs bg-butter text-espresso px-2 py-0.5 rounded-full font-bold">0</span>
+            </button>
+          </div>
+
+          <div id="scriptControlsBar" class="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 pt-2.5 border-t border-borderWarm">
+            <div class="inline-flex p-1 bg-[#FAF7F0] rounded-xl border border-borderWarm self-start">
+              <button data-ko-mode="show" class="ko-mode-btn px-2.5 py-1.5 rounded-lg text-xs font-bold bg-white text-espresso shadow-sm transition">
+                한글 보이기
+              </button>
+              <button data-ko-mode="blur" class="ko-mode-btn px-2.5 py-1.5 rounded-lg text-xs font-semibold text-slateWarm hover:text-espresso transition">
+                흐리게(블러)
+              </button>
+              <button data-ko-mode="hide" class="ko-mode-btn px-2.5 py-1.5 rounded-lg text-xs font-semibold text-slateWarm hover:text-espresso transition">
+                한글 숨기기
+              </button>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-1.5 self-start sm:self-auto">
+              <button
+                id="wordCopyToggle"
+                class="px-3 py-1.5 rounded-xl bg-skySoft text-skyDark border border-sky-200 text-xs font-bold flex items-center gap-1.5 transition"
+                title="자막 단어에 마우스를 올리면 블럭이 생기고, 클릭하면 바로 복사됩니다"
+              >
+                <span>📋</span>
+                <span id="wordCopyLabel">단어 클릭 복사 ON</span>
+              </button>
+              <button
+                id="autoScrollToggle"
+                class="px-3 py-1.5 rounded-xl bg-mintSoft text-mintAccent border border-green-200 text-xs font-bold flex items-center gap-1.5 transition"
+              >
+                <span>🔁</span>
+                <span id="autoScrollLabel">자동 스크롤 ON</span>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- TAB 1: Dual-Subtitle Script Panel -->
+        <div id="scriptPanel" class="bg-white rounded-3xl border border-borderWarm shadow-sm overflow-hidden">
+          <div id="scriptListContainer" class="lg:max-h-[68vh] lg:overflow-y-auto scroll-smooth p-2.5 sm:p-3 space-y-2"></div>
+        </div>
+
+        <!-- TAB 2: Persistent Vocabulary Notebook Panel -->
+        <div id="vocabPanel" class="hidden bg-white rounded-3xl border border-borderWarm shadow-sm p-4 sm:p-5 space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-borderWarm">
+            <div>
+              <h2 class="text-base font-bold text-espresso">⭐ 내 단어장 (자동 저장)</h2>
+              <p class="text-xs text-slateWarm mt-0.5">드래그 추출 단어와 별표(⭐) 단어가 모두 기기에 저장됩니다.</p>
+            </div>
+            <div class="flex flex-wrap items-center gap-1.5">
+              <button id="exportCsvBtn" class="px-3 py-2 rounded-xl bg-mintSoft text-mintAccent border border-green-200 hover:bg-green-200/70 text-xs font-bold transition">
+                📥 CSV 다운로드
+              </button>
+              <button id="backupJsonBtn" class="px-3 py-2 rounded-xl bg-skySoft text-skyDark border border-sky-200 hover:bg-sky-200/70 text-xs font-bold transition">
+                💾 JSON 백업
+              </button>
+              <label for="restoreJsonInput" class="cursor-pointer px-3 py-2 rounded-xl bg-butterSoft text-espresso border border-butter hover:bg-butter/80 text-xs font-bold transition">
+                📂 복원
+              </label>
+              <input id="restoreJsonInput" type="file" accept=".json" class="hidden" />
+            </div>
+          </div>
+
+          <!-- Inline Direct Add Custom Word Form -->
+          <div class="rounded-2xl bg-[#FAF7F0] border border-borderWarm p-3.5 space-y-2.5">
+            <div class="flex items-center justify-between gap-2 flex-wrap">
+              <span class="text-xs font-bold text-espresso">✍️ 모르는 단어 직접 추가하기</span>
+              <div class="flex items-center gap-1.5">
+                <button id="inlineSpeakBtn" type="button" class="px-2 py-1 rounded-lg bg-white border border-borderWarm text-[11px] font-bold text-espresso hover:bg-butterSoft transition">
+                  🔊 발음
+                </button>
+                <button id="inlineFetchDictBtn" type="button" class="px-2 py-1 rounded-lg bg-skySoft border border-sky-200 text-[11px] font-bold text-skyDark hover:bg-sky-200/70 transition">
+                  🔎 무료 영영뜻 채우기
+                </button>
+                <a id="inlineNaverDictLink" href="https://en.dict.naver.com/" target="_blank" rel="noopener noreferrer" class="px-2 py-1 rounded-lg bg-mintSoft border border-green-200 text-[11px] font-bold text-mintAccent hover:bg-green-200/70 transition">
+                  네이버 사전
+                </a>
+              </div>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              <input id="inlineWordInput" type="text" placeholder="영단어 또는 숙어 (예: go rogue)" class="px-3 py-2 rounded-xl bg-white border border-borderWarm text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-skyAccent/40" />
+              <input id="inlineMeaningInput" type="text" placeholder="한국어 뜻 (직접 입력)" class="px-3 py-2 rounded-xl bg-white border border-borderWarm text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-skyAccent/40" />
+            </div>
+            <div class="flex gap-2">
+              <input id="inlineNoteInput" type="text" placeholder="메모 / 영영풀이 / 예문 (선택)" class="flex-1 px-3 py-2 rounded-xl bg-white border border-borderWarm text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-skyAccent/40" />
+              <button id="inlineAddWordBtn" type="button" class="shrink-0 px-4 py-2 rounded-xl bg-espresso text-cream hover:opacity-90 active:scale-95 transition text-xs font-bold">
+                + 추가
+              </button>
+            </div>
+            <p id="inlineDictStatus" class="text-[11px] text-slateWarm hidden"></p>
+          </div>
+
+          <div class="flex items-center gap-2">
+            <input
+              id="vocabSearchInput"
+              type="text"
+              placeholder="저장한 영단어 또는 한국어 뜻 검색..."
+              class="flex-1 px-3.5 py-2.5 rounded-xl bg-cream border border-borderWarm text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-skyAccent/40"
+            />
+            <button id="clearAllVocabBtn" class="shrink-0 px-3 py-2.5 rounded-xl bg-coralSoft text-rose-700 hover:bg-rose-200/70 text-xs font-bold transition">
+              전체 비우기
+            </button>
+          </div>
+
+          <div id="savedVocabList" class="space-y-2.5 lg:max-h-[52vh] lg:overflow-y-auto pr-1"></div>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <footer class="max-w-7xl w-full mx-auto px-4 sm:px-6 py-5 text-center text-xs text-slateWarm">
+    나만의 유튜브 이중 자막 공부방 · 내 단어장 자동 노란 형광펜 연동 업그레이드 버전
+  </footer>
+
+  <!-- Floating Selection Popup (Appears when user highlights English text in subtitles!) -->
+  <div id="selectionPopup" class="fixed z-50 hidden selection-pop">
+    <div class="flex items-center gap-1 bg-espresso text-cream rounded-2xl shadow-xl px-2 py-1.5 border border-white/10">
+      <button id="selAddBtn" class="px-2.5 py-1 rounded-xl bg-butter text-espresso hover:bg-amber-300 text-xs font-bold whitespace-nowrap transition">
+        ⭐ 단어장 추가
+      </button>
+      <button id="selSpeakBtn" class="px-2 py-1 rounded-xl hover:bg-white/15 text-xs font-semibold whitespace-nowrap transition" title="발음 듣기">
+        🔊
+      </button>
+      <a id="selNaverBtn" href="https://en.dict.naver.com/" target="_blank" rel="noopener noreferrer" class="px-2.5 py-1 rounded-xl hover:bg-white/15 text-xs font-semibold whitespace-nowrap transition">
+        🔍 사전
+      </a>
+    </div>
+  </div>
+
+  <!-- Modal: Custom Word Extractor / Quick Add -->
+  <div id="customWordModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-espresso/45 backdrop-blur-sm p-4">
+    <div class="bg-white w-full max-w-md rounded-3xl border border-borderWarm shadow-2xl overflow-hidden flex flex-col">
+      <div class="px-5 py-4 bg-[#FAF7F0] border-b border-borderWarm flex items-center justify-between gap-2">
+        <div>
+          <h3 class="text-base font-bold text-espresso">⭐ 내 단어장에 직접 추가</h3>
+          <p class="text-xs text-slateWarm mt-0.5">무료 영영사전 뜻과 발음도 바로 확인할 수 있어요!</p>
+        </div>
+        <button id="closeCustomWordModalBtn" class="w-8 h-8 rounded-full hover:bg-borderWarm flex items-center justify-center text-slateWarm font-bold">✕</button>
+      </div>
+
+      <div class="p-5 space-y-3">
+        <div class="flex flex-wrap items-center gap-1.5">
+          <button id="cwSpeakBtn" type="button" class="px-3 py-1.5 rounded-xl bg-butterSoft border border-butter text-xs font-bold text-espresso hover:bg-butter transition">
+            🔊 발음 듣기
+          </button>
+          <button id="cwFetchDictBtn" type="button" class="px-3 py-1.5 rounded-xl bg-skySoft border border-sky-200 text-xs font-bold text-skyDark hover:bg-sky-200/70 transition">
+            🔎 무료 영영뜻 자동 조회
+          </button>
+          <a id="cwNaverLink" href="https://en.dict.naver.com/" target="_blank" rel="noopener noreferrer" class="px-3 py-1.5 rounded-xl bg-mintSoft border border-green-200 text-xs font-bold text-mintAccent hover:bg-green-200/70 transition">
+            네이버 사전 ↗
+          </a>
+        </div>
+
+        <div id="cwPhoneticBox" class="hidden rounded-2xl bg-skySoft/50 border border-sky-200 px-3.5 py-2.5 text-xs text-sky-950 space-y-1">
+          <div class="flex items-center gap-2">
+            <span class="font-bold">발음 기호:</span>
+            <span id="cwPhoneticText" class="font-mono text-skyDark font-semibold"></span>
+          </div>
+          <p id="cwAutoDefText" class="leading-relaxed"></p>
+        </div>
+
+        <div>
+          <label for="cwWordInput" class="block text-xs font-bold text-espresso mb-1">영단어 / 숙어</label>
+          <input id="cwWordInput" type="text" class="w-full px-3.5 py-2.5 rounded-xl border border-borderWarm bg-cream text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-skyAccent/40" />
+        </div>
+
+        <div>
+          <label for="cwMeaningInput" class="block text-xs font-bold text-espresso mb-1">한국어 뜻</label>
+          <input id="cwMeaningInput" type="text" placeholder="사전에서 확인한 한국어 뜻을 적어주세요!" class="w-full px-3.5 py-2.5 rounded-xl border border-borderWarm bg-cream text-sm focus:outline-none focus:ring-2 focus:ring-skyAccent/40" />
+        </div>
+
+        <div>
+          <label for="cwNoteInput" class="block text-xs font-bold text-espresso mb-1">뉘앙스 메모 / 영영풀이 (선택)</label>
+          <textarea id="cwNoteInput" rows="3" placeholder="예문이나 기억할 팁을 적어두면 복습할 때 꿀이에요!" class="w-full px-3.5 py-2 rounded-xl border border-borderWarm bg-cream text-xs leading-relaxed focus:outline-none focus:ring-2 focus:ring-skyAccent/40"></textarea>
+        </div>
+      </div>
+
+      <div class="px-5 py-3.5 bg-[#FAF7F0] border-t border-borderWarm flex items-center justify-end gap-2">
+        <button id="cancelCustomWordBtn" class="px-4 py-2 rounded-xl bg-white border border-borderWarm text-xs font-semibold text-slateWarm hover:bg-cream transition">취소</button>
+        <button id="saveCustomWordBtn" class="px-4 py-2 rounded-xl bg-espresso text-cream hover:opacity-90 active:scale-95 transition text-xs font-bold">⭐ 단어장에 저장</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: 새 영상 등록 / 자막 이어 붙이기 -->
+  <div id="addVideoModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-espresso/45 backdrop-blur-sm p-4">
+    <div class="bg-white w-full max-w-2xl rounded-3xl border border-borderWarm shadow-2xl overflow-hidden flex flex-col max-h-[92vh]">
+      <div class="px-5 py-4 bg-[#FAF7F0] border-b border-borderWarm flex items-center justify-between gap-2">
+        <div>
+          <h3 class="text-base font-bold text-espresso">➕ 새 영상 / 자막 이어 붙이기</h3>
+          <p class="text-xs text-slateWarm mt-0.5">짧은 영상 등록은 물론, 1시간짜리 긴 영상 자막도 뒤에 찰칵 이어 붙일 수 있어요!</p>
+        </div>
+        <button id="closeAddModalBtn" class="w-8 h-8 rounded-full hover:bg-borderWarm flex items-center justify-center text-slateWarm font-bold">✕</button>
+      </div>
+
+      <div class="p-5 overflow-y-auto space-y-4">
+        <div class="rounded-2xl bg-mintSoft/70 border border-green-200 px-4 py-3 text-xs text-emerald-900 leading-relaxed">
+          🛡️ <b>안심하세요!</b> 유료 API 키나 로그인, 별도 서버가 전혀 필요하지 않으며 모든 영상 목록과 단어장은 <b>내 기기 브라우저(localStorage)</b>에만 저장됩니다.
+        </div>
+
+        <div class="rounded-2xl bg-skySoft/60 border border-sky-200 px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+          <div class="text-xs text-sky-950 leading-relaxed">
+            <b>제미나이에게 자막 뽑아달라고 할 때</b> 아래 버튼을 눌러 요청 양식을 복사해 보세요!
+          </div>
+          <button id="copyPromptBtn" class="shrink-0 px-3.5 py-2 rounded-xl bg-skyDark text-white hover:bg-sky-700 active:scale-95 transition text-xs font-bold shadow-sm">
+            📋 제미나이 요청용 프롬프트 복사
+          </button>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label for="modalVideoInput" class="block text-xs font-bold text-espresso mb-1">유튜브 링크 또는 ID (새 영상 등록 시)</label>
+            <input id="modalVideoInput" type="text" placeholder="예: https://youtu.be/2CSG93xOEdg" class="w-full px-3.5 py-2 rounded-xl border border-borderWarm bg-cream text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-skyAccent/40" />
+          </div>
+          <div>
+            <label for="modalVideoTitleInput" class="block text-xs font-bold text-espresso mb-1">영상 제목 (선택)</label>
+            <input id="modalVideoTitleInput" type="text" placeholder="예: CNN AI Safety Interview" class="w-full px-3.5 py-2 rounded-xl border border-borderWarm bg-cream text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-skyAccent/40" />
+          </div>
+        </div>
+
+        <div>
+          <div class="flex items-center justify-between mb-1">
+            <label for="modalJsonInput" class="text-xs font-bold text-espresso">JSON 자막 데이터 붙여넣기</label>
+            <button id="fillSampleJsonBtn" class="text-xs font-semibold text-skyDark hover:underline">예시 형식 채우기</button>
+          </div>
+          <textarea id="modalJsonInput" rows="8" placeholder='{"videoId": "2CSG93xOEdg", "title": "영상 제목", "subtitles": [{"time": 0, "en": "English line", "ko": "자연스러운 한국어 번역", "vocab": [{"word": "expression", "meaning": "뜻", "note": "뉘앙스"}]}]}' class="w-full px-3.5 py-2.5 rounded-xl border border-borderWarm bg-cream font-mono text-xs leading-relaxed focus:outline-none focus:ring-2 focus:ring-skyAccent/40"></textarea>
+          <p id="modalErrorText" class="text-xs text-rose-600 font-semibold mt-1.5 hidden"></p>
+        </div>
+      </div>
+
+      <div class="px-5 py-3.5 bg-[#FAF7F0] border-t border-borderWarm flex flex-wrap items-center justify-end gap-2">
+        <button id="cancelModalBtn" class="px-4 py-2 rounded-xl bg-white border border-borderWarm text-xs font-semibold text-slateWarm hover:bg-cream transition">취소</button>
+        <button id="appendChunkBtn" class="px-4 py-2 rounded-xl bg-butterSoft text-espresso border border-butter hover:bg-butter active:scale-95 transition text-xs font-bold">+ 기존 자막 뒤에 이어 붙이기</button>
+        <button id="registerNewVideoBtn" class="px-4 py-2 rounded-xl bg-espresso text-cream hover:opacity-90 active:scale-95 transition text-xs font-bold">새 영상으로 등록</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: 클라우드 동기화 및 계정 보안 -->
+  <div id="authModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-espresso/45 backdrop-blur-sm p-4">
+    <div class="bg-white w-full max-w-md rounded-3xl border border-borderWarm shadow-2xl overflow-hidden flex flex-col max-h-[90vh]">
+      <div class="px-5 py-4 bg-[#FAF7F0] border-b border-borderWarm flex items-center justify-between gap-2">
+        <div>
+          <h3 class="text-base font-bold text-espresso">🔐 클라우드 동기화 · 내 계정 보안</h3>
+          <p class="text-xs text-slateWarm mt-0.5">내 계정으로 로그인해 공부방 데이터를 안전하게 동기화해요</p>
+        </div>
+        <button id="closeAuthModalBtn" type="button" class="w-8 h-8 rounded-full hover:bg-borderWarm flex items-center justify-center text-slateWarm font-bold">✕</button>
+      </div>
+
+      <div class="p-5 overflow-y-auto space-y-4">
+        <div id="authSyncSummary" class="rounded-2xl bg-[#FAF7F0] border border-borderWarm px-4 py-3 text-xs text-espresso leading-relaxed">
+          연결 상태를 확인하고 있어요...
+        </div>
+
+        <!-- 로그인 완료 상태 -->
+        <div id="authSignedInView" class="hidden space-y-3">
+          <div class="rounded-2xl bg-mintSoft/60 border border-green-200 px-4 py-3 space-y-2">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-[11px] font-bold text-emerald-900">로그인된 계정</span>
+              <span id="authUserEmail" class="text-xs font-semibold text-espresso truncate"></span>
+            </div>
+            <div class="pt-1 border-t border-green-200/70 space-y-1.5">
+              <div class="flex items-center justify-between gap-2">
+                <span class="text-[11px] font-bold text-emerald-900">내 Firebase UID</span>
+                <button id="copyUidBtn" type="button" class="px-2.5 py-1 rounded-lg bg-white border border-green-200 text-[11px] font-bold text-emerald-800 hover:bg-mintSoft transition">
+                  📋 UID 복사
+                </button>
+              </div>
+              <code id="authUserUid" class="block w-full px-2.5 py-1.5 rounded-lg bg-white/90 border border-green-200/80 text-[11px] font-mono text-espresso break-all select-all"></code>
+            </div>
+          </div>
+
+          <div class="rounded-2xl bg-skySoft/50 border border-sky-200 px-4 py-3 space-y-2 text-xs text-sky-950 leading-relaxed">
+            <p class="font-bold">🛡️ 내 계정만 DB 접근 허용하기 (1회 설정)</p>
+            <p class="text-[11px]">아래 버튼으로 보안 규칙을 복사해 <b>Firebase Console → Realtime Database → 규칙</b>에 붙여넣고 게시하면 타인의 읽기/쓰기가 완전히 차단돼요.</p>
+            <button id="copyRulesBtn" type="button" class="w-full px-3 py-2 rounded-xl bg-skyDark text-white hover:bg-sky-700 active:scale-95 transition text-xs font-bold shadow-sm">
+              📋 내 UID용 DB 보안 규칙 복사
+            </button>
+          </div>
+
+          <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
+            <button id="manualCloudPushBtn" type="button" class="flex-1 px-3.5 py-2 rounded-xl bg-butterSoft text-espresso border border-butter hover:bg-butter active:scale-95 transition text-xs font-bold">
+              ☁️ 지금 기기 데이터 업로드
+            </button>
+            <button id="authSignOutBtn" type="button" class="px-3.5 py-2 rounded-xl bg-white border border-borderWarm text-xs font-semibold text-rose-700 hover:bg-coralSoft/50 transition">
+              로그아웃
+            </button>
+          </div>
+        </div>
+
+        <!-- 로그아웃 상태 -->
+        <div id="authSignedOutView" class="space-y-3">
+          <div class="rounded-2xl bg-butterSoft/60 border border-butter px-4 py-3 text-xs text-espresso leading-relaxed">
+            💡 로그인하지 않아도 현재 기기(<b>localStorage</b>)에서는 영상·자막·단어장이 그대로 안전하게 저장돼요. 클라우드 실시간 동기화와 DB 잠금을 쓰려면 로그인해 주세요.
+          </div>
+
+          <button id="googleSignInBtn" type="button" class="w-full px-4 py-2.5 rounded-xl bg-espresso text-cream hover:opacity-90 active:scale-95 transition text-xs sm:text-sm font-bold flex items-center justify-center gap-2 shadow-sm">
+            <span>🔑</span>
+            <span>Google 계정으로 로그인</span>
+          </button>
+
+          <details class="rounded-2xl border border-borderWarm bg-cream/70 px-4 py-2.5">
+            <summary class="text-xs font-semibold text-slateWarm cursor-pointer select-none">이메일 / 비밀번호로 로그인 (선택)</summary>
+            <form id="emailSignInForm" class="mt-3 space-y-2.5">
+              <input id="authEmailInput" type="email" autocomplete="email" required placeholder="Firebase에 등록한 이메일" class="w-full px-3 py-2 rounded-xl border border-borderWarm bg-white text-xs focus:outline-none focus:ring-2 focus:ring-skyAccent/40" />
+              <input id="authPasswordInput" type="password" autocomplete="current-password" required placeholder="비밀번호" class="w-full px-3 py-2 rounded-xl border border-borderWarm bg-white text-xs focus:outline-none focus:ring-2 focus:ring-skyAccent/40" />
+              <button type="submit" class="w-full px-3.5 py-2 rounded-xl bg-skySoft text-skyDark border border-sky-200 hover:bg-sky-200/70 active:scale-95 transition text-xs font-bold">
+                이메일로 로그인
+              </button>
+            </form>
+          </details>
+        </div>
+
+        <p id="authErrorText" class="hidden rounded-xl bg-coralSoft/70 border border-rose-200 px-3 py-2 text-xs text-rose-800 font-semibold leading-relaxed"></p>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toastContainer" class="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 pointer-events-none hidden">
+    <div id="toastMessage" class="toast-anim px-4 py-2.5 rounded-2xl bg-espresso text-cream text-xs sm:text-sm font-semibold shadow-lg"></div>
+  </div>
+
+  <script src="https://www.youtube.com/iframe_api"></script>
+
+  <script>
+    const STORAGE_VIDEOS_KEY = 'dual_sub_room_videos_v2';
+    const STORAGE_VOCAB_KEY = 'dual_sub_room_saved_vocab_v2';
+    const STORAGE_ACTIVE_VIDEO_KEY = 'dual_sub_room_active_video_v2';
+
+    const DEFAULT_VIDEO = {
+      videoId: '2CSG93xOEdg',
+      title: "CNN - Top Google AI researcher resigns: ‘AI is gonna go rogue’",
+      subtitles: [
+        { time: 0, en: "Joining me now is Neil Nanda, who just resigned as the top researcher at Google's DeepMind in the UK.", ko: "지금 함께하신 분은 구글 딥마인드 영국 연구소의 수석 연구원 자리에서 막 사임한 닐 난다입니다.", vocab: [] },
+        { time: 6, en: "I don't think the field is on track to solve AI safety or interpretability in time. AI is going too fast.", ko: "저는 이 분야가 AI 안전성이나 해석 가능성 문제를 제시간에 해결할 수 있는 흐름에 있다고 보지 않습니다. AI 발전 속도가 너무 빠릅니다.", vocab: [{ word: "on track", meaning: "순조롭게 진행 중인, 제 궤도에 올라 있는", note: "be on track to ~ : ~할 수 있는 흐름이다" }, { word: "interpretability", meaning: "해석 가능성", note: "AI가 왜 그런 판단과 행동을 하는지 읽어내는 연구 분야" }] },
+        { time: 27, en: "Say interpretability. So that's basically how to understand AI behaviors. Why they act the way they do.", ko: "해석 가능성 말인데요. 쉽게 말해 AI가 왜 그런 행동을 하는지 이해하는 연구입니다.", vocab: [] },
+        { time: 49, en: "For the past three years, I've run the mechanistic interpretability team at Google DeepMind — I think of it as the study of how to read AI minds.", ko: "지난 3년간 구글 딥마인드에서 기계적 해석 가능성 팀을 이끌었습니다. 쉽게 말해 AI의 속마음을 읽는 학문이라고 생각합니다.", vocab: [{ word: "mechanistic interpretability", meaning: "기계적 해석 가능성", note: "AI 신경망의 내부 구조를 해부하듯 분석하는 분야" }] }
+      ]
+    };
+
+    const GEMINI_PROMPT_TEMPLATE = `아래 유튜브 영상의 자막을 영어 학습용 이중 자막 JSON으로 정리해줘!
+긴 영상(1시간 등)이면 0~20분 / 20~40분 / 40~60분처럼 구간을 나눠서 달라고 요청할게.
+
+[출력 형식 - 반드시 아래 순수 JSON만 출력해줘]
+{
+  "videoId": "여기에_11자리_유튜브ID",
+  "title": "영상 제목",
+  "subtitles": [
+    {
+      "time": 0,
+      "en": "영어 원문 문장 (자동 자막 오타가 있다면 문맥상 자연스럽게 교정)",
+      "ko": "직역 대신 앞뒤 문맥과 말투를 살린 자연스러운 한국어 의역",
+      "vocab": [
+        {
+          "word": "문장 속 핵심 표현/숙어",
+          "meaning": "문맥에 딱 맞는 한국어 뜻",
+          "note": "짧은 뉘앙스 메모"
+        }
+      ]
+    }
+  ]
+}
+
+[규칙]
+- time은 초 단위 숫자(예: 1분 35초 = 95)로 적어줘.
+- vocab은 정말 도움이 되는 표현이 있는 문장에만 0~2개 넣어줘.
+- 영상 링크: (여기에 유튜브 링크 붙여넣기)
+- 요청 구간: (예: 전체 / 또는 00:00 ~ 20:00)`;
+
+    let videos = loadVideos();
+    let activeVideoId = loadActiveVideoId();
+    let savedVocab = loadSavedVocab();
+
+    let activeIndex = 0;
+    let selectedVocabOverride = null;
+    let koDisplayMode = 'show';
+    let autoScroll = true;
+    let wordCopyMode = true;
+
+    let ytPlayer = null;
+    let ytReady = false;
+    let ytRafId = null;
+
+    let fallbackRafId = null;
+    let fallbackLastTick = 0;
+    let fallbackTime = 0;
+    let isFallbackPlaying = false;
+
+    let syncOffset = 0;
+    let lastKnownRawTime = 0;
+    let lastActiveWordIndex = -1;
+    let lastFormattedTime = '';
+
+    let currentSelectionText = '';
+    let currentSelectionTime = 0;
+
+    function loadVideos() {
+      try {
+        const raw = localStorage.getItem(STORAGE_VIDEOS_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+        }
+      } catch (e) {}
+      return [DEFAULT_VIDEO];
+    }
+
+    function persistVideos() {
+      try { localStorage.setItem(STORAGE_VIDEOS_KEY, JSON.stringify(videos)); } catch (e) {} pushStateToCloud();
+    }
+
+    function loadActiveVideoId() {
+      try {
+        const saved = localStorage.getItem(STORAGE_ACTIVE_VIDEO_KEY);
+        if (saved && videos.some(v => v.videoId === saved)) return saved;
+      } catch (e) {}
+      return videos[0].videoId;
+    }
+
+    function persistActiveVideoId() {
+      try { localStorage.setItem(STORAGE_ACTIVE_VIDEO_KEY, activeVideoId); } catch (e) {} pushStateToCloud();
+    }
+
+    function loadSavedVocab() {
+      try {
+        const raw = localStorage.getItem(STORAGE_VOCAB_KEY);
+        return raw ? JSON.parse(raw) : [];
+      } catch (e) { return []; }
+    }
+
+    function persistSavedVocab() {
+      try { localStorage.setItem(STORAGE_VOCAB_KEY, JSON.stringify(savedVocab)); } catch (e) {} pushStateToCloud();
+    }
+
+    function getCurrentVideo() {
+      return videos.find(v => v.videoId === activeVideoId) || videos[0];
+    }
+
+    function formatTime(sec) {
+      const s = Math.max(0, Math.floor(sec || 0));
+      const h = Math.floor(s / 3600);
+      const m = Math.floor((s % 3600) / 60);
+      const r = s % 60;
+      if (h > 0) return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:${String(r).padStart(2, '0')}`;
+      return `${String(m).padStart(2, '0')}:${String(r).padStart(2, '0')}`;
+    }
+
+    function escapeHtml(str) {
+      return String(str || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+    }
+
+    function escapeRegex(str) {
+      return str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    }
+
+    function extractYouTubeId(input) {
+      const t = (input || '').trim();
+      if (/^[a-zA-Z0-9_-]{11}$/.test(t)) return t;
+      const m = t.match(/(?:v=|youtu\.be\/|embed\/|shorts\/)([a-zA-Z0-9_-]{11})/);
+      return m ? m[1] : null;
+    }
+
+    function showToast(msg) {
+      const container = document.getElementById('toastContainer');
+      const el = document.getElementById('toastMessage');
+      el.textContent = msg;
+      container.classList.remove('hidden');
+      clearTimeout(window.__toastTimer);
+      window.__toastTimer = setTimeout(() => container.classList.add('hidden'), 2400);
+    }
+
+    function copyTextSafely(text, customMsg) {
+      const msg = customMsg || '📋 제미나이 요청용 프롬프트가 복사되었어요!';
+      if (navigator.clipboard && window.isSecureContext) {
+        navigator.clipboard.writeText(text).then(() => showToast(msg)).catch(() => fallbackExecCopy(text, msg));
+        return;
+      }
+      fallbackExecCopy(text, msg);
+    }
+
+    function fallbackExecCopy(text, msg) {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      try {
+        document.execCommand('copy');
+        showToast(msg);
+      } catch (e) {
+        showToast('복사에 실패했어요. 다시 시도해 주세요.');
+      }
+      document.body.removeChild(ta);
+    }
+
+    function cleanWordForCopy(raw) {
+      return String(raw || '').replace(/^[^a-zA-Z0-9]+|[^a-zA-Z0-9]+$/g, '').trim();
+    }
+
+    function wrapPlainWordsAsTokens(text) {
+      if (!text) return '';
+      return text.split(/(\s+)/).map(part => {
+        if (!part || /^\s+$/.test(part)) return escapeHtml(part);
+        const cleaned = cleanWordForCopy(part);
+        if (!cleaned) return escapeHtml(part);
+        return `<span class="word-token" data-copy-word="${escapeHtml(cleaned)}" title="클릭해서 '${escapeHtml(cleaned)}' 복사">${escapeHtml(part)}</span>`;
+      }).join('');
+    }
+
+    // Free Browser TTS Pronunciation (Web Speech API - 0 won!)
+    function speakEnglish(text) {
+      const clean = (text || '').trim();
+      if (!clean) { showToast('발음할 단어를 먼저 입력해 주세요!'); return; }
+      if (!('speechSynthesis' in window)) {
+        showToast('이 브라우저는 음성 발음 기능을 지원하지 않아요.');
+        return;
+      }
+      window.speechSynthesis.cancel();
+      const utter = new SpeechSynthesisUtterance(clean);
+      utter.lang = 'en-US';
+      utter.rate = 0.92;
+      window.speechSynthesis.speak(utter);
+    }
+
+    function naverDictUrl(word) {
+      const q = encodeURIComponent((word || '').trim());
+      return q ? `https://en.dict.naver.com/#/search?query=${q}` : 'https://en.dict.naver.com/';
+    }
+
+    // Free English Dictionary API (dictionaryapi.dev - no API key needed!)
+    async function fetchFreeDictionary(word) {
+      const clean = (word || '').trim().toLowerCase();
+      if (!clean) return null;
+      try {
+        const res = await fetch(`https://api.dictionaryapi.dev/api/v2/entries/en/${encodeURIComponent(clean)}`);
+        if (!res.ok) return null;
+        const data = await res.json();
+        if (!Array.isArray(data) || !data[0]) return null;
+        const entry = data[0];
+        const phonetic = entry.phonetic || (entry.phonetics && entry.phonetics.find(p => p.text)?.text) || '';
+        const meanings = entry.meanings || [];
+        const firstMeaning = meanings[0];
+        const defObj = firstMeaning && firstMeaning.definitions && firstMeaning.definitions[0];
+        const pos = firstMeaning ? firstMeaning.partOfSpeech : '';
+        const def = defObj ? defObj.definition : '';
+        const example = defObj && defObj.example ? defObj.example : '';
+        return { phonetic, pos, def, example };
+      } catch (e) {
+        return null;
+      }
+    }
+
+    // Merge segment's curated vocab + user's savedVocab words that appear in this sentence
+    function getMergedVocabForSegment(seg) {
+      const enText = String((seg && seg.en) || '');
+      const baseVocab = Array.isArray(seg && seg.vocab) ? seg.vocab : [];
+      const mergedMap = new Map();
+
+      baseVocab.forEach(v => {
+        if (v && v.word) {
+          mergedMap.set(v.word.toLowerCase(), { ...v, isUserSaved: false });
+        }
+      });
+
+      const enLower = enText.toLowerCase();
+      (savedVocab || []).forEach(sv => {
+        if (!sv || !sv.word) return;
+        const w = String(sv.word).trim();
+        if (!w) return;
+        const wLower = w.toLowerCase();
+        // Check if saved word appears in sentence (word boundary for alphanumeric edges)
+        const startsAlnum = /^[a-zA-Z0-9]/.test(w);
+        const endsAlnum = /[a-zA-Z0-9]$/.test(w);
+        const prefix = startsAlnum ? '\\b' : '';
+        const suffix = endsAlnum ? '\\b' : '';
+        try {
+          const rx = new RegExp(`${prefix}${escapeRegex(w)}${suffix}`, 'i');
+          if (rx.test(enText)) {
+            const existing = mergedMap.get(wLower);
+            if (existing) {
+              mergedMap.set(wLower, {
+                word: existing.word,
+                meaning: (sv.meaning && sv.meaning.trim()) ? sv.meaning : existing.meaning,
+                note: (sv.note && sv.note.trim()) ? sv.note : existing.note,
+                isUserSaved: true
+              });
+            } else {
+              mergedMap.set(wLower, {
+                word: w,
+                meaning: sv.meaning || '',
+                note: sv.note || '',
+                isUserSaved: true
+              });
+            }
+          }
+        } catch (e) {
+          if (enLower.includes(wLower)) {
+            if (!mergedMap.has(wLower)) {
+              mergedMap.set(wLower, {
+                word: w,
+                meaning: sv.meaning || '',
+                note: sv.note || '',
+                isUserSaved: true
+              });
+            }
+          }
+        }
+      });
+
+      return Array.from(mergedMap.values());
+    }
+
+    function highlightEnglishWithClicks(enText, vocabList, segIdx) {
+      const source = String(enText || '');
+      const validVocab = Array.isArray(vocabList)
+        ? vocabList.filter(v => v && v.word).sort((a, b) => b.word.length - a.word.length)
+        : [];
+
+      if (validVocab.length === 0) {
+        return wrapPlainWordsAsTokens(source);
+      }
+
+      // Build non-overlapping match segments so plain words become .word-token and vocab stays .inline-vocab-pill
+      const combinedPattern = validVocab.map(v => escapeRegex(v.word)).join('|');
+      const regex = new RegExp(`(${combinedPattern})`, 'gi');
+      let result = '';
+      let lastIndex = 0;
+      let match;
+
+      while ((match = regex.exec(source)) !== null) {
+        if (match.index > lastIndex) {
+          result += wrapPlainWordsAsTokens(source.slice(lastIndex, match.index));
+        }
+        const matchedText = match[0];
+        const vocabObj = validVocab.find(v => v.word.toLowerCase() === matchedText.toLowerCase());
+        const vocabKey = vocabObj ? vocabObj.word : matchedText;
+        result += `<span class="inline-vocab-pill" data-seg-idx="${segIdx}" data-vocab-word="${escapeHtml(vocabKey)}" title="${vocabObj && vocabObj.isUserSaved ? '⭐ 내 단어장 등록 표현 · 클릭해서 뜻 카드 보기' : '클릭해서 뜻 카드 보기 · 복사'}">${escapeHtml(matchedText)}</span>`;
+        lastIndex = regex.lastIndex;
+      }
+
+      if (lastIndex < source.length) {
+        result += wrapPlainWordsAsTokens(source.slice(lastIndex));
+      }
+      return result;
+    }
+
+    function normalizeWordsList(rawWords) {
+      if (!Array.isArray(rawWords)) return [];
+      const normalized = [];
+      rawWords.forEach(item => {
+        if (!item || typeof item !== 'object') return;
+        const rawText = item.word !== undefined ? item.word : (item.text !== undefined ? item.text : item.w);
+        const rawTime = item.time !== undefined ? item.time : (item.t !== undefined ? item.t : item.start);
+        const wordText = String(rawText ?? '').trim();
+        const timeNum = Number(rawTime);
+        if (!wordText || !Number.isFinite(timeNum)) return;
+        normalized.push({ word: wordText, time: Math.round(Math.max(0, timeNum) * 100) / 100 });
+      });
+      return normalized;
+    }
+
+    function hasKaraokeWords(seg) {
+      return Boolean(seg && Array.isArray(seg.words) && seg.words.length > 0);
+    }
+
+    function renderKaraokeWordsHtml(words) {
+      return words
+        .filter(w => w && (w.word !== undefined || w.text !== undefined || w.w !== undefined))
+        .map(w => {
+          const label = w.word !== undefined ? w.word : (w.text !== undefined ? w.text : w.w);
+          const rawTime = w.time !== undefined ? w.time : (w.t !== undefined ? w.t : (w.start !== undefined ? w.start : 0));
+          const timeVal = Number.isFinite(Number(rawTime)) ? Number(rawTime) : 0;
+          return `<span class="karaoke-word" data-time="${timeVal}" title="${formatTime(timeVal)} (${timeVal}s)로 점프">${escapeHtml(label)}</span>`;
+        })
+        .join(' ');
+    }
+
+    function renderSegmentEnglish(seg, vocabList, segIdx) {
+      if (hasKaraokeWords(seg)) {
+        return renderKaraokeWordsHtml(seg.words);
+      }
+      return highlightEnglishWithClicks(seg ? seg.en : '', vocabList, segIdx);
+    }
+
+    function formatSyncOffset(val) {
+      const rounded = Math.round((Number(val) || 0) * 10) / 10;
+      if (rounded > 0) return `+${rounded.toFixed(1)}s`;
+      return `${rounded.toFixed(1)}s`;
+    }
+
+    function updateSyncOffsetBadge() {
+      const badge = document.getElementById('syncOffsetBadge');
+      if (!badge) return;
+      badge.textContent = formatSyncOffset(syncOffset);
+      if (syncOffset === 0) {
+        badge.className = 'ml-1 text-[11px] font-mono font-bold text-mintAccent min-w-[38px] text-right';
+      } else {
+        badge.className = 'ml-1 text-[11px] font-mono font-bold text-skyDark min-w-[38px] text-right';
+      }
+    }
+
+    function adjustSyncOffset(delta, isReset) {
+      syncOffset = isReset ? 0 : Math.round((syncOffset + delta) * 10) / 10;
+      updateSyncOffsetBadge();
+      lastActiveWordIndex = -1;
+      syncToTime(lastKnownRawTime, false);
+      showToast(isReset ? '🎤 싱크 오프셋을 0.0s로 초기화했어요.' : `🎤 싱크 오프셋: ${formatSyncOffset(syncOffset)}`);
+    }
+
+    function clearKaraokeHighlightsInRow(rowIndex) {
+      const row = document.querySelector(`.script-row[data-seg-idx="${rowIndex}"]`);
+      if (!row) return;
+      row.querySelectorAll('.karaoke-word.word-active, .karaoke-word.word-passed').forEach(el => {
+        el.classList.remove('word-active', 'word-passed');
+      });
+    }
+
+    function applyKaraokeClassesToContainer(containerEl, activeWordIdx) {
+      if (!containerEl) return;
+      const wordEls = containerEl.querySelectorAll('.karaoke-word');
+      for (let i = 0; i < wordEls.length; i++) {
+        const el = wordEls[i];
+        if (i < activeWordIdx) {
+          el.classList.add('word-passed');
+          el.classList.remove('word-active');
+        } else if (i === activeWordIdx) {
+          el.classList.add('word-active');
+          el.classList.remove('word-passed');
+        } else {
+          el.classList.remove('word-active', 'word-passed');
+        }
+      }
+    }
+
+    function updateKaraokeWords(effectiveSeconds, forceUpdate) {
+      const vid = getCurrentVideo();
+      const seg = (vid.subtitles || [])[activeIndex];
+      if (!hasKaraokeWords(seg)) {
+        lastActiveWordIndex = -1;
+        return;
+      }
+
+      const words = seg.words;
+      let activeWordIdx = -1;
+      for (let i = 0; i < words.length; i++) {
+        const wTime = Number(words[i].time !== undefined ? words[i].time : (words[i].t !== undefined ? words[i].t : words[i].start));
+        if (Number.isFinite(wTime) && effectiveSeconds >= wTime) {
+          activeWordIdx = i;
+        } else {
+          break;
+        }
+      }
+
+      if (!forceUpdate && activeWordIdx === lastActiveWordIndex) return;
+      lastActiveWordIndex = activeWordIdx;
+
+      const activeRow = document.querySelector(`.script-row[data-seg-idx="${activeIndex}"]`);
+      applyKaraokeClassesToContainer(activeRow, activeWordIdx);
+      applyKaraokeClassesToContainer(document.getElementById('pinnedEn'), activeWordIdx);
+    }
+
+    function mergeAndSortSubtitles(existing, incoming) {
+      const map = new Map();
+      [...existing, ...incoming].forEach(item => {
+        if (!item) return;
+        const timeVal = typeof item.time === 'number' ? item.time : (typeof item.t === 'number' ? item.t : 0);
+        const enText = (item.en || '').trim();
+        const koText = (item.ko || '').trim();
+        if (!enText) return;
+        const key = `${Math.round(timeVal)}|${enText.toLowerCase().slice(0, 24)}`;
+        const existingItem = map.get(key);
+        const vocabArr = Array.isArray(item.vocab) ? item.vocab : [];
+        const wordsArr = normalizeWordsList(item.words);
+        if (existingItem) {
+          const mergedVocabMap = new Map();
+          [...(existingItem.vocab || []), ...vocabArr].forEach(v => {
+            if (v && v.word) mergedVocabMap.set(v.word.toLowerCase(), v);
+          });
+          const mergedEntry = {
+            time: timeVal,
+            en: enText,
+            ko: koText || existingItem.ko || '',
+            vocab: Array.from(mergedVocabMap.values())
+          };
+          const finalWords = wordsArr.length > 0 ? wordsArr : (existingItem.words || []);
+          if (finalWords.length > 0) mergedEntry.words = finalWords;
+          map.set(key, mergedEntry);
+        } else {
+          const newEntry = { time: timeVal, en: enText, ko: koText, vocab: vocabArr };
+          if (wordsArr.length > 0) newEntry.words = wordsArr;
+          map.set(key, newEntry);
+        }
+      });
+      return Array.from(map.values()).sort((a, b) => a.time - b.time);
+    }
+
+    // YouTube API
+    window.onYouTubeIframeAPIReady = function () {
+      try {
+        ytPlayer = new YT.Player('ytIframe', {
+          events: {
+            onReady: () => { ytReady = true; updateSyncStatus('유튜브 준비 완료 · 재생 시 자동 싱크', true); startYtSyncLoop(); },
+            onStateChange: (e) => {
+              if (e.data === YT.PlayerState.PLAYING) {
+                stopFallbackTimer();
+                updateSyncStatus('유튜브 실시간 싱크 중', true);
+                startYtSyncLoop();
+              } else if (e.data === YT.PlayerState.PAUSED) {
+                updateSyncStatus('일시정지됨', false);
+              }
+            },
+            onError: () => { updateSyncStatus('임베드 제한됨 · 싱크 타이머 사용 가능', false); }
+          }
+        });
+      } catch (e) { updateSyncStatus('싱크 타이머 모드로 이용 가능', false); }
+    };
+
+    function startYtSyncLoop() {
+      if (ytRafId !== null) cancelAnimationFrame(ytRafId);
+      const tick = () => {
+        if (ytReady && ytPlayer && typeof ytPlayer.getCurrentTime === 'function' && !isFallbackPlaying) {
+          try {
+            const state = ytPlayer.getPlayerState ? ytPlayer.getPlayerState() : -1;
+            const currentTime = ytPlayer.getCurrentTime();
+            if (typeof currentTime === 'number' && Number.isFinite(currentTime)) {
+              if (state === YT.PlayerState.PLAYING) {
+                syncToTime(currentTime, false);
+              } else if (
+                (state === YT.PlayerState.PAUSED || state === YT.PlayerState.BUFFERING) &&
+                Math.abs(currentTime - lastKnownRawTime) > 0.08
+              ) {
+                syncToTime(currentTime, false);
+              }
+            }
+          } catch (e) {}
+        }
+        ytRafId = requestAnimationFrame(tick);
+      };
+      ytRafId = requestAnimationFrame(tick);
+    }
+
+    function loadVideoIntoIframe(videoId) {
+      const iframe = document.getElementById('ytIframe');
+      document.getElementById('openYoutubeExternalBtn').href = `https://www.youtube.com/watch?v=${videoId}`;
+      if (ytReady && ytPlayer && typeof ytPlayer.loadVideoById === 'function') {
+        try { ytPlayer.loadVideoById(videoId); return; } catch (e) {}
+      }
+      iframe.src = `https://www.youtube.com/embed/${videoId}?enablejsapi=1&rel=0&modestbranding=1&playsinline=1`;
+    }
+
+    function seekToTime(sec) {
+      const s = Math.max(0, Number(sec) || 0);
+      fallbackTime = s;
+      selectedVocabOverride = null;
+      syncToTime(s, true);
+      if (ytReady && ytPlayer && typeof ytPlayer.seekTo === 'function') {
+        try { ytPlayer.seekTo(s, true); if (typeof ytPlayer.playVideo === 'function') ytPlayer.playVideo(); } catch (e) {}
+      }
+    }
+
+    function updateSyncStatus(label, isActive) {
+      const dot = document.getElementById('syncStatusDot');
+      const text = document.getElementById('syncStatusText');
+      text.textContent = label;
+      dot.className = isActive ? 'w-2 h-2 rounded-full bg-mintAccent sync-dot' : 'w-2 h-2 rounded-full bg-amber-400';
+      text.className = isActive ? 'text-xs font-semibold text-mintAccent' : 'text-xs font-semibold text-slateWarm';
+    }
+
+    function toggleFallbackTimer() {
+      if (isFallbackPlaying) { stopFallbackTimer(); return; }
+      isFallbackPlaying = true;
+      fallbackLastTick = performance.now();
+      document.getElementById('fallbackPlayBtn').textContent = '⏸ 일시정지';
+      updateSyncStatus('가상 싱크 타이머 작동 중', true);
+      if (ytReady && ytPlayer && typeof ytPlayer.pauseVideo === 'function') {
+        try { ytPlayer.pauseVideo(); } catch (e) {}
+      }
+      const stepFallback = (now) => {
+        if (!isFallbackPlaying) return;
+        const deltaSec = Math.min((now - fallbackLastTick) / 1000, 0.5);
+        fallbackLastTick = now;
+        fallbackTime += deltaSec;
+        const maxVal = Number(document.getElementById('timeScrubber').max) || 820;
+        if (fallbackTime > maxVal) { stopFallbackTimer(); return; }
+        syncToTime(fallbackTime, false);
+        fallbackRafId = requestAnimationFrame(stepFallback);
+      };
+      fallbackRafId = requestAnimationFrame(stepFallback);
+    }
+
+    function stopFallbackTimer() {
+      isFallbackPlaying = false;
+      if (fallbackRafId !== null) cancelAnimationFrame(fallbackRafId);
+      fallbackRafId = null;
+      document.getElementById('fallbackPlayBtn').textContent = '▶ 싱크 타이머';
+    }
+
+    function syncToTime(currentSeconds, force) {
+      const rawSec = Math.max(0, Number(currentSeconds) || 0);
+      lastKnownRawTime = rawSec;
+      const formatted = formatTime(rawSec);
+      if (formatted !== lastFormattedTime) {
+        lastFormattedTime = formatted;
+        document.getElementById('currentTimeBadge').textContent = formatted;
+      }
+      const scrubber = document.getElementById('timeScrubber');
+      const flooredSec = Math.floor(rawSec);
+      if (Number(scrubber.value) !== flooredSec) {
+        scrubber.value = flooredSec;
+      }
+
+      const vid = getCurrentVideo();
+      const subs = vid.subtitles || [];
+      if (subs.length === 0) return;
+
+      const effectiveSeconds = Math.max(0, rawSec + syncOffset);
+      let idx = 0;
+      for (let i = 0; i < subs.length; i++) {
+        if (effectiveSeconds >= subs[i].time) idx = i; else break;
+      }
+
+      const indexChanged = (idx !== activeIndex);
+      if (indexChanged) {
+        clearKaraokeHighlightsInRow(activeIndex);
+        activeIndex = idx;
+        lastActiveWordIndex = -1;
+        selectedVocabOverride = null;
+        highlightActiveRow(true);
+        renderPinnedCard();
+        renderActiveVocabCard();
+      } else if (force) {
+        highlightActiveRow(false);
+        if (!document.getElementById('pinnedEn').innerHTML) {
+          renderPinnedCard();
+        }
+        renderActiveVocabCard();
+      }
+
+      updateKaraokeWords(effectiveSeconds, indexChanged || force);
+    }
+
+    function renderVideoSwitcher() {
+      const sel = document.getElementById('videoSwitcher');
+      sel.innerHTML = '';
+      videos.forEach(v => {
+        const opt = document.createElement('option');
+        opt.value = v.videoId;
+        opt.textContent = v.title || `YouTube (${v.videoId})`;
+        if (v.videoId === activeVideoId) opt.selected = true;
+        sel.appendChild(opt);
+      });
+      const vid = getCurrentVideo();
+      const maxT = vid.subtitles && vid.subtitles.length > 0 ? Math.max(vid.subtitles[vid.subtitles.length - 1].time + 30, 120) : 600;
+      document.getElementById('timeScrubber').max = Math.ceil(maxT);
+      document.getElementById('openYoutubeExternalBtn').href = `https://www.youtube.com/watch?v=${vid.videoId}`;
+    }
+
+    function highlightActiveRow(shouldScroll = false) {
+      document.querySelectorAll('.script-row').forEach((row, idx) => {
+        if (idx === activeIndex) {
+          row.classList.add('bg-coralSoft/60', 'ring-2', 'ring-coralAccent/50', 'shadow-sm');
+          row.classList.remove('hover:bg-[#FAF7F0]', 'bg-white');
+          if (autoScroll && shouldScroll) row.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        } else {
+          row.classList.remove('bg-coralSoft/60', 'ring-2', 'ring-coralAccent/50', 'shadow-sm');
+          row.classList.add('hover:bg-[#FAF7F0]', 'bg-white');
+        }
+      });
+    }
+
+    function renderPinnedCard() {
+      const vid = getCurrentVideo();
+      const seg = (vid.subtitles || [])[activeIndex];
+      if (!seg) return;
+      document.getElementById('pinnedTimeLabel').textContent = formatTime(seg.time);
+      const pinnedEn = document.getElementById('pinnedEn');
+      pinnedEn.innerHTML = renderSegmentEnglish(seg, getMergedVocabForSegment(seg), activeIndex);
+      attachInlineVocabClickHandlers(pinnedEn);
+      const pinnedKo = document.getElementById('pinnedKo');
+      pinnedKo.textContent = seg.ko || '';
+      pinnedKo.classList.remove('ko-blur', 'ko-hide', 'revealed', 'hidden');
+      if (!seg.ko) {
+        pinnedKo.classList.add('hidden');
+      } else {
+        if (koDisplayMode === 'blur') pinnedKo.classList.add('ko-blur');
+        if (koDisplayMode === 'hide') pinnedKo.classList.add('ko-hide');
+      }
+      updateKaraokeWords(Math.max(0, lastKnownRawTime + syncOffset), true);
+    }
+
+    function isVocabSaved(word) {
+      return savedVocab.some(item => item.word.toLowerCase() === (word || '').toLowerCase());
+    }
+
+    function addOrUpdateCustomVocab(vocabItem, timestampSec) {
+      const vid = getCurrentVideo();
+      const cleanWord = (vocabItem.word || '').trim();
+      if (!cleanWord) return;
+      const idx = savedVocab.findIndex(item => item.word.toLowerCase() === cleanWord.toLowerCase());
+      const entry = {
+        word: cleanWord,
+        meaning: (vocabItem.meaning || '').trim(),
+        note: (vocabItem.note || '').trim(),
+        time: typeof timestampSec === 'number' ? timestampSec : ((vid.subtitles || [])[activeIndex]?.time || 0),
+        videoTitle: vid.title
+      };
+      if (idx >= 0) {
+        savedVocab[idx] = { ...savedVocab[idx], ...entry };
+        showToast(`✨ '${cleanWord}' 단어를 업데이트했어요!`);
+      } else {
+        savedVocab.unshift(entry);
+        showToast(`⭐ '${cleanWord}'을(를) 내 단어장에 추가했어요!`);
+      }
+      persistSavedVocab();
+      updateSavedVocabBadge();
+      renderScriptList();
+      renderPinnedCard();
+      renderActiveVocabCard();
+      renderSavedVocabList();
+    }
+
+    function toggleSaveVocab(vocabItem, timestampSec) {
+      const vid = getCurrentVideo();
+      const idx = savedVocab.findIndex(item => item.word.toLowerCase() === vocabItem.word.toLowerCase());
+      if (idx >= 0) {
+        savedVocab.splice(idx, 1);
+        showToast(`'${vocabItem.word}'을(를) 내 단어장에서 뺐어요.`);
+      } else {
+        savedVocab.unshift({
+          word: vocabItem.word,
+          meaning: vocabItem.meaning || '',
+          note: vocabItem.note || '',
+          time: timestampSec,
+          videoTitle: vid.title
+        });
+        showToast(`⭐ '${vocabItem.word}'을(를) 내 단어장에 저장했어요!`);
+      }
+      persistSavedVocab();
+      updateSavedVocabBadge();
+      renderScriptList();
+      renderPinnedCard();
+      renderActiveVocabCard();
+      renderSavedVocabList();
+    }
+
+    function updateSavedVocabBadge() {
+      document.getElementById('savedVocabCountBadge').textContent = savedVocab.length;
+    }
+
+    function renderActiveVocabCard() {
+      const vid = getCurrentVideo();
+      const seg = (vid.subtitles || [])[activeIndex];
+      const container = document.getElementById('activeVocabContainer');
+      const countEl = document.getElementById('activeVocabCount');
+      container.innerHTML = '';
+
+      let listToRender = [];
+      let timeRef = seg ? seg.time : 0;
+      if (selectedVocabOverride) {
+        listToRender = [selectedVocabOverride.item];
+        timeRef = selectedVocabOverride.time;
+      } else if (seg) {
+        listToRender = getMergedVocabForSegment(seg);
+      }
+      countEl.textContent = `${listToRender.length}개`;
+
+      if (listToRender.length === 0) {
+        container.innerHTML = `<div class="text-xs text-slateWarm bg-white/80 rounded-2xl border border-borderWarm px-3.5 py-3">이 구간에 지정된 핵심 표현이 없어요. 영어 문장에서 모르는 단어를 <b>드래그</b>하거나 위 <b>+ 내 단어 직접 추가</b>를 눌러보세요!</div>`;
+        return;
+      }
+
+      listToRender.forEach(item => {
+        const saved = isVocabSaved(item.word);
+        const card = document.createElement('div');
+        card.className = 'bg-white rounded-2xl border border-borderWarm p-3.5 flex items-start justify-between gap-3 shadow-sm';
+        card.innerHTML = `
+          <div class="space-y-1 min-w-0">
+            <div class="flex items-center gap-2 flex-wrap">
+              <span class="bg-butterSoft px-2 py-0.5 rounded-lg text-sm font-bold text-espresso">${escapeHtml(item.word)}</span>
+              <span class="text-sm font-semibold text-espresso">${escapeHtml(item.meaning || '')}</span>
+              <button class="speak-inline-btn text-xs px-1.5 py-0.5 rounded-lg bg-[#FAF7F0] hover:bg-butterSoft transition" title="발음 듣기">🔊</button>
+            </div>
+            ${item.note ? `<p class="text-xs text-slateWarm leading-relaxed">💬 ${escapeHtml(item.note)}</p>` : ''}
+          </div>
+          <button class="star-btn shrink-0 w-9 h-9 rounded-xl border transition flex items-center justify-center text-base ${saved ? 'bg-butter border-amber-300 text-amber-600' : 'bg-[#FAF7F0] border-borderWarm text-slateWarm hover:bg-butterSoft'}">
+            ${saved ? '⭐' : '☆'}
+          </button>
+        `;
+        card.querySelector('.speak-inline-btn').addEventListener('click', (e) => { e.stopPropagation(); speakEnglish(item.word); });
+        card.querySelector('.star-btn').addEventListener('click', (e) => { e.stopPropagation(); toggleSaveVocab(item, timeRef); });
+        container.appendChild(card);
+      });
+    }
+
+    function attachInlineVocabClickHandlers(rootEl) {
+      rootEl.querySelectorAll('.inline-vocab-pill').forEach(pill => {
+        pill.addEventListener('click', (e) => {
+          const sel = window.getSelection();
+          if (sel && sel.toString().trim().length > 0) return;
+          e.stopPropagation();
+          const sIdx = Number(pill.dataset.segIdx);
+          const word = pill.dataset.vocabWord;
+          if (wordCopyMode && word) {
+            copyTextSafely(word, `📋 '${word}' 복사 + 뜻 카드 오픈!`);
+          }
+          const vid = getCurrentVideo();
+          const seg = (vid.subtitles || [])[sIdx];
+          if (!seg) return;
+          const mergedList = getMergedVocabForSegment(seg);
+          const found = mergedList.find(v => v.word.toLowerCase() === word.toLowerCase());
+          if (found) {
+            selectedVocabOverride = { item: found, time: seg.time };
+            renderActiveVocabCard();
+            if (!wordCopyMode) showToast(`💡 '${found.word}' 뜻 카드를 띄웠어요!`);
+          }
+        });
+      });
+
+      rootEl.querySelectorAll('.word-token').forEach(tok => {
+        tok.addEventListener('click', (e) => {
+          if (!wordCopyMode) return;
+          const sel = window.getSelection();
+          if (sel && sel.toString().trim().length > 0) return;
+          e.stopPropagation();
+          const word = tok.dataset.copyWord || cleanWordForCopy(tok.textContent);
+          if (!word) return;
+          copyTextSafely(word, `📋 '${word}' 복사 완료!`);
+          tok.classList.add('copied-flash');
+          setTimeout(() => tok.classList.remove('copied-flash'), 450);
+        });
+      });
+
+      rootEl.querySelectorAll('.karaoke-word').forEach(wordEl => {
+        wordEl.addEventListener('click', (e) => {
+          const sel = window.getSelection();
+          if (sel && sel.toString().trim().length > 0) return;
+          e.stopPropagation();
+          const targetTime = Number(wordEl.dataset.time);
+          if (Number.isFinite(targetTime)) {
+            seekToTime(targetTime);
+          }
+        });
+      });
+    }
+
+    function renderScriptList() {
+      const vid = getCurrentVideo();
+      const subs = vid.subtitles || [];
+      document.getElementById('scriptCountBadge').textContent = `(${subs.length})`;
+      const container = document.getElementById('scriptListContainer');
+      container.innerHTML = '';
+
+      if (subs.length === 0) {
+        container.innerHTML = `<div class="text-center py-12 px-4 text-sm text-slateWarm">아직 자막이 없습니다. 오른쪽 위 <b>새 영상 / 이어붙이기</b> 버튼을 눌러 JSON을 추가해 보세요!</div>`;
+        return;
+      }
+
+      subs.forEach((seg, idx) => {
+        const row = document.createElement('div');
+        row.className = 'script-row rounded-2xl p-3 sm:p-3.5 cursor-pointer transition-all border border-transparent';
+        row.dataset.segIdx = idx;
+        row.dataset.segTime = seg.time;
+        if (idx === activeIndex) row.classList.add('bg-coralSoft/60', 'ring-2', 'ring-coralAccent/50', 'shadow-sm');
+        else row.classList.add('hover:bg-[#FAF7F0]', 'bg-white');
+
+        const koClass = koDisplayMode === 'blur' ? 'ko-blur' : (koDisplayMode === 'hide' ? 'ko-hide' : '');
+        const mergedVocab = getMergedVocabForSegment(seg);
+        const vocabBadges = mergedVocab
+          .filter(v => v && v.word)
+          .map(v => {
+            const badgeClass = v.isUserSaved
+              ? 'bg-butterSoft text-espresso border border-butter'
+              : 'bg-skySoft text-skyDark';
+            const prefix = v.isUserSaved ? '⭐ ' : '';
+            return `<span class="inline-block text-[11px] font-semibold px-2 py-0.5 rounded-full ${badgeClass}">${prefix}${escapeHtml(v.word)}</span>`;
+          })
+          .join('');
+
+        const koHtml = seg.ko
+          ? `<p class="ko-line text-xs sm:text-sm leading-relaxed text-slateWarm inline-block px-0.5 ${koClass}">${escapeHtml(seg.ko)}</p>`
+          : '';
+
+        row.innerHTML = `
+          <div class="flex items-start gap-2.5 sm:gap-3">
+            <span class="shrink-0 mt-0.5 text-[11px] font-mono font-bold px-2 py-0.5 rounded-lg bg-[#FAF7F0] border border-borderWarm text-slateWarm">
+              ${formatTime(seg.time)}
+            </span>
+            <div class="flex-1 min-w-0 space-y-1.5">
+              <p class="selectable-en text-sm sm:text-[15px] font-medium leading-relaxed text-espresso">
+                ${renderSegmentEnglish(seg, mergedVocab, idx)}
+              </p>
+              ${koHtml}
+              ${vocabBadges ? `<div class="flex flex-wrap gap-1.5 pt-0.5">${vocabBadges}</div>` : ''}
+            </div>
+          </div>
+        `;
+
+        attachInlineVocabClickHandlers(row);
+        const koLine = row.querySelector('.ko-line');
+        if (koLine) {
+          koLine.addEventListener('click', (e) => {
+            if (koDisplayMode === 'blur' || koDisplayMode === 'hide') {
+              e.stopPropagation();
+              koLine.classList.toggle('revealed');
+            }
+          });
+        }
+        row.addEventListener('click', () => {
+          const sel = window.getSelection();
+          if (sel && sel.toString().trim().length > 0) return;
+          seekToTime(seg.time);
+        });
+        container.appendChild(row);
+      });
+
+      updateKaraokeWords(Math.max(0, lastKnownRawTime + syncOffset), true);
+    }
+
+    function renderSavedVocabList() {
+      const container = document.getElementById('savedVocabList');
+      const query = (document.getElementById('vocabSearchInput').value || '').trim().toLowerCase();
+      container.innerHTML = '';
+
+      const filtered = savedVocab.filter(item => {
+        if (!query) return true;
+        return (item.word || '').toLowerCase().includes(query) || (item.meaning || '').toLowerCase().includes(query) || (item.note || '').toLowerCase().includes(query);
+      });
+
+      if (filtered.length === 0) {
+        container.innerHTML = `<div class="text-center py-12 px-4 rounded-2xl bg-[#FAF7F0] border border-dashed border-borderWarm space-y-2"><div class="text-3xl">📝</div><p class="text-sm font-bold text-espresso">${query ? '검색 결과가 없어요' : '아직 저장한 단어가 없어요'}</p><p class="text-xs text-slateWarm">자막을 드래그하거나 위 입력 칸에서 직접 추가해보세요!</p></div>`;
+        return;
+      }
+
+      filtered.forEach(item => {
+        const el = document.createElement('div');
+        el.className = 'rounded-2xl border border-borderWarm bg-cream p-3.5 flex items-start justify-between gap-3';
+        el.innerHTML = `
+          <div class="space-y-1 min-w-0">
+            <div class="flex items-center gap-2 flex-wrap">
+              <span class="bg-butterSoft px-2 py-0.5 rounded-lg text-sm font-bold text-espresso">${escapeHtml(item.word)}</span>
+              <span class="text-sm font-semibold text-espresso">${escapeHtml(item.meaning || '')}</span>
+              <button class="saved-speak-btn text-xs px-1.5 py-0.5 rounded-lg bg-white border border-borderWarm hover:bg-butterSoft transition" title="발음 듣기">🔊</button>
+              <a href="${naverDictUrl(item.word)}" target="_blank" rel="noopener noreferrer" class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-mintSoft text-mintAccent hover:bg-green-200/70 transition">사전↗</a>
+              ${typeof item.time === 'number' ? `<span class="text-[11px] font-mono text-slateWarm bg-white px-2 py-0.5 rounded-full border border-borderWarm">${formatTime(item.time)}</span>` : ''}
+            </div>
+            ${item.note ? `<p class="text-xs text-slateWarm leading-relaxed">${escapeHtml(item.note)}</p>` : ''}
+            ${item.videoTitle ? `<p class="text-[11px] text-slateWarm/70 truncate">📺 ${escapeHtml(item.videoTitle)}</p>` : ''}
+          </div>
+          <button class="delete-vocab-btn shrink-0 px-2.5 py-1.5 rounded-xl bg-white border border-borderWarm text-xs font-semibold text-slateWarm hover:text-rose-600 hover:border-rose-200 transition">삭제</button>
+        `;
+        el.querySelector('.saved-speak-btn').addEventListener('click', () => speakEnglish(item.word));
+        el.querySelector('.delete-vocab-btn').addEventListener('click', () => toggleSaveVocab(item, item.time));
+        container.appendChild(el);
+      });
+    }
+
+    // Export / Backup / Restore
+    function exportVocabCsv() {
+      if (savedVocab.length === 0) { showToast('다운로드할 단어가 없어요.'); return; }
+      const header = ['표현(영어)', '문맥 뜻(한국어)', '뉘앙스 메모', '타임스탬프', '영상 제목'];
+      const rows = savedVocab.map(item => [item.word, item.meaning || '', item.note || '', typeof item.time === 'number' ? formatTime(item.time) : '', item.videoTitle || '']);
+      const csv = '\uFEFF' + [header, ...rows].map(row => row.map(c => `"${String(c).replace(/"/g, '""')}"`).join(',')).join('\r\n');
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `나만의_단어장_${new Date().toISOString().slice(0, 10)}.csv`;
+      document.body.appendChild(a); a.click(); document.body.removeChild(a); URL.revokeObjectURL(url);
+      showToast('📥 엑셀용 CSV 단어장이 다운로드되었어요!');
+    }
+
+    function backupAllDataJson() {
+      const payload = { exportedAt: new Date().toISOString(), videos, savedVocab };
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `이중자막공부방_백업_${new Date().toISOString().slice(0, 10)}.json`;
+      document.body.appendChild(a); a.click(); document.body.removeChild(a); URL.revokeObjectURL(url);
+      showToast('💾 전체 영상 및 단어장이 백업되었어요!');
+    }
+
+    function restoreBackupJson(file) {
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const data = JSON.parse(reader.result);
+          if (Array.isArray(data.videos) && data.videos.length > 0) {
+            videos = data.videos; activeVideoId = videos[0].videoId; persistVideos(); persistActiveVideoId();
+          }
+          if (Array.isArray(data.savedVocab)) {
+            savedVocab = data.savedVocab; persistSavedVocab();
+          }
+          renderVideoSwitcher(); loadVideoIntoIframe(activeVideoId); activeIndex = 0;
+          renderScriptList(); renderPinnedCard(); renderActiveVocabCard(); renderSavedVocabList(); updateSavedVocabBadge();
+          showToast('✅ 백업 데이터를 성공적으로 복원했어요!');
+        } catch (err) { showToast('올바른 JSON 백업 파일이 아니에요.'); }
+      };
+      reader.readAsText(file);
+    }
+
+    function parseSubtitlePayload(rawText) {
+      const parsed = JSON.parse(rawText);
+      let videoId = null, title = null, subtitles = [];
+      if (Array.isArray(parsed)) { subtitles = parsed; }
+      else if (parsed && typeof parsed === 'object') {
+        videoId = parsed.videoId ? extractYouTubeId(parsed.videoId) : null;
+        title = parsed.title || null;
+        if (Array.isArray(parsed.subtitles)) subtitles = parsed.subtitles;
+        else throw new Error('JSON 객체 안에 subtitles 배열이 필요합니다.');
+      } else { throw new Error('올바른 JSON 객체 또는 배열 형식이 아닙니다.'); }
+      if (subtitles.length === 0) throw new Error('자막(subtitles) 배열이 비어 있습니다.');
+      const normalized = subtitles.map((item, i) => {
+        const t = typeof item.time === 'number' ? item.time : (typeof item.t === 'number' ? item.t : NaN);
+        if (Number.isNaN(t) || !item.en) throw new Error(`${i + 1}번째 자막에 time(숫자)과 en 값이 필요해요.`);
+        const entry = {
+          time: t,
+          en: String(item.en),
+          ko: item.ko !== undefined && item.ko !== null ? String(item.ko) : '',
+          vocab: Array.isArray(item.vocab) ? item.vocab : []
+        };
+        const wordsArr = normalizeWordsList(item.words);
+        if (wordsArr.length > 0) entry.words = wordsArr;
+        return entry;
+      });
+      return { videoId, title, subtitles: normalized };
+    }
+
+    // Custom Word Modal Helpers
+    async function openCustomWordModal(prefillWord = '', timeSec = null) {
+      const modal = document.getElementById('customWordModal');
+      const wordInput = document.getElementById('cwWordInput');
+      const meaningInput = document.getElementById('cwMeaningInput');
+      const noteInput = document.getElementById('cwNoteInput');
+      const phoneticBox = document.getElementById('cwPhoneticBox');
+      const phoneticText = document.getElementById('cwPhoneticText');
+      const autoDefText = document.getElementById('cwAutoDefText');
+      const naverLink = document.getElementById('cwNaverLink');
+
+      const vid = getCurrentVideo();
+      currentSelectionTime = typeof timeSec === 'number' ? timeSec : ((vid.subtitles || [])[activeIndex]?.time || 0);
+
+      wordInput.value = prefillWord.trim();
+      meaningInput.value = '';
+      noteInput.value = '';
+      phoneticBox.classList.add('hidden');
+      naverLink.href = naverDictUrl(wordInput.value);
+
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+      setTimeout(() => (wordInput.value ? meaningInput : wordInput).focus(), 50);
+
+      if (wordInput.value && !wordInput.value.includes(' ')) {
+        const info = await fetchFreeDictionary(wordInput.value);
+        if (info && (info.phonetic || info.def)) {
+          phoneticText.textContent = info.phonetic || '-';
+          autoDefText.textContent = `${info.pos ? `[${info.pos}] ` : ''}${info.def}`;
+          phoneticBox.classList.remove('hidden');
+          if (!noteInput.value) {
+            noteInput.value = `${info.pos ? `[${info.pos}] ` : ''}${info.def}${info.example ? `\n예: ${info.example}` : ''}`;
+          }
+        }
+      }
+    }
+
+    function hideSelectionPopup() {
+      document.getElementById('selectionPopup').classList.add('hidden');
+    }
+
+    function handleTextSelection() {
+      const sel = window.getSelection();
+      const popup = document.getElementById('selectionPopup');
+      if (!sel || sel.isCollapsed) { hideSelectionPopup(); return; }
+      const text = sel.toString().trim().replace(/\s+/g, ' ');
+      if (!text || text.length > 60 || !/[a-zA-Z]/.test(text)) { hideSelectionPopup(); return; }
+
+      const anchorNode = sel.anchorNode;
+      const el = anchorNode ? (anchorNode.nodeType === 1 ? anchorNode : anchorNode.parentElement) : null;
+      if (!el || !el.closest('.selectable-en')) { hideSelectionPopup(); return; }
+
+      const rowEl = el.closest('.script-row');
+      currentSelectionText = text;
+      const vid = getCurrentVideo();
+      currentSelectionTime = rowEl && rowEl.dataset.segTime ? Number(rowEl.dataset.segTime) : ((vid.subtitles || [])[activeIndex]?.time || 0);
+
+      const range = sel.getRangeAt(0);
+      const rect = range.getBoundingClientRect();
+      document.getElementById('selNaverBtn').href = naverDictUrl(text);
+
+      popup.style.left = `${Math.min(Math.max(rect.left + rect.width / 2, 110), window.innerWidth - 110)}px`;
+      popup.style.top = `${Math.max(rect.top - 48, 12)}px`;
+      popup.style.transform = 'translateX(-50%)';
+      popup.classList.remove('hidden');
+    }
+
+    function initEvents() {
+      document.getElementById('videoSwitcher').addEventListener('change', (e) => {
+        activeVideoId = e.target.value; persistActiveVideoId(); stopFallbackTimer(); activeIndex = 0; fallbackTime = 0; lastKnownRawTime = 0; lastActiveWordIndex = -1; selectedVocabOverride = null;
+        renderVideoSwitcher(); loadVideoIntoIframe(activeVideoId); renderScriptList(); renderPinnedCard(); renderActiveVocabCard();
+        showToast('📺 영상을 전환했어요!');
+      });
+
+      document.getElementById('fallbackPlayBtn').addEventListener('click', toggleFallbackTimer);
+      document.getElementById('timeScrubber').addEventListener('input', (e) => {
+        const val = Number(e.target.value); fallbackTime = val; syncToTime(val, true);
+      });
+
+      document.getElementById('syncOffsetMinusBtn').addEventListener('click', () => adjustSyncOffset(-0.2, false));
+      document.getElementById('syncOffsetResetBtn').addEventListener('click', () => adjustSyncOffset(0, true));
+      document.getElementById('syncOffsetPlusBtn').addEventListener('click', () => adjustSyncOffset(0.2, false));
+      updateSyncOffsetBadge();
+
+      document.getElementById('pinnedKo').addEventListener('click', function () {
+        if (koDisplayMode === 'blur' || koDisplayMode === 'hide') this.classList.toggle('revealed');
+      });
+
+      const tabScriptBtn = document.getElementById('tabScriptBtn');
+      const tabVocabBtn = document.getElementById('tabVocabBtn');
+      const scriptPanel = document.getElementById('scriptPanel');
+      const vocabPanel = document.getElementById('vocabPanel');
+      const scriptControlsBar = document.getElementById('scriptControlsBar');
+
+      tabScriptBtn.addEventListener('click', () => {
+        tabScriptBtn.className = 'flex-1 py-2.5 px-3 rounded-2xl text-xs sm:text-sm font-bold bg-espresso text-cream transition flex items-center justify-center gap-1.5';
+        tabVocabBtn.className = 'flex-1 py-2.5 px-3 rounded-2xl text-xs sm:text-sm font-bold bg-[#FAF7F0] text-slateWarm hover:bg-butterSoft/60 transition flex items-center justify-center gap-1.5';
+        scriptPanel.classList.remove('hidden'); scriptControlsBar.classList.remove('hidden'); vocabPanel.classList.add('hidden');
+      });
+
+      tabVocabBtn.addEventListener('click', () => {
+        tabVocabBtn.className = 'flex-1 py-2.5 px-3 rounded-2xl text-xs sm:text-sm font-bold bg-espresso text-cream transition flex items-center justify-center gap-1.5';
+        tabScriptBtn.className = 'flex-1 py-2.5 px-3 rounded-2xl text-xs sm:text-sm font-bold bg-[#FAF7F0] text-slateWarm hover:bg-butterSoft/60 transition flex items-center justify-center gap-1.5';
+        vocabPanel.classList.remove('hidden'); scriptPanel.classList.add('hidden'); scriptControlsBar.classList.add('hidden'); renderSavedVocabList();
+      });
+
+      document.querySelectorAll('.ko-mode-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          koDisplayMode = btn.dataset.koMode;
+          document.querySelectorAll('.ko-mode-btn').forEach(b => {
+            b.className = b === btn
+              ? 'ko-mode-btn px-2.5 py-1.5 rounded-lg text-xs font-bold bg-white text-espresso shadow-sm transition'
+              : 'ko-mode-btn px-2.5 py-1.5 rounded-lg text-xs font-semibold text-slateWarm hover:text-espresso transition';
+          });
+          renderScriptList(); renderPinnedCard();
+        });
+      });
+
+      document.body.classList.toggle('word-copy-enabled', wordCopyMode);
+      document.getElementById('wordCopyToggle').addEventListener('click', () => {
+        wordCopyMode = !wordCopyMode;
+        document.body.classList.toggle('word-copy-enabled', wordCopyMode);
+        const btn = document.getElementById('wordCopyToggle');
+        document.getElementById('wordCopyLabel').textContent = wordCopyMode ? '단어 클릭 복사 ON' : '단어 클릭 복사 OFF';
+        btn.className = wordCopyMode
+          ? 'px-3 py-1.5 rounded-xl bg-skySoft text-skyDark border border-sky-200 text-xs font-bold flex items-center gap-1.5 transition'
+          : 'px-3 py-1.5 rounded-xl bg-[#FAF7F0] text-slateWarm border border-borderWarm text-xs font-semibold flex items-center gap-1.5 transition';
+        showToast(wordCopyMode ? '📋 단어 클릭 복사 ON! 마우스 올려서 콕 클릭해봐요!' : '단어 클릭 복사를 껐어요. 문장 클릭 시 바로 이동합니다.');
+      });
+
+      document.getElementById('autoScrollToggle').addEventListener('click', () => {
+        autoScroll = !autoScroll;
+        const btn = document.getElementById('autoScrollToggle');
+        document.getElementById('autoScrollLabel').textContent = autoScroll ? '자동 스크롤 ON' : '자동 스크롤 OFF';
+        btn.className = autoScroll
+          ? 'px-3 py-1.5 rounded-xl bg-mintSoft text-mintAccent border border-green-200 text-xs font-bold flex items-center gap-1.5 self-start sm:self-auto transition'
+          : 'px-3 py-1.5 rounded-xl bg-[#FAF7F0] text-slateWarm border border-borderWarm text-xs font-semibold flex items-center gap-1.5 self-start sm:self-auto transition';
+      });
+
+      // Selection popup events
+      document.addEventListener('mouseup', () => setTimeout(handleTextSelection, 20));
+      document.addEventListener('touchend', () => setTimeout(handleTextSelection, 120));
+      document.getElementById('selAddBtn').addEventListener('click', () => {
+        const w = currentSelectionText, t = currentSelectionTime;
+        hideSelectionPopup();
+        window.getSelection()?.removeAllRanges();
+        openCustomWordModal(w, t);
+      });
+      document.getElementById('selSpeakBtn').addEventListener('click', () => speakEnglish(currentSelectionText));
+
+      // Custom Word Modal events
+      document.getElementById('quickAddCustomBtn').addEventListener('click', () => openCustomWordModal('', null));
+      const closeCwModal = () => {
+        document.getElementById('customWordModal').classList.add('hidden');
+        document.getElementById('customWordModal').classList.remove('flex');
+      };
+      document.getElementById('closeCustomWordModalBtn').addEventListener('click', closeCwModal);
+      document.getElementById('cancelCustomWordBtn').addEventListener('click', closeCwModal);
+      document.getElementById('cwWordInput').addEventListener('input', (e) => {
+        document.getElementById('cwNaverLink').href = naverDictUrl(e.target.value);
+      });
+      document.getElementById('cwSpeakBtn').addEventListener('click', () => speakEnglish(document.getElementById('cwWordInput').value));
+      document.getElementById('cwFetchDictBtn').addEventListener('click', async () => {
+        const w = document.getElementById('cwWordInput').value.trim();
+        if (!w) { showToast('먼저 영단어를 입력해 주세요!'); return; }
+        const info = await fetchFreeDictionary(w);
+        if (!info || (!info.phonetic && !info.def)) { showToast('영영사전에서 뜻을 찾지 못했어요. 네이버 사전을 눌러보세요!'); return; }
+        document.getElementById('cwPhoneticText').textContent = info.phonetic || '-';
+        document.getElementById('cwAutoDefText').textContent = `${info.pos ? `[${info.pos}] ` : ''}${info.def}`;
+        document.getElementById('cwPhoneticBox').classList.remove('hidden');
+        const noteEl = document.getElementById('cwNoteInput');
+        if (!noteEl.value.trim()) noteEl.value = `${info.pos ? `[${info.pos}] ` : ''}${info.def}${info.example ? `\n예: ${info.example}` : ''}`;
+        showToast('🔎 무료 영영사전 뜻을 불러왔어요!');
+      });
+      document.getElementById('saveCustomWordBtn').addEventListener('click', () => {
+        const word = document.getElementById('cwWordInput').value.trim();
+        if (!word) { showToast('영단어나 숙어를 입력해 주세요!'); return; }
+        addOrUpdateCustomVocab({
+          word,
+          meaning: document.getElementById('cwMeaningInput').value,
+          note: document.getElementById('cwNoteInput').value
+        }, currentSelectionTime);
+        closeCwModal();
+      });
+
+      // Inline Direct Add Form inside Saved Vocab tab
+      const inlineWordEl = document.getElementById('inlineWordInput');
+      inlineWordEl.addEventListener('input', (e) => {
+        document.getElementById('inlineNaverDictLink').href = naverDictUrl(e.target.value);
+      });
+      document.getElementById('inlineSpeakBtn').addEventListener('click', () => speakEnglish(inlineWordEl.value));
+      document.getElementById('inlineFetchDictBtn').addEventListener('click', async () => {
+        const w = inlineWordEl.value.trim();
+        const statusEl = document.getElementById('inlineDictStatus');
+        if (!w) { showToast('영단어를 먼저 입력해 주세요!'); return; }
+        statusEl.textContent = '무료 영영사전 조회 중...';
+        statusEl.classList.remove('hidden');
+        const info = await fetchFreeDictionary(w);
+        if (!info || !info.def) {
+          statusEl.textContent = '영영사전에 없는 표현이에요. 옆 [네이버 사전] 버튼으로 확인해 보세요!';
+          return;
+        }
+        statusEl.textContent = `${info.phonetic ? `${info.phonetic} · ` : ''}[${info.pos || 'word'}] ${info.def}`;
+        const noteEl = document.getElementById('inlineNoteInput');
+        if (!noteEl.value.trim()) noteEl.value = `[${info.pos || 'word'}] ${info.def}`;
+      });
+      document.getElementById('inlineAddWordBtn').addEventListener('click', () => {
+        const word = inlineWordEl.value.trim();
+        if (!word) { showToast('영단어나 숙어를 입력해 주세요!'); return; }
+        addOrUpdateCustomVocab({
+          word,
+          meaning: document.getElementById('inlineMeaningInput').value,
+          note: document.getElementById('inlineNoteInput').value
+        });
+        inlineWordEl.value = '';
+        document.getElementById('inlineMeaningInput').value = '';
+        document.getElementById('inlineNoteInput').value = '';
+        document.getElementById('inlineDictStatus').classList.add('hidden');
+      });
+
+      // Vocab notebook controls
+      document.getElementById('vocabSearchInput').addEventListener('input', renderSavedVocabList);
+      document.getElementById('exportCsvBtn').addEventListener('click', exportVocabCsv);
+      document.getElementById('backupJsonBtn').addEventListener('click', backupAllDataJson);
+      document.getElementById('restoreJsonInput').addEventListener('change', (e) => {
+        if (e.target.files && e.target.files[0]) { restoreBackupJson(e.target.files[0]); e.target.value = ''; }
+      });
+      document.getElementById('clearAllVocabBtn').addEventListener('click', () => {
+        if (savedVocab.length === 0) return;
+        savedVocab = []; persistSavedVocab(); updateSavedVocabBadge(); renderScriptList(); renderPinnedCard(); renderActiveVocabCard(); renderSavedVocabList();
+        showToast('내 단어장을 모두 비웠어요.');
+      });
+
+      // Add Video Modal
+      const modal = document.getElementById('addVideoModal');
+      const errEl = document.getElementById('modalErrorText');
+      const openModal = () => { errEl.classList.add('hidden'); modal.classList.remove('hidden'); modal.classList.add('flex'); };
+      const closeModal = () => { modal.classList.add('hidden'); modal.classList.remove('flex'); };
+      document.getElementById('openAddModalBtn').addEventListener('click', openModal);
+      document.getElementById('closeAddModalBtn').addEventListener('click', closeModal);
+      document.getElementById('cancelModalBtn').addEventListener('click', closeModal);
+      modal.addEventListener('click', (e) => { if (e.target === modal) closeModal(); });
+      document.getElementById('copyPromptBtn').addEventListener('click', () => copyTextSafely(GEMINI_PROMPT_TEMPLATE));
+      document.getElementById('fillSampleJsonBtn').addEventListener('click', () => {
+        document.getElementById('modalJsonInput').value = JSON.stringify({ videoId: '2CSG93xOEdg', title: '예시 영상 제목', subtitles: DEFAULT_VIDEO.subtitles.slice(0, 2) }, null, 2);
+        errEl.classList.add('hidden');
+      });
+
+      document.getElementById('registerNewVideoBtn').addEventListener('click', () => {
+        errEl.classList.add('hidden');
+        try {
+          const payload = parseSubtitlePayload(document.getElementById('modalJsonInput').value);
+          const inputId = extractYouTubeId(document.getElementById('modalVideoInput').value);
+          const finalId = inputId || payload.videoId;
+          if (!finalId) throw new Error('유튜브 링크 또는 11자리 영상 ID를 입력해 주세요.');
+          const finalTitle = document.getElementById('modalVideoTitleInput').value.trim() || payload.title || `YouTube (${finalId})`;
+          const sortedSubs = mergeAndSortSubtitles([], payload.subtitles);
+          const existingIdx = videos.findIndex(v => v.videoId === finalId);
+          const newVideoObj = { videoId: finalId, title: finalTitle, subtitles: sortedSubs };
+          if (existingIdx >= 0) videos[existingIdx] = newVideoObj; else videos.unshift(newVideoObj);
+          activeVideoId = finalId; persistVideos(); persistActiveVideoId();
+          stopFallbackTimer(); activeIndex = 0; fallbackTime = 0; lastKnownRawTime = 0; lastActiveWordIndex = -1; selectedVocabOverride = null;
+          renderVideoSwitcher(); loadVideoIntoIframe(activeVideoId); renderScriptList(); renderPinnedCard(); renderActiveVocabCard(); closeModal();
+          showToast('🎉 새 영상이 공부방에 등록되었어요!');
+        } catch (err) { errEl.textContent = `확인 필요: ${err.message}`; errEl.classList.remove('hidden'); }
+      });
+
+      document.getElementById('appendChunkBtn').addEventListener('click', () => {
+        errEl.classList.add('hidden');
+        try {
+          const payload = parseSubtitlePayload(document.getElementById('modalJsonInput').value);
+          const currentVid = getCurrentVideo();
+          const beforeCount = (currentVid.subtitles || []).length;
+          currentVid.subtitles = mergeAndSortSubtitles(currentVid.subtitles || [], payload.subtitles);
+          const addedCount = currentVid.subtitles.length - beforeCount;
+          persistVideos(); renderVideoSwitcher(); renderScriptList(); renderPinnedCard(); renderActiveVocabCard(); closeModal();
+          showToast(`✨ 기존 자막 뒤에 새 구간이 이어 붙었어요! (+${addedCount}줄, 중복 자동 정리)`);
+        } catch (err) { errEl.textContent = `이어 붙이기 오류: ${err.message}`; errEl.classList.remove('hidden'); }
+      });
+    }
+
+
+    // ==================== Firebase Auth & Realtime Sync ====================
+    const FIREBASE_CONFIG = {
+      apiKey: "AIzaSyCxFMVNfevxeEJ9RUWcwc4u3En06SERKk4",
+      authDomain: "my-english-study-f1043.firebaseapp.com",
+      databaseURL: "https://my-english-study-f1043-default-rtdb.firebaseio.com",
+      projectId: "my-english-study-f1043",
+      storageBucket: "my-english-study-f1043.firebasestorage.app",
+      messagingSenderId: "267149942623",
+      appId: "1:267149942623:web:16336e43d7f4e5d1ef20ea"
+    };
+
+    let cloudDb = null;
+    let cloudAuth = null;
+    let currentUser = null;
+    let activeRoomRef = null;
+    let activeRoomValueHandler = null;
+    let isApplyingRemote = false;
+    let cloudSyncAllowed = false;
+    let cloudPermissionDenied = false;
+
+    function isPermissionDeniedError(err) {
+      if (!err) return false;
+      const code = String(err.code || '').toUpperCase();
+      const msg = String(err.message || '').toUpperCase();
+      return code.includes('PERMISSION_DENIED') || msg.includes('PERMISSION_DENIED');
+    }
+
+    function updateCloudBadge(text, variant) {
+      const badge = document.getElementById('cloudSyncBadge');
+      if (!badge) return;
+      const resolved = variant === true ? 'ok' : (variant === false ? 'error' : (variant || 'neutral'));
+      const base = 'inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold border hover:opacity-85 active:scale-95 transition cursor-pointer';
+      const toneMap = {
+        ok: 'bg-mintSoft text-mintAccent border-green-200',
+        warn: 'bg-butterSoft text-amber-900 border-butter',
+        error: 'bg-coralSoft text-rose-700 border-rose-200',
+        neutral: 'bg-[#FAF7F0] text-slateWarm border-borderWarm'
+      };
+      badge.textContent = text;
+      badge.className = `${base} ${toneMap[resolved] || toneMap.neutral}`;
+    }
+
+    function buildOwnerRulesJson(uid) {
+      return JSON.stringify({
+        rules: {
+          studyRoom: {
+            '.read': `auth != null && auth.uid === '${uid}'`,
+            '.write': `auth != null && auth.uid === '${uid}'`
+          }
+        }
+      }, null, 2);
+    }
+
+    function showAuthError(msg) {
+      const errEl = document.getElementById('authErrorText');
+      if (!errEl) return;
+      if (!msg) {
+        errEl.textContent = '';
+        errEl.classList.add('hidden');
+        return;
+      }
+      errEl.textContent = msg;
+      errEl.classList.remove('hidden');
+    }
+
+    function formatAuthError(err) {
+      const code = err && err.code ? err.code : '';
+      if (code === 'auth/operation-not-allowed') {
+        return 'Firebase Console → Authentication → Sign-in method에서 해당 로그인 방식을 먼저 활성화해 주세요.';
+      }
+      if (code === 'auth/unauthorized-domain') {
+        return '현재 도메인이 허용되지 않았어요. Firebase Console → Authentication → Settings → 승인된 도메인에 이 사이트 주소를 추가해 주세요.';
+      }
+      if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') {
+        return '로그인 창이 닫혔어요. 다시 눌러 로그인해 주세요.';
+      }
+      if (code === 'auth/invalid-credential' || code === 'auth/wrong-password' || code === 'auth/user-not-found') {
+        return '이메일 또는 비밀번호가 일치하지 않아요. Firebase Console에 등록한 계정 정보를 확인해 주세요.';
+      }
+      if (code === 'auth/network-request-failed') {
+        return '네트워크 연결을 확인한 뒤 다시 시도해 주세요.';
+      }
+      return `로그인 중 오류가 발생했어요. (${code || (err && err.message) || '알 수 없는 오류'})`;
+    }
+
+    function renderAuthModalState() {
+      const summaryEl = document.getElementById('authSyncSummary');
+      const signedInEl = document.getElementById('authSignedInView');
+      const signedOutEl = document.getElementById('authSignedOutView');
+      const emailEl = document.getElementById('authUserEmail');
+      const uidEl = document.getElementById('authUserUid');
+      if (!summaryEl || !signedInEl || !signedOutEl) return;
+
+      if (currentUser) {
+        signedInEl.classList.remove('hidden');
+        signedOutEl.classList.add('hidden');
+        if (emailEl) emailEl.textContent = currentUser.email || currentUser.displayName || '로그인된 사용자';
+        if (uidEl) uidEl.textContent = currentUser.uid;
+      } else {
+        signedInEl.classList.add('hidden');
+        signedOutEl.classList.remove('hidden');
+      }
+
+      if (typeof firebase === 'undefined' || !cloudDb) {
+        summaryEl.textContent = '📡 오프라인 모드예요. 변경 내용은 이 기기(localStorage)에 안전하게 저장됩니다.';
+      } else if (currentUser && cloudSyncAllowed) {
+        summaryEl.textContent = '✅ 본인 계정으로 로그인되어 클라우드 실시간 동기화가 정상 작동 중이에요.';
+      } else if (currentUser && cloudPermissionDenied) {
+        summaryEl.textContent = '🔒 로그인은 완료됐지만 DB 보안 규칙에 아직 이 UID가 등록되지 않았어요. 아래 [내 UID용 DB 보안 규칙 복사]를 눌러 Firebase Console에 붙여넣어 주세요.';
+      } else if (!currentUser && cloudPermissionDenied) {
+        summaryEl.textContent = '🔒 DB가 안전하게 잠겨 있어요! 아래에서 로그인하면 클라우드 실시간 동기화가 바로 켜집니다.';
+      } else if (!currentUser && cloudSyncAllowed) {
+        summaryEl.textContent = '⚠️ 현재 로그인 없이도 동기화가 열려 있어요. 보안을 위해 로그인 후 아래 안내대로 내 UID 전용 DB 보안 규칙을 적용하는 것을 권장합니다.';
+      } else {
+        summaryEl.textContent = '☁️ 클라우드 연결 상태를 확인하고 있어요...';
+      }
+    }
+
+    function detachRoomListener() {
+      if (activeRoomRef && activeRoomValueHandler) {
+        try { activeRoomRef.off('value', activeRoomValueHandler); } catch (e) {}
+      }
+      activeRoomRef = null;
+      activeRoomValueHandler = null;
+    }
+
+    function pushStateToCloud(isManual) {
+      if (!cloudDb || isApplyingRemote) return;
+      if (!isManual && cloudPermissionDenied) return;
+      try {
+        cloudDb.ref('studyRoom').set({
+          videos: videos,
+          savedVocab: savedVocab,
+          activeVideoId: activeVideoId,
+          updatedAt: Date.now()
+        }).then(() => {
+          cloudSyncAllowed = true;
+          cloudPermissionDenied = false;
+          updateCloudBadge(currentUser ? '☁️ 실시간 동기화 ON' : '☁️ 동기화 ON · 로그인 권장', currentUser ? 'ok' : 'warn');
+          renderAuthModalState();
+          if (isManual) showToast('☁️ 현재 기기 데이터를 클라우드에 저장했어요!');
+        }).catch((err) => {
+          if (isPermissionDeniedError(err)) {
+            cloudSyncAllowed = false;
+            cloudPermissionDenied = true;
+            updateCloudBadge(currentUser ? '🔒 UID 규칙 확인' : '🔒 로그인 필요', currentUser ? 'error' : 'warn');
+            renderAuthModalState();
+            if (isManual) showToast('🔒 DB 쓰기 권한이 없어요. UID 보안 규칙을 확인해 주세요.');
+          } else {
+            updateCloudBadge('☁️ 동기화 실패', 'error');
+            if (isManual) showToast('☁️ 클라우드 업로드에 실패했어요.');
+          }
+        });
+      } catch (e) {}
+    }
+
+    function attachRoomListener() {
+      if (!cloudDb) return;
+      detachRoomListener();
+      cloudPermissionDenied = false;
+
+      const roomRef = cloudDb.ref('studyRoom');
+      const handler = (snapshot) => {
+        cloudSyncAllowed = true;
+        cloudPermissionDenied = false;
+        const data = snapshot.val();
+        if (!data) {
+          // Cloud is empty -> upload current local data as the initial source
+          if (videos && videos.length > 0) {
+            pushStateToCloud(false);
+          }
+          updateCloudBadge(currentUser ? '☁️ 실시간 동기화 ON' : '☁️ 동기화 ON · 로그인 권장', currentUser ? 'ok' : 'warn');
+          renderAuthModalState();
+          return;
+        }
+
+        isApplyingRemote = true;
+        try {
+          if (Array.isArray(data.videos) && data.videos.length > 0) {
+            videos = data.videos;
+            localStorage.setItem(STORAGE_VIDEOS_KEY, JSON.stringify(videos));
+          }
+          if (Array.isArray(data.savedVocab)) {
+            savedVocab = data.savedVocab;
+            localStorage.setItem(STORAGE_VOCAB_KEY, JSON.stringify(savedVocab));
+          }
+          if (data.activeVideoId && videos.some(v => v.videoId === data.activeVideoId)) {
+            activeVideoId = data.activeVideoId;
+            localStorage.setItem(STORAGE_ACTIVE_VIDEO_KEY, activeVideoId);
+          } else if (!videos.some(v => v.videoId === activeVideoId)) {
+            activeVideoId = videos[0].videoId;
+          }
+
+          renderVideoSwitcher();
+          updateSavedVocabBadge();
+          renderScriptList();
+          renderPinnedCard();
+          renderActiveVocabCard();
+          renderSavedVocabList();
+          updateCloudBadge(currentUser ? '☁️ 실시간 동기화 ON' : '☁️ 동기화 ON · 로그인 권장', currentUser ? 'ok' : 'warn');
+          renderAuthModalState();
+        } finally {
+          setTimeout(() => { isApplyingRemote = false; }, 150);
+        }
+      };
+
+      activeRoomRef = roomRef;
+      activeRoomValueHandler = handler;
+
+      roomRef.on('value', handler, (err) => {
+        cloudSyncAllowed = false;
+        if (isPermissionDeniedError(err)) {
+          cloudPermissionDenied = true;
+          updateCloudBadge(currentUser ? '🔒 UID 규칙 확인' : '🔒 로그인 필요', currentUser ? 'error' : 'warn');
+        } else {
+          updateCloudBadge('☁️ 규칙/권한 확인', 'error');
+        }
+        renderAuthModalState();
+      });
+    }
+
+    function initAuthEvents() {
+      const authModal = document.getElementById('authModal');
+      const badgeBtn = document.getElementById('cloudSyncBadge');
+      const closeBtn = document.getElementById('closeAuthModalBtn');
+      const googleBtn = document.getElementById('googleSignInBtn');
+      const emailForm = document.getElementById('emailSignInForm');
+      const signOutBtn = document.getElementById('authSignOutBtn');
+      const copyUidBtn = document.getElementById('copyUidBtn');
+      const copyRulesBtn = document.getElementById('copyRulesBtn');
+      const manualPushBtn = document.getElementById('manualCloudPushBtn');
+
+      const openAuthModal = () => {
+        showAuthError('');
+        renderAuthModalState();
+        authModal.classList.remove('hidden');
+        authModal.classList.add('flex');
+      };
+      const closeAuthModal = () => {
+        authModal.classList.add('hidden');
+        authModal.classList.remove('flex');
+      };
+
+      if (badgeBtn) badgeBtn.addEventListener('click', openAuthModal);
+      if (closeBtn) closeBtn.addEventListener('click', closeAuthModal);
+      if (authModal) {
+        authModal.addEventListener('click', (e) => { if (e.target === authModal) closeAuthModal(); });
+      }
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape' && authModal && !authModal.classList.contains('hidden')) closeAuthModal();
+      });
+
+      if (googleBtn) {
+        googleBtn.addEventListener('click', async () => {
+          showAuthError('');
+          if (!cloudAuth) {
+            showAuthError('Firebase Auth가 아직 로드되지 않았어요. 네트워크 연결을 확인해 주세요.');
+            return;
+          }
+          const provider = new firebase.auth.GoogleAuthProvider();
+          provider.setCustomParameters({ prompt: 'select_account' });
+          try {
+            await cloudAuth.signInWithPopup(provider);
+            showToast('✅ Google 계정으로 로그인되었어요!');
+          } catch (err) {
+            if (err && (err.code === 'auth/popup-blocked' || err.code === 'auth/operation-not-supported-in-this-environment')) {
+              try {
+                await cloudAuth.signInWithRedirect(provider);
+                return;
+              } catch (redirectErr) {
+                showAuthError(formatAuthError(redirectErr));
+                return;
+              }
+            }
+            showAuthError(formatAuthError(err));
+          }
+        });
+      }
+
+      if (emailForm) {
+        emailForm.addEventListener('submit', async (e) => {
+          e.preventDefault();
+          showAuthError('');
+          if (!cloudAuth) {
+            showAuthError('Firebase Auth가 아직 로드되지 않았어요.');
+            return;
+          }
+          const email = document.getElementById('authEmailInput').value.trim();
+          const password = document.getElementById('authPasswordInput').value;
+          if (!email || !password) return;
+          try {
+            await cloudAuth.signInWithEmailAndPassword(email, password);
+            document.getElementById('authPasswordInput').value = '';
+            showToast('✅ 이메일 계정으로 로그인되었어요!');
+          } catch (err) {
+            showAuthError(formatAuthError(err));
+          }
+        });
+      }
+
+      if (signOutBtn) {
+        signOutBtn.addEventListener('click', async () => {
+          showAuthError('');
+          if (!cloudAuth) return;
+          try {
+            await cloudAuth.signOut();
+            showToast('로그아웃되었어요. 로컬 모드로 계속 공부할 수 있어요!');
+          } catch (err) {
+            showAuthError(formatAuthError(err));
+          }
+        });
+      }
+
+      if (copyUidBtn) {
+        copyUidBtn.addEventListener('click', () => {
+          if (!currentUser) return;
+          copyTextSafely(currentUser.uid, '📋 내 Firebase UID가 복사되었어요!');
+        });
+      }
+
+      if (copyRulesBtn) {
+        copyRulesBtn.addEventListener('click', () => {
+          if (!currentUser) return;
+          copyTextSafely(buildOwnerRulesJson(currentUser.uid), '📋 내 UID 전용 DB 보안 규칙이 복사되었어요!');
+        });
+      }
+
+      if (manualPushBtn) {
+        manualPushBtn.addEventListener('click', () => {
+          pushStateToCloud(true);
+        });
+      }
+    }
+
+    function initFirebaseSync() {
+      if (typeof firebase === 'undefined') {
+        updateCloudBadge('☁️ 오프라인 모드', 'error');
+        renderAuthModalState();
+        return;
+      }
+      try {
+        if (!firebase.apps.length) firebase.initializeApp(FIREBASE_CONFIG);
+        cloudDb = firebase.database();
+        cloudAuth = (typeof firebase.auth === 'function') ? firebase.auth() : null;
+
+        if (cloudAuth) {
+          cloudAuth.getRedirectResult().catch((err) => {
+            if (err) showAuthError(formatAuthError(err));
+          });
+          cloudAuth.onAuthStateChanged((user) => {
+            currentUser = user || null;
+            renderAuthModalState();
+            attachRoomListener();
+          });
+        } else {
+          attachRoomListener();
+        }
+      } catch (e) {
+        updateCloudBadge('☁️ 연결 오류', 'error');
+        renderAuthModalState();
+      }
+    }
+
+    document.addEventListener('DOMContentLoaded', () => {
+      renderVideoSwitcher(); updateSavedVocabBadge(); renderScriptList(); renderPinnedCard(); renderActiveVocabCard(); renderSavedVocabList(); initEvents(); initAuthEvents(); initFirebaseSync();
+    });
+  </script>
+</body>
+</html>
