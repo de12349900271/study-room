@@ -2,7 +2,7 @@
 <html lang="ko" class="dark">
 <head>
   <!-- PWA App Manifest & Icons -->
-  <link rel="manifest" href="./manifest.json?v=2026.12.23.17" />
+  <link rel="manifest" href="./manifest.json?v=2026.12.23.18" />
   <meta name="theme-color" content="#0B0D11" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black" />
@@ -667,6 +667,17 @@
       -webkit-tap-highlight-color: transparent !important;
       touch-action: manipulation;
     }
+
+    /* Unconditional callout/tap-highlight suppression on subtitle words & cards (even in Tablet Desktop Mode) */
+    #pinnedNowPlayingCard,
+    #scriptListContainer,
+    .script-row,
+    .selectable-en .karaoke-word,
+    .selectable-en .word-token,
+    .selectable-en .inline-vocab-pill {
+      -webkit-touch-callout: none !important;
+      -webkit-tap-highlight-color: transparent !important;
+    }
   </style>
 
   <script>
@@ -682,6 +693,21 @@
           (window.innerWidth < 1024 && window.screen && (window.screen.height - window.innerHeight) < 95);
         if (isStandalone) document.documentElement.classList.add('pwa-standalone');
       } catch (e) {}
+
+      // Earliest possible window-level capture blocker for Chrome Android / Galaxy Tab page contextmenu
+      window.addEventListener('contextmenu', function (e) {
+        try {
+          var t = e.target && e.target.nodeType === 1 ? e.target : (e.target && e.target.parentElement);
+          if (!t || !t.closest) return;
+          if (t.closest('input, textarea, select, [contenteditable="true"], a[href]')) return;
+          if (t.closest('#videoStageColumn, #pinnedNowPlayingCard, #scriptSideColumn, #scriptPanel, #scriptListContainer, .script-row, .selectable-en, .karaoke-word, .word-token, .inline-vocab-pill')) {
+            e.preventDefault();
+            e.stopPropagation();
+            if (typeof e.stopImmediatePropagation === 'function') e.stopImmediatePropagation();
+            return false;
+          }
+        } catch (err) {}
+      }, { capture: true, passive: false });
     })();
   </script>
 
@@ -4596,42 +4622,47 @@
         clearWordLongPressTimer();
       }, { passive: true });
 
-      // Capture-phase contextmenu, selectstart & dragstart blockers on window, document, and study containers
-      // Blocks Android Chrome PWA's emulated page right-click menu (Reload/Download/Print/Share) on long-press
-      // while leaving input/textarea/buttons completely unaffected.
-      const SUBTITLE_GUARD_SELECTOR = '#videoStageColumn, #pinnedNowPlayingCard, #scriptSideColumn, #scriptPanel, #scriptListContainer, .script-row, .selectable-en';
-      const ALLOW_NATIVE_MENU_SELECTOR = 'input, textarea, select, [contenteditable="true"]';
+      // Capture-phase contextmenu (unconditional inside study area) + touch selectstart/dragstart blockers
+      // Completely prevents Galaxy Tab Chrome PWA page right-click menu (Reload/Download/Print/Share/QR/Translate)
+      const SUBTITLE_GUARD_SELECTOR = '#videoStageColumn, #pinnedNowPlayingCard, #scriptSideColumn, #scriptPanel, #scriptListContainer, .script-row, .selectable-en, .karaoke-word, .word-token, .inline-vocab-pill';
+      const ALLOW_NATIVE_MENU_SELECTOR = 'input, textarea, select, [contenteditable="true"], a[href]';
 
-      const blockTouchContextMenu = (e) => {
+      const blockStudyContextMenu = (e) => {
         const targetEl = e.target && e.target.nodeType === 1 ? e.target : (e.target && e.target.parentElement);
         if (!targetEl || !targetEl.closest) return;
         if (targetEl.closest(ALLOW_NATIVE_MENU_SELECTOR)) return;
         if (!targetEl.closest(SUBTITLE_GUARD_SELECTOR)) return;
+        e.preventDefault();
+        e.stopPropagation();
+        if (typeof e.stopImmediatePropagation === 'function') e.stopImmediatePropagation();
+        return false;
+      };
 
-        const isTouchEvent =
-          e.pointerType === 'touch' ||
-          e.pointerType === 'pen' ||
-          Boolean(e.sourceCapabilities && e.sourceCapabilities.firesTouchEvents) ||
-          isTouchOrTabletInput();
-
-        if (!isTouchEvent) return;
+      const blockTouchSelectionEvents = (e) => {
+        if (!isTouchOrTabletInput()) return;
+        const targetEl = e.target && e.target.nodeType === 1 ? e.target : (e.target && e.target.parentElement);
+        if (!targetEl || !targetEl.closest) return;
+        if (targetEl.closest(ALLOW_NATIVE_MENU_SELECTOR)) return;
+        if (!targetEl.closest(SUBTITLE_GUARD_SELECTOR)) return;
         e.preventDefault();
         e.stopPropagation();
         return false;
       };
 
       const captureNonPassive = { capture: true, passive: false };
-      ['contextmenu', 'selectstart', 'dragstart'].forEach((evName) => {
-        window.addEventListener(evName, blockTouchContextMenu, captureNonPassive);
-        document.addEventListener(evName, blockTouchContextMenu, captureNonPassive);
+      window.addEventListener('contextmenu', blockStudyContextMenu, captureNonPassive);
+      document.addEventListener('contextmenu', blockStudyContextMenu, captureNonPassive);
+      ['selectstart', 'dragstart'].forEach((evName) => {
+        window.addEventListener(evName, blockTouchSelectionEvents, captureNonPassive);
+        document.addEventListener(evName, blockTouchSelectionEvents, captureNonPassive);
       });
 
       ['videoStageColumn', 'pinnedNowPlayingCard', 'scriptSideColumn', 'scriptPanel', 'scriptListContainer'].forEach((id) => {
         const el = document.getElementById(id);
         if (!el) return;
-        el.addEventListener('contextmenu', blockTouchContextMenu, captureNonPassive);
-        el.addEventListener('selectstart', blockTouchContextMenu, captureNonPassive);
-        el.addEventListener('dragstart', blockTouchContextMenu, captureNonPassive);
+        el.addEventListener('contextmenu', blockStudyContextMenu, captureNonPassive);
+        el.addEventListener('selectstart', blockTouchSelectionEvents, captureNonPassive);
+        el.addEventListener('dragstart', blockTouchSelectionEvents, captureNonPassive);
       });
 
       document.addEventListener('selectionchange', () => {
@@ -5288,7 +5319,7 @@
     }
 
     // ==================== PWA Auto-Update & Cache-Bypass Refresh ====================
-    const APP_VERSION = '2026.12.23.17';
+    const APP_VERSION = '2026.12.23.18';
     const STORAGE_APP_VERSION_KEY = 'dual_sub_room_app_version_v1';
     const STORAGE_SESSION_RELOADED_VER_KEY = 'dual_sub_room_session_reloaded_ver_v1';
     let pwaSwRegistration = null;
