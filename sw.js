@@ -1,5 +1,5 @@
 // Study Room Service Worker — Network-First strategy so PWA always receives the latest index.html
-const SW_CACHE_NAME = 'study-room-shell-v2026-12-23-2';
+const SW_CACHE_NAME = 'study-room-shell-v2026-12-23-3';
 
 self.addEventListener('install', (event) => {
   self.skipWaiting();
