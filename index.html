@@ -2622,12 +2622,61 @@
       }
     }
 
-    async function openWordLookupPopover(rawWord, anchorRect, segTime, segIdx) {
+    // PC-Only Hover Intent State (only active when (hover: hover) and (pointer: fine))
+    const WORD_HOVER_OPEN_DELAY_MS = 300;
+    const WORD_HOVER_CLOSE_DELAY_MS = 220;
+    let wordHoverOpenTimer = null;
+    let wordHoverCloseTimer = null;
+    let activeHoverWordEl = null;
+    let isPointerInsidePopover = false;
+    let popoverOpenedByHover = false;
+
+    function isFinePointerHoverEnv() {
+      try {
+        return Boolean(window.matchMedia && window.matchMedia('(hover: hover) and (pointer: fine)').matches);
+      } catch (e) {
+        return false;
+      }
+    }
+
+    function clearWordHoverTimers() {
+      if (wordHoverOpenTimer !== null) {
+        clearTimeout(wordHoverOpenTimer);
+        wordHoverOpenTimer = null;
+      }
+      if (wordHoverCloseTimer !== null) {
+        clearTimeout(wordHoverCloseTimer);
+        wordHoverCloseTimer = null;
+      }
+    }
+
+    function scheduleHoverPopoverClose() {
+      if (wordHoverCloseTimer !== null) clearTimeout(wordHoverCloseTimer);
+      wordHoverCloseTimer = setTimeout(() => {
+        wordHoverCloseTimer = null;
+        if (!isPointerInsidePopover && popoverOpenedByHover) {
+          hideSelectionPopup();
+        }
+      }, WORD_HOVER_CLOSE_DELAY_MS);
+    }
+
+    async function openWordLookupPopover(rawWord, anchorRect, segTime, segIdx, options = {}) {
+      const { triggeredByHover = false } = options;
       const clean = String(rawWord || '').trim().replace(/^[^a-zA-Z0-9]+|[^a-zA-Z0-9']+$/g, '').replace(/\s+/g, ' ');
       if (!clean || clean.length > 60 || !/[a-zA-Z]/.test(clean)) {
         hideSelectionPopup();
         return;
       }
+
+      if (wordHoverCloseTimer !== null) {
+        clearTimeout(wordHoverCloseTimer);
+        wordHoverCloseTimer = null;
+      }
+      if (!triggeredByHover && wordHoverOpenTimer !== null) {
+        clearTimeout(wordHoverOpenTimer);
+        wordHoverOpenTimer = null;
+      }
+      popoverOpenedByHover = Boolean(triggeredByHover);
 
       const seq = ++activeWordLookupSeq;
       currentSelectionText = clean;
@@ -3877,7 +3926,12 @@
     }
 
     function hideSelectionPopup() {
-      document.getElementById('selectionPopup').classList.add('hidden');
+      clearWordHoverTimers();
+      activeHoverWordEl = null;
+      popoverOpenedByHover = false;
+      isPointerInsidePopover = false;
+      const popup = document.getElementById('selectionPopup');
+      if (popup) popup.classList.add('hidden');
     }
 
     function handleTextSelection() {
@@ -4242,6 +4296,96 @@
 
       const selCloseBtn = document.getElementById('selCloseBtn');
       if (selCloseBtn) selCloseBtn.addEventListener('click', hideSelectionPopup);
+
+      // PC-Only Hover Intent (300ms enter delay, 220ms leave grace, stays open inside popover)
+      const selectionPopupEl = document.getElementById('selectionPopup');
+      if (selectionPopupEl) {
+        selectionPopupEl.addEventListener('mouseenter', () => {
+          if (!isFinePointerHoverEnv()) return;
+          isPointerInsidePopover = true;
+          if (wordHoverCloseTimer !== null) {
+            clearTimeout(wordHoverCloseTimer);
+            wordHoverCloseTimer = null;
+          }
+        });
+        selectionPopupEl.addEventListener('mouseleave', () => {
+          if (!isFinePointerHoverEnv()) return;
+          isPointerInsidePopover = false;
+          if (popoverOpenedByHover) {
+            scheduleHoverPopoverClose();
+          }
+        });
+      }
+
+      document.addEventListener('mouseover', (e) => {
+        if (!isFinePointerHoverEnv()) return;
+        const wordEl = e.target && e.target.closest
+          ? e.target.closest('.selectable-en .karaoke-word, .selectable-en .word-token, .selectable-en .inline-vocab-pill')
+          : null;
+        if (!wordEl || wordEl === activeHoverWordEl) return;
+
+        // Do not override active text drag selection or unrevealed blur-test subtitles
+        const sel = window.getSelection();
+        if (sel && sel.toString().trim().length > 0) return;
+        const blurredEn = wordEl.closest('.sub-blur');
+        if (blurredEn && !blurredEn.classList.contains('revealed')) return;
+
+        if (wordHoverCloseTimer !== null) {
+          clearTimeout(wordHoverCloseTimer);
+          wordHoverCloseTimer = null;
+        }
+        if (wordHoverOpenTimer !== null) {
+          clearTimeout(wordHoverOpenTimer);
+          wordHoverOpenTimer = null;
+        }
+        activeHoverWordEl = wordEl;
+
+        wordHoverOpenTimer = setTimeout(() => {
+          wordHoverOpenTimer = null;
+          if (activeHoverWordEl !== wordEl || !document.contains(wordEl)) return;
+          const activeSel = window.getSelection();
+          if (activeSel && activeSel.toString().trim().length > 0) return;
+
+          const word = wordEl.dataset.vocabWord || wordEl.dataset.copyWord || cleanWordForCopy(wordEl.textContent);
+          if (!word) return;
+          const rowEl = wordEl.closest('.script-row');
+          const segIdx = wordEl.dataset.segIdx !== undefined
+            ? Number(wordEl.dataset.segIdx)
+            : (rowEl && rowEl.dataset.segIdx !== undefined ? Number(rowEl.dataset.segIdx) : activeIndex);
+          const segTime = wordEl.dataset.time !== undefined
+            ? Number(wordEl.dataset.time)
+            : (rowEl && rowEl.dataset.segTime ? Number(rowEl.dataset.segTime) : ((getCurrentVideo().subtitles || [])[segIdx]?.time || 0));
+
+          openWordLookupPopover(word, wordEl.getBoundingClientRect(), segTime, segIdx, { triggeredByHover: true });
+        }, WORD_HOVER_OPEN_DELAY_MS);
+      });
+
+      document.addEventListener('mouseout', (e) => {
+        if (!isFinePointerHoverEnv()) return;
+        if (!activeHoverWordEl) return;
+        const leavingWord = e.target && e.target.closest
+          ? e.target.closest('.selectable-en .karaoke-word, .selectable-en .word-token, .selectable-en .inline-vocab-pill')
+          : null;
+        if (!leavingWord || leavingWord !== activeHoverWordEl) return;
+        const nextEl = e.relatedTarget;
+        if (nextEl && activeHoverWordEl.contains(nextEl)) return;
+
+        // Immediately cancel pending open timer so sweeping across words never flickers
+        if (wordHoverOpenTimer !== null) {
+          clearTimeout(wordHoverOpenTimer);
+          wordHoverOpenTimer = null;
+        }
+        activeHoverWordEl = null;
+
+        // If cursor moved directly into popover, keep it open; otherwise schedule brief close grace
+        if (nextEl && nextEl.closest && nextEl.closest('#selectionPopup')) {
+          isPointerInsidePopover = true;
+          return;
+        }
+        if (popoverOpenedByHover) {
+          scheduleHoverPopoverClose();
+        }
+      });
 
       const selCopyBtn = document.getElementById('selCopyBtn');
       if (selCopyBtn) {
@@ -4884,7 +5028,7 @@
     }
 
     // ==================== PWA Auto-Update & Cache-Bypass Refresh ====================
-    const APP_VERSION = '2026.12.23.11';
+    const APP_VERSION = '2026.12.23.12';
     const STORAGE_APP_VERSION_KEY = 'dual_sub_room_app_version_v1';
     const STORAGE_SESSION_RELOADED_VER_KEY = 'dual_sub_room_session_reloaded_ver_v1';
     let pwaSwRegistration = null;
