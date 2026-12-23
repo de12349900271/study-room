@@ -2,7 +2,7 @@
 <html lang="ko" class="dark">
 <head>
   <!-- PWA App Manifest & Icons -->
-  <link rel="manifest" href="./manifest.json?v=2026.12.23.19" />
+  <link rel="manifest" href="./manifest.json?v=2026.12.23.20" />
   <meta name="theme-color" content="#0B0D11" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black" />
@@ -500,6 +500,14 @@
       }
     }
 
+    /* NOW PLAYING Korean subtitle readability enhancement (PC/Tablet ~17px, brighter contrast) */
+    #pinnedNowPlayingCard #pinnedKo {
+      font-size: 17px !important;
+      line-height: 1.58 !important;
+      color: #E2E6EE !important;
+      padding-left: 0.875rem !important;
+    }
+
     /* Mobile phone optimization (<= 768px): Video + Slim 1-Line Bar + full unclipped NOW PLAYING */
     @media (max-width: 768px) {
       #pinnedNowPlayingCard {
@@ -520,9 +528,11 @@
         padding-bottom: 2px;
       }
       #pinnedNowPlayingCard #pinnedKo {
-        font-size: 12px !important;
-        line-height: 1.48 !important;
-        padding-top: 1px;
+        font-size: 15.5px !important;
+        line-height: 1.56 !important;
+        color: #E2E6EE !important;
+        padding-left: 0.7rem !important;
+        padding-top: 2px;
         padding-bottom: 2px;
       }
     }
@@ -5347,7 +5357,7 @@
     }
 
     // ==================== PWA Auto-Update & Cache-Bypass Refresh ====================
-    const APP_VERSION = '2026.12.23.19';
+    const APP_VERSION = '2026.12.23.20';
     const STORAGE_APP_VERSION_KEY = 'dual_sub_room_app_version_v1';
     const STORAGE_SESSION_RELOADED_VER_KEY = 'dual_sub_room_session_reloaded_ver_v1';
     let pwaSwRegistration = null;
