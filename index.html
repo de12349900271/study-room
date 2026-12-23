@@ -607,15 +607,22 @@
       }
     }
 
-    /* Touch Devices Only: disable native long-press text selection / callout menu on subtitle words */
-    @media (hover: none), (pointer: coarse) {
+    /* Touch Devices (Phone, Galaxy Tablet incl. S-Pen, iOS Safari, Samsung Internet):
+       Completely block native long-press text selection, copy/translate callout menu, and tap highlight */
+    @media (any-pointer: coarse), (hover: none) {
+      #scriptListContainer,
+      .script-row,
+      #pinnedNowPlayingCard,
+      #pinnedNowPlayingBody,
       .selectable-en,
-      .selectable-en .karaoke-word,
-      .selectable-en .word-token,
-      .selectable-en .inline-vocab-pill {
-        -webkit-user-select: none !important;
+      .selectable-en *,
+      .karaoke-word,
+      .word-token,
+      .inline-vocab-pill {
         user-select: none !important;
+        -webkit-user-select: none !important;
         -webkit-touch-callout: none !important;
+        -webkit-tap-highlight-color: transparent !important;
       }
     }
   </style>
@@ -4448,8 +4455,20 @@
       });
 
       // Touch Device Long Press (450ms hold -> open mini-dictionary WITHOUT jumping video; 10px move cancels)
+      let lastTouchInteractionAt = 0;
+      const isCoarseTouchDevice = () => {
+        try {
+          return Boolean(
+            (Date.now() - lastTouchInteractionAt < 2500) ||
+            (window.matchMedia && window.matchMedia('(any-pointer: coarse), (hover: none)').matches)
+          );
+        } catch (e) {
+          return Date.now() - lastTouchInteractionAt < 2500;
+        }
+      };
+
       document.addEventListener('touchstart', (e) => {
-        if (isFinePointerHoverEnv()) return;
+        lastTouchInteractionAt = Date.now();
         if (!e.touches || e.touches.length !== 1) {
           clearWordLongPressTimer();
           return;
@@ -4477,6 +4496,9 @@
 
           preventClickAfterLongPress = true;
           suppressWordClickUntil = Date.now() + 800;
+
+          // Clear any native browser text highlight before showing custom mini-dictionary
+          try { window.getSelection()?.removeAllRanges(); } catch (err) {}
 
           const rowEl = wordEl.closest('.script-row');
           const segIdx = wordEl.dataset.segIdx !== undefined
@@ -4508,12 +4530,24 @@
         clearWordLongPressTimer();
       }, { passive: true });
 
+      // Capture-phase contextmenu & selectstart blockers so OS Copy/Translate menu NEVER overlaps tooltip
       document.addEventListener('contextmenu', (e) => {
-        if (isFinePointerHoverEnv()) return;
-        if (e.target && e.target.closest && e.target.closest('.selectable-en')) {
+        if (!isCoarseTouchDevice()) return;
+        const inSubtitle = e.target && e.target.closest && e.target.closest('.selectable-en, .script-row, #pinnedNowPlayingCard');
+        if (inSubtitle) {
           e.preventDefault();
+          e.stopPropagation();
         }
-      });
+      }, true);
+
+      document.addEventListener('selectstart', (e) => {
+        if (!isCoarseTouchDevice()) return;
+        const inSubtitle = e.target && e.target.closest && e.target.closest('.selectable-en, .script-row, #pinnedNowPlayingCard');
+        if (inSubtitle) {
+          e.preventDefault();
+          e.stopPropagation();
+        }
+      }, true);
 
       const selCopyBtn = document.getElementById('selCopyBtn');
       if (selCopyBtn) {
@@ -5156,7 +5190,7 @@
     }
 
     // ==================== PWA Auto-Update & Cache-Bypass Refresh ====================
-    const APP_VERSION = '2026.12.23.13';
+    const APP_VERSION = '2026.12.23.14';
     const STORAGE_APP_VERSION_KEY = 'dual_sub_room_app_version_v1';
     const STORAGE_SESSION_RELOADED_VER_KEY = 'dual_sub_room_session_reloaded_ver_v1';
     let pwaSwRegistration = null;
