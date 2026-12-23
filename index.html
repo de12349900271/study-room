@@ -601,6 +601,30 @@
         max-width: 1180px;
         margin-left: auto;
         margin-right: auto;
+        display: flex !important;
+        flex-direction: column !important;
+        gap: 0.65rem !important;
+      }
+      body.script-collapsed #videoAspectOuter {
+        background-color: #000000;
+        width: 100%;
+        display: flex;
+        justify-content: center;
+        align-items: center;
+      }
+      body.script-collapsed #videoAspectStage {
+        aspect-ratio: 16 / 9 !important;
+        max-height: min(56vh, calc(100vh - 245px)) !important;
+        max-height: min(56dvh, calc(100dvh - 245px)) !important;
+        width: min(100%, calc(min(56vh, calc(100vh - 245px)) * 16 / 9)) !important;
+        width: min(100%, calc(min(56dvh, calc(100dvh - 245px)) * 16 / 9)) !important;
+        max-width: 100% !important;
+        margin-left: auto !important;
+        margin-right: auto !important;
+      }
+      body.script-collapsed #pinnedNowPlayingCard {
+        flex-shrink: 0 !important;
+        margin-top: 0 !important;
       }
       body.script-collapsed #floatingOpenScriptBtn {
         display: inline-flex !important;
@@ -817,8 +841,10 @@
         <!-- Video Player + Integrated Slim Studio Deck -->
         <div class="lg-studio-card lg:rounded-2xl overflow-hidden border-b border-white/[0.08] lg:border-b-0">
           <!-- 16:9 Cinema Stage -->
-          <div class="relative w-full aspect-video bg-black">
-            <div id="ytIframe" class="w-full h-full" aria-label="YouTube video player"></div>
+          <div id="videoAspectOuter" class="w-full bg-black">
+            <div id="videoAspectStage" class="relative w-full aspect-video bg-black">
+              <div id="ytIframe" class="w-full h-full" aria-label="YouTube video player"></div>
+            </div>
           </div>
 
           <!-- Ultra-Slim 3px Watch Progress Bar directly under video -->
@@ -5190,7 +5216,7 @@
     }
 
     // ==================== PWA Auto-Update & Cache-Bypass Refresh ====================
-    const APP_VERSION = '2026.12.23.14';
+    const APP_VERSION = '2026.12.23.15';
     const STORAGE_APP_VERSION_KEY = 'dual_sub_room_app_version_v1';
     const STORAGE_SESSION_RELOADED_VER_KEY = 'dual_sub_room_session_reloaded_ver_v1';
     let pwaSwRegistration = null;
