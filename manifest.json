@@ -4,8 +4,8 @@
   "description": "실시간 동기화 유튜브 이중 자막 및 단어장",
   "start_url": "./index.html",
   "display": "standalone",
-  "background_color": "#FFFDF9",
-  "theme_color": "#FFFDF9",
+  "background_color": "#0B0D11",
+  "theme_color": "#0B0D11",
   "orientation": "portrait-primary",
   "icons": [
     {
