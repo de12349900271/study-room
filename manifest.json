@@ -6,7 +6,7 @@
   "display": "standalone",
   "background_color": "#0B0D11",
   "theme_color": "#0B0D11",
-  "orientation": "portrait-primary",
+  "orientation": "any",
   "icons": [
     {
       "src": "https://cdn-icons-png.flaticon.com/512/3898/3898082.png",
