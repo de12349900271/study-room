@@ -85,6 +85,13 @@
       border: 1px solid var(--border-subtle);
     }
 
+    #ytIframe {
+      width: 100%;
+      height: 100%;
+      border: 0;
+      display: block;
+    }
+
     /* Custom sleek range scrubber */
     .studio-scrubber {
       -webkit-appearance: none;
@@ -497,16 +504,7 @@
         <div class="lg-studio-card lg:rounded-2xl overflow-hidden border-b border-white/[0.08] lg:border-b-0">
           <!-- 16:9 Cinema Stage -->
           <div class="relative w-full aspect-video bg-black">
-            <iframe
-              id="ytIframe"
-              class="w-full h-full"
-              src="https://www.youtube.com/embed/2CSG93xOEdg?enablejsapi=1&rel=0&modestbranding=1&playsinline=1"
-              title="YouTube video player"
-              frameborder="0"
-              referrerpolicy="strict-origin-when-cross-origin"
-              allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
-              allowfullscreen
-            ></iframe>
+            <div id="ytIframe" class="w-full h-full" aria-label="YouTube video player"></div>
           </div>
 
           <!-- Compact Control Deck -->
@@ -1061,7 +1059,8 @@
 - 요청 구간: (예: 전체 / 또는 00:00 ~ 20:00)`;
 
     let videos = loadVideos();
-    let activeVideoId = loadActiveVideoId();
+    const initialSavedLocalVideoId = readSavedLocalVideoId();
+    let currentVideoId = resolvePreferredVideoId(initialSavedLocalVideoId);
     let savedVocab = loadSavedVocab();
 
     let activeIndex = 0;
@@ -1071,8 +1070,13 @@
     let wordCopyMode = true;
 
     let ytPlayer = null;
-    let ytReady = false;
+    let ytApiReady = false;
+    let isPlayerReady = false;
+    let loadedPlayerVideoId = null;
+    let pendingPlayerAutoplay = false;
     let ytRafId = null;
+    let hasCompletedInitialRemoteSync = false;
+    let lastRemoteActiveVideoId = null;
 
     let fallbackRafId = null;
     let fallbackLastTick = 0;
@@ -1102,16 +1106,22 @@
       try { localStorage.setItem(STORAGE_VIDEOS_KEY, JSON.stringify(videos)); } catch (e) {} pushStateToCloud();
     }
 
-    function loadActiveVideoId() {
+    function readSavedLocalVideoId() {
       try {
         const saved = localStorage.getItem(STORAGE_ACTIVE_VIDEO_KEY);
-        if (saved && videos.some(v => v.videoId === saved)) return saved;
-      } catch (e) {}
-      return videos[0].videoId;
+        return (saved && saved.trim()) ? saved.trim() : null;
+      } catch (e) { return null; }
     }
 
-    function persistActiveVideoId() {
-      try { localStorage.setItem(STORAGE_ACTIVE_VIDEO_KEY, activeVideoId); } catch (e) {} pushStateToCloud();
+    function resolvePreferredVideoId(preferredId, fallbackId) {
+      if (preferredId && videos.some(v => v.videoId === preferredId)) return preferredId;
+      if (fallbackId && videos.some(v => v.videoId === fallbackId)) return fallbackId;
+      return (videos[0] && videos[0].videoId) || DEFAULT_VIDEO.videoId;
+    }
+
+    function persistCurrentVideoId(syncCloud = true) {
+      try { localStorage.setItem(STORAGE_ACTIVE_VIDEO_KEY, currentVideoId); } catch (e) {}
+      if (syncCloud) pushStateToCloud();
     }
 
     function loadSavedVocab() {
@@ -1126,7 +1136,7 @@
     }
 
     function getCurrentVideo() {
-      return videos.find(v => v.videoId === activeVideoId) || videos[0];
+      return videos.find(v => v.videoId === currentVideoId) || videos[0];
     }
 
     function formatTime(sec) {
@@ -1488,12 +1498,86 @@
       return Array.from(map.values()).sort((a, b) => a.time - b.time);
     }
 
-    // YouTube API
-    window.onYouTubeIframeAPIReady = function () {
+    // YouTube API & Single-Source-of-Truth Video Sync
+    function getPlayerVideoIdSafe() {
       try {
+        if (ytPlayer && typeof ytPlayer.getVideoData === 'function') {
+          const vd = ytPlayer.getVideoData();
+          if (vd && vd.video_id) return vd.video_id;
+        }
+      } catch (e) {}
+      return '';
+    }
+
+    function syncPlayerToCurrentVideo(options = {}) {
+      const { autoplay = false, force = false } = options;
+      const vid = currentVideoId;
+      if (!vid) return;
+
+      const extBtn = document.getElementById('openYoutubeExternalBtn');
+      if (extBtn) extBtn.href = `https://www.youtube.com/watch?v=${vid}`;
+
+      if (!isPlayerReady || !ytPlayer) {
+        if (autoplay) pendingPlayerAutoplay = true;
+        return;
+      }
+
+      const actualPlayerId = getPlayerVideoIdSafe();
+      if (!force && loadedPlayerVideoId === vid && (!actualPlayerId || actualPlayerId === vid)) {
+        pendingPlayerAutoplay = false;
+        return;
+      }
+
+      try {
+        if ((autoplay || pendingPlayerAutoplay) && typeof ytPlayer.loadVideoById === 'function') {
+          ytPlayer.loadVideoById(vid);
+        } else if (typeof ytPlayer.cueVideoById === 'function') {
+          ytPlayer.cueVideoById(vid);
+        } else if (typeof ytPlayer.loadVideoById === 'function') {
+          ytPlayer.loadVideoById(vid);
+        }
+        loadedPlayerVideoId = vid;
+        pendingPlayerAutoplay = false;
+      } catch (e) {}
+    }
+
+    function initYouTubePlayerIfReady() {
+      if (!ytApiReady || ytPlayer) return;
+      const mountEl = document.getElementById('ytIframe');
+      if (!mountEl || typeof YT === 'undefined' || !YT.Player) return;
+      try {
+        const initialVid = resolvePreferredVideoId(currentVideoId);
+        currentVideoId = initialVid;
+        loadedPlayerVideoId = initialVid;
         ytPlayer = new YT.Player('ytIframe', {
+          width: '100%',
+          height: '100%',
+          videoId: initialVid,
+          playerVars: {
+            enablejsapi: 1,
+            rel: 0,
+            modestbranding: 1,
+            playsinline: 1
+          },
           events: {
-            onReady: () => { ytReady = true; updateSyncStatus('유튜브 준비 완료 · 재생 시 자동 싱크', true); startYtSyncLoop(); },
+            onReady: () => {
+              isPlayerReady = true;
+              updateSyncStatus('유튜브 준비 완료 · 재생 시 자동 싱크', true);
+              const actualId = getPlayerVideoIdSafe();
+              const needsResync = Boolean(
+                currentVideoId && (
+                  loadedPlayerVideoId !== currentVideoId ||
+                  (actualId && actualId !== currentVideoId) ||
+                  pendingPlayerAutoplay
+                )
+              );
+              if (needsResync) {
+                syncPlayerToCurrentVideo({ autoplay: pendingPlayerAutoplay, force: true });
+              } else {
+                loadedPlayerVideoId = currentVideoId;
+              }
+              startYtSyncLoop();
+            },
             onStateChange: (e) => {
               if (e.data === YT.PlayerState.PLAYING) {
                 stopFallbackTimer();
@@ -1507,12 +1591,57 @@
           }
         });
       } catch (e) { updateSyncStatus('싱크 타이머 모드로 이용 가능', false); }
+    }
+
+    window.onYouTubeIframeAPIReady = function () {
+      ytApiReady = true;
+      initYouTubePlayerIfReady();
     };
+
+    function applyCurrentVideo(targetVideoId, options = {}) {
+      const {
+        persistLocal = false,
+        persistCloud = false,
+        resetPlayback = false,
+        autoplay = false,
+        forcePlayer = false
+      } = options;
+
+      const resolvedId = resolvePreferredVideoId(targetVideoId, currentVideoId);
+      const videoChanged = resolvedId !== currentVideoId;
+      currentVideoId = resolvedId;
+
+      if (persistLocal) {
+        persistCurrentVideoId(persistCloud);
+      } else if (persistCloud) {
+        pushStateToCloud();
+      }
+
+      if (resetPlayback || videoChanged) {
+        stopFallbackTimer();
+        activeIndex = 0;
+        fallbackTime = 0;
+        lastKnownRawTime = 0;
+        lastActiveWordIndex = -1;
+        selectedVocabOverride = null;
+        lastFormattedTime = '';
+        const badge = document.getElementById('currentTimeBadge');
+        if (badge) badge.textContent = '00:00';
+        const scrubber = document.getElementById('timeScrubber');
+        if (scrubber) scrubber.value = 0;
+      }
+
+      renderVideoSwitcher();
+      syncPlayerToCurrentVideo({ autoplay, force: forcePlayer || videoChanged });
+      renderScriptList();
+      renderPinnedCard();
+      renderActiveVocabCard();
+    }
 
     function startYtSyncLoop() {
       if (ytRafId !== null) cancelAnimationFrame(ytRafId);
       const tick = () => {
-        if (ytReady && ytPlayer && typeof ytPlayer.getCurrentTime === 'function' && !isFallbackPlaying) {
+        if (isPlayerReady && ytPlayer && typeof ytPlayer.getCurrentTime === 'function' && !isFallbackPlaying) {
           try {
             const state = ytPlayer.getPlayerState ? ytPlayer.getPlayerState() : -1;
             const currentTime = ytPlayer.getCurrentTime();
@@ -1533,21 +1662,12 @@
       ytRafId = requestAnimationFrame(tick);
     }
 
-    function loadVideoIntoIframe(videoId) {
-      const iframe = document.getElementById('ytIframe');
-      document.getElementById('openYoutubeExternalBtn').href = `https://www.youtube.com/watch?v=${videoId}`;
-      if (ytReady && ytPlayer && typeof ytPlayer.loadVideoById === 'function') {
-        try { ytPlayer.loadVideoById(videoId); return; } catch (e) {}
-      }
-      iframe.src = `https://www.youtube.com/embed/${videoId}?enablejsapi=1&rel=0&modestbranding=1&playsinline=1`;
-    }
-
     function seekToTime(sec) {
       const s = Math.max(0, Number(sec) || 0);
       fallbackTime = s;
       selectedVocabOverride = null;
       syncToTime(s, true);
-      if (ytReady && ytPlayer && typeof ytPlayer.seekTo === 'function') {
+      if (isPlayerReady && ytPlayer && typeof ytPlayer.seekTo === 'function') {
         try { ytPlayer.seekTo(s, true); if (typeof ytPlayer.playVideo === 'function') ytPlayer.playVideo(); } catch (e) {}
       }
     }
@@ -1566,7 +1686,7 @@
       fallbackLastTick = performance.now();
       document.getElementById('fallbackPlayBtn').textContent = '⏸ 일시정지';
       updateSyncStatus('가상 싱크 타이머 작동 중', true);
-      if (ytReady && ytPlayer && typeof ytPlayer.pauseVideo === 'function') {
+      if (isPlayerReady && ytPlayer && typeof ytPlayer.pauseVideo === 'function') {
         try { ytPlayer.pauseVideo(); } catch (e) {}
       }
       const stepFallback = (now) => {
@@ -1640,9 +1760,10 @@
         const opt = document.createElement('option');
         opt.value = v.videoId;
         opt.textContent = v.title || `YouTube (${v.videoId})`;
-        if (v.videoId === activeVideoId) opt.selected = true;
+        if (v.videoId === currentVideoId) opt.selected = true;
         sel.appendChild(opt);
       });
+      sel.value = currentVideoId;
       const vid = getCurrentVideo();
       const maxT = vid.subtitles && vid.subtitles.length > 0 ? Math.max(vid.subtitles[vid.subtitles.length - 1].time + 30, 120) : 600;
       document.getElementById('timeScrubber').max = Math.ceil(maxT);
@@ -1997,13 +2118,15 @@
         try {
           const data = JSON.parse(reader.result);
           if (Array.isArray(data.videos) && data.videos.length > 0) {
-            videos = data.videos; activeVideoId = videos[0].videoId; persistVideos(); persistActiveVideoId();
+            videos = data.videos;
+            persistVideos();
           }
           if (Array.isArray(data.savedVocab)) {
             savedVocab = data.savedVocab; persistSavedVocab();
           }
-          renderVideoSwitcher(); loadVideoIntoIframe(activeVideoId); activeIndex = 0;
-          renderScriptList(); renderPinnedCard(); renderActiveVocabCard(); renderSavedVocabList(); updateSavedVocabBadge();
+          const restoredTargetId = resolvePreferredVideoId(data.activeVideoId, videos[0] && videos[0].videoId);
+          applyCurrentVideo(restoredTargetId, { persistLocal: true, persistCloud: true, resetPlayback: true, autoplay: false, forcePlayer: true });
+          renderSavedVocabList(); updateSavedVocabBadge();
           showToast('✅ 백업 데이터를 성공적으로 복원했어요!');
         } catch (err) { showToast('올바른 JSON 백업 파일이 아니에요.'); }
       };
@@ -2106,8 +2229,13 @@
 
     function initEvents() {
       document.getElementById('videoSwitcher').addEventListener('change', (e) => {
-        activeVideoId = e.target.value; persistActiveVideoId(); stopFallbackTimer(); activeIndex = 0; fallbackTime = 0; lastKnownRawTime = 0; lastActiveWordIndex = -1; selectedVocabOverride = null;
-        renderVideoSwitcher(); loadVideoIntoIframe(activeVideoId); renderScriptList(); renderPinnedCard(); renderActiveVocabCard();
+        applyCurrentVideo(e.target.value, {
+          persistLocal: true,
+          persistCloud: true,
+          resetPlayback: true,
+          autoplay: true,
+          forcePlayer: true
+        });
         showToast('📺 영상을 전환했어요!');
       });
 
@@ -2323,9 +2451,15 @@
           const existingIdx = videos.findIndex(v => v.videoId === finalId);
           const newVideoObj = { videoId: finalId, title: finalTitle, subtitles: sortedSubs };
           if (existingIdx >= 0) videos[existingIdx] = newVideoObj; else videos.unshift(newVideoObj);
-          activeVideoId = finalId; persistVideos(); persistActiveVideoId();
-          stopFallbackTimer(); activeIndex = 0; fallbackTime = 0; lastKnownRawTime = 0; lastActiveWordIndex = -1; selectedVocabOverride = null;
-          renderVideoSwitcher(); loadVideoIntoIframe(activeVideoId); renderScriptList(); renderPinnedCard(); renderActiveVocabCard(); closeModal();
+          persistVideos();
+          applyCurrentVideo(finalId, {
+            persistLocal: true,
+            persistCloud: true,
+            resetPlayback: true,
+            autoplay: true,
+            forcePlayer: true
+          });
+          closeModal();
           showToast('🎉 새 영상이 공부방에 등록되었어요!');
         } catch (err) { errEl.textContent = `확인 필요: ${err.message}`; errEl.classList.remove('hidden'); }
       });
@@ -2490,7 +2624,7 @@
         cloudDb.ref('studyRoom').set({
           videos: videos,
           savedVocab: savedVocab,
-          activeVideoId: activeVideoId,
+          activeVideoId: currentVideoId,
           updatedAt: Date.now()
         }).then(() => {
           cloudSyncAllowed = true;
@@ -2543,18 +2677,36 @@
             savedVocab = data.savedVocab;
             localStorage.setItem(STORAGE_VOCAB_KEY, JSON.stringify(savedVocab));
           }
-          if (data.activeVideoId && videos.some(v => v.videoId === data.activeVideoId)) {
-            activeVideoId = data.activeVideoId;
-            localStorage.setItem(STORAGE_ACTIVE_VIDEO_KEY, activeVideoId);
-          } else if (!videos.some(v => v.videoId === activeVideoId)) {
-            activeVideoId = videos[0].videoId;
+
+          let resolvedTargetId;
+          if (!hasCompletedInitialRemoteSync) {
+            // Initial load: honor last-watched videoId in localStorage if it exists in DB
+            const savedLocalId = readSavedLocalVideoId() || initialSavedLocalVideoId;
+            resolvedTargetId = resolvePreferredVideoId(savedLocalId, data.activeVideoId);
+          } else if (
+            data.activeVideoId &&
+            data.activeVideoId !== lastRemoteActiveVideoId &&
+            videos.some(v => v.videoId === data.activeVideoId)
+          ) {
+            resolvedTargetId = data.activeVideoId;
+          } else {
+            resolvedTargetId = resolvePreferredVideoId(currentVideoId, data.activeVideoId);
           }
 
-          renderVideoSwitcher();
+          const isFirstRemoteSync = !hasCompletedInitialRemoteSync;
+          hasCompletedInitialRemoteSync = true;
+          lastRemoteActiveVideoId = data.activeVideoId || null;
+
+          const videoChanged = resolvedTargetId !== currentVideoId;
+          applyCurrentVideo(resolvedTargetId, {
+            persistLocal: true,
+            persistCloud: false,
+            resetPlayback: videoChanged,
+            autoplay: false,
+            forcePlayer: isFirstRemoteSync || videoChanged
+          });
+
           updateSavedVocabBadge();
-          renderScriptList();
-          renderPinnedCard();
-          renderActiveVocabCard();
           renderSavedVocabList();
           updateCloudBadge(currentUser ? '☁️ 실시간 동기화 ON' : '☁️ 동기화 ON · 로그인 권장', currentUser ? 'ok' : 'warn');
           renderAuthModalState();
@@ -2723,7 +2875,22 @@
     }
 
     document.addEventListener('DOMContentLoaded', () => {
-      renderVideoSwitcher(); updateSavedVocabBadge(); renderScriptList(); renderPinnedCard(); renderActiveVocabCard(); renderSavedVocabList(); initEvents(); initAuthEvents(); initFirebaseSync();
+      applyCurrentVideo(currentVideoId, {
+        persistLocal: false,
+        persistCloud: false,
+        resetPlayback: false,
+        autoplay: false,
+        forcePlayer: false
+      });
+      updateSavedVocabBadge();
+      renderSavedVocabList();
+      initEvents();
+      initAuthEvents();
+      initFirebaseSync();
+      if (window.YT && window.YT.Player) {
+        ytApiReady = true;
+        initYouTubePlayerIfReady();
+      }
     });
   </script>
 </body>
