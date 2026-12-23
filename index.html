@@ -10,7 +10,7 @@
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%2312151C'/%3E%3Cpath d='M7 22v-5a9 9 0 0 1 18 0v5' fill='none' stroke='%23F5C451' stroke-width='2.4' stroke-linecap='round'/%3E%3Crect x='6' y='18' width='4' height='7' rx='2' fill='%23F5C451'/%3E%3Crect x='22' y='18' width='4' height='7' rx='2' fill='%23F5C451'/%3E%3C/svg%3E" />
 
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="description" content="유튜브 실시간 단어 싱크(코노 하이라이트)와 문맥 번역, 단어장을 결합한 프리미엄 영어 학습 스튜디오" />
   <title>Study Room · 유튜브 이중 자막 스튜디오</title>
   <!-- Google Fonts: Plus Jakarta Sans, Inter, Noto Sans KR, JetBrains Mono -->
@@ -300,6 +300,15 @@
 
     /* Mobile 2-split layout (tuned for Galaxy Z Fold 3 folded cover screen 320px~400px & all phones) */
     @media (max-width: 1023px) {
+      :root {
+        --mobile-top-safe: env(safe-area-inset-top, 0px);
+      }
+
+      /* Android One UI 7 / Fold 3 PWA standalone edge-to-edge fallback when safe-area-inset-top reports 0px */
+      html.pwa-standalone {
+        --mobile-top-safe: max(env(safe-area-inset-top, 0px), 40px);
+      }
+
       html, body {
         height: auto;
         min-height: 100%;
@@ -307,9 +316,22 @@
         overflow-y: visible;
       }
 
+      /* Solid top shield so status bar (clock/battery) never overlaps sticky video while scrolling */
+      body::before {
+        content: "";
+        position: fixed;
+        top: 0;
+        left: 0;
+        right: 0;
+        height: var(--mobile-top-safe);
+        background-color: var(--bg-canvas);
+        z-index: 35;
+        pointer-events: none;
+      }
+
       header {
         position: relative !important;
-        padding-top: env(safe-area-inset-top, 0px);
+        padding-top: var(--mobile-top-safe);
       }
 
       main {
@@ -318,7 +340,7 @@
 
       main > div > section:first-child {
         position: sticky;
-        top: 0;
+        top: var(--mobile-top-safe);
         z-index: 20;
       }
 
@@ -348,6 +370,14 @@
       }
     }
 
+    @media (max-width: 1023px) and (display-mode: standalone),
+           (max-width: 1023px) and (display-mode: fullscreen),
+           (max-width: 1023px) and (display-mode: minimal-ui) {
+      :root {
+        --mobile-top-safe: max(env(safe-area-inset-top, 0px), 40px);
+      }
+    }
+
     /* Ultra-narrow cover screen micro-refinements (Galaxy Z Fold 3 folded ~344px) */
     @media (max-width: 390px) {
       .fold-compact-btn {
@@ -365,6 +395,22 @@
       }
     }
   </style>
+
+  <script>
+    (function () {
+      try {
+        var isStandalone =
+          (window.matchMedia && (
+            window.matchMedia('(display-mode: standalone)').matches ||
+            window.matchMedia('(display-mode: fullscreen)').matches ||
+            window.matchMedia('(display-mode: minimal-ui)').matches
+          )) ||
+          window.navigator.standalone === true ||
+          (window.innerWidth < 1024 && window.screen && (window.screen.height - window.innerHeight) < 95);
+        if (isStandalone) document.documentElement.classList.add('pwa-standalone');
+      } catch (e) {}
+    })();
+  </script>
 
   <!-- Firebase Realtime Database & Auth (Compat SDK for secure real-time sync) -->
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
@@ -1618,7 +1664,8 @@
               window.scrollTo({ top: 0, behavior: 'smooth' });
             } else {
               const videoSec = document.querySelector('main > div > section:first-child');
-              const stickyH = videoSec ? videoSec.getBoundingClientRect().height : 0;
+              const topSafe = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--mobile-top-safe')) || 0;
+              const stickyH = (videoSec ? videoSec.getBoundingClientRect().height : 0) + topSafe;
               const availH = Math.max(120, window.innerHeight - stickyH);
               const rowTop = row.getBoundingClientRect().top + window.scrollY;
               const targetY = rowTop - stickyH - (availH / 2) + (row.offsetHeight / 2);
