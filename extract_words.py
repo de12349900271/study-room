@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
-"""YouTube 영어 자동 자막(.json3)에서 단어별 시작 시간과 문장별 JSON을 추출하는 스크립트.
+"""YouTube 영어 자막(자동 + 공식, .json3)에서 단어별 시작 시간과 문장별 JSON을 추출하는 스크립트.
 
 사용법:
     python3 extract_words.py "https://www.youtube.com/watch?v=VIDEO_ID"
     python3 extract_words.py  # 터미널에서 URL 직접 입력
     python3 extract_words.py "URL" -o custom_output.json
+    python3 extract_words.py "URL" --cookies-from-browser chrome --sleep-subtitles 5
 """
 
 from __future__ import annotations
@@ -42,6 +43,9 @@ YOUTUBE_ID_RE = re.compile(
     r"(?:v=|youtu\.be/|youtube\.com/(?:embed|shorts|live)/)([A-Za-z0-9_-]{11})"
 )
 
+DEFAULT_SUB_LANG = "en.*"
+DEFAULT_SLEEP_SUBTITLES = 3.0
+
 
 def extract_video_id_from_url(url: str) -> str:
     """URL에서 11자리 유튜브 영상 ID를 추출합니다(보조 수단)."""
@@ -49,8 +53,78 @@ def extract_video_id_from_url(url: str) -> str:
     return match.group(1) if match else ""
 
 
-def download_subtitle_json3(url: str, tmpdir: Path) -> tuple[str, str, Path]:
-    """yt-dlp로 영어 자동 자막(.json3)과 영상 메타데이터를 임시 디렉토리에 다운로드합니다."""
+def _lang_priority(json3_path: Path) -> int:
+    """파일명(<id>.<lang>.json3)에서 언어 코드 우선순위를 계산합니다."""
+    parts = json3_path.name.split(".")
+    lang = parts[-2].lower() if len(parts) >= 3 else ""
+    if lang == "en-orig":
+        return 5
+    if lang == "en":
+        return 4
+    if lang == "en-us":
+        return 3
+    if lang == "en-gb":
+        return 2
+    if lang.startswith("en"):
+        return 1
+    return 0
+
+
+def select_best_json3(json3_files: list[Path]) -> tuple[Path, dict[str, Any], bool]:
+    """여러 .json3 파일 중 단어별 tOffsetMs가 포함된 영어 자막을 우선 선택합니다."""
+    best_score: tuple[int, int, int, int] = (-1, -1, -1, -1)
+    best_choice: tuple[Path, dict[str, Any], bool] | None = None
+
+    for path in json3_files:
+        try:
+            with path.open("r", encoding="utf-8") as f:
+                data = json.load(f)
+        except Exception:
+            continue
+
+        events = data.get("events", [])
+        if not isinstance(events, list):
+            continue
+
+        offset_seg_count = 0
+        text_seg_count = 0
+        for ev in events:
+            segs = ev.get("segs")
+            if not segs:
+                continue
+            for seg in segs:
+                utf8 = seg.get("utf8")
+                if utf8 and utf8.strip():
+                    text_seg_count += 1
+                    if seg.get("tOffsetMs") is not None:
+                        offset_seg_count += 1
+
+        if text_seg_count == 0:
+            continue
+
+        has_word_timing = offset_seg_count > 0
+        score = (1 if has_word_timing else 0, _lang_priority(path), offset_seg_count, text_seg_count)
+        if score > best_score:
+            best_score = score
+            best_choice = (path, data, has_word_timing)
+
+    if best_choice is None:
+        raise FileNotFoundError(
+            "유효한 텍스트가 들어 있는 영어 자막(.json3) 파일을 찾지 못했습니다."
+        )
+    return best_choice
+
+
+def download_subtitle_json3(
+    url: str,
+    tmpdir: Path,
+    *,
+    sub_lang: str = DEFAULT_SUB_LANG,
+    sleep_subtitles: float = DEFAULT_SLEEP_SUBTITLES,
+    cookies_from_browser: str | None = None,
+    cookies: str | None = None,
+) -> tuple[str, str, Path, dict[str, Any], bool]:
+    """yt-dlp로 영어 자동/공식 자막(.json3)과 영상 메타데이터를 임시 디렉토리에 다운로드합니다."""
     if shutil.which("yt-dlp") is None:
         raise RuntimeError(
             "yt-dlp가 설치되어 있지 않습니다. 'pip install yt-dlp' 등으로 먼저 설치해 주세요."
@@ -60,17 +134,27 @@ def download_subtitle_json3(url: str, tmpdir: Path) -> tuple[str, str, Path]:
     cmd = [
         "yt-dlp",
         "--write-auto-sub",
+        "--write-sub",
         "--sub-lang",
-        "en",
+        sub_lang,
         "--sub-format",
         "json3",
         "--skip-download",
         "--write-info-json",
         "--no-playlist",
-        "-o",
-        output_template,
-        url,
     ]
+
+    if sleep_subtitles and sleep_subtitles > 0:
+        sleep_val = str(int(sleep_subtitles) if float(sleep_subtitles).is_integer() else sleep_subtitles)
+        cmd.extend(["--sleep-subtitles", sleep_val, "--sleep-requests", "1"])
+
+    if cookies_from_browser:
+        cmd.extend(["--cookies-from-browser", cookies_from_browser])
+
+    if cookies:
+        cmd.extend(["--cookies", cookies])
+
+    cmd.extend(["-o", output_template, url])
 
     result = subprocess.run(
         cmd,
@@ -79,9 +163,25 @@ def download_subtitle_json3(url: str, tmpdir: Path) -> tuple[str, str, Path]:
         encoding="utf-8",
         errors="replace",
     )
-    if result.returncode != 0:
+
+    json3_files = sorted(tmpdir.glob("*.json3"))
+
+    if result.returncode != 0 and not json3_files:
         err_msg = (result.stderr or result.stdout).strip()
-        raise RuntimeError(f"yt-dlp 실행 실패:\n{err_msg}")
+        hint = ""
+        lower_err = err_msg.lower()
+        if "429" in lower_err or "too many requests" in lower_err or "not a bot" in lower_err or "sign in" in lower_err:
+            hint = (
+                "\n\n[팁] 유튜브 429/봇 확인 차단이 발생한 경우 아래처럼 브라우저 쿠키와 대기 시간을 함께 사용해 보세요:\n"
+                "  python3 extract_words.py \"URL\" --cookies-from-browser chrome --sleep-subtitles 5"
+            )
+        raise RuntimeError(f"yt-dlp 실행 실패:\n{err_msg}{hint}")
+
+    if result.returncode != 0 and json3_files:
+        print(
+            "경고: 일부 자막 트랙 다운로드 중 오류가 있었지만, 성공적으로 받은 .json3 파일로 계속 진행합니다.",
+            file=sys.stderr,
+        )
 
     # 메타데이터(.info.json)에서 videoId와 title 읽기
     video_id = ""
@@ -93,21 +193,18 @@ def download_subtitle_json3(url: str, tmpdir: Path) -> tuple[str, str, Path]:
         video_id = str(info.get("id") or "")
         title = str(info.get("title") or "")
 
-    # 다운로드된 .json3 파일 찾기 (en.json3 우선)
-    json3_files = sorted(tmpdir.glob("*.en.json3"))
-    if not json3_files:
-        json3_files = sorted(tmpdir.glob("*.json3"))
     if not json3_files:
         raise FileNotFoundError(
-            "영어 자동 자막(.json3) 파일을 찾을 수 없습니다. 해당 영상에 영어 자동 자막이 있는지 확인해 주세요."
+            f"영어 자막(.json3) 파일을 찾을 수 없습니다 (검색 언어: {sub_lang}). "
+            "해당 영상에 영어 자동/공식 자막이 있는지 확인하거나 --cookies-from-browser 옵션을 시도해 주세요."
         )
 
-    json3_path = json3_files[0]
+    json3_path, json3_data, has_word_timing = select_best_json3(json3_files)
     if not video_id:
         # 파일명 예: <11자리ID>.en.json3
         video_id = json3_path.name.split(".")[0] or extract_video_id_from_url(url)
 
-    return video_id, title, json3_path
+    return video_id, title, json3_path, json3_data, has_word_timing
 
 
 def parse_json3_words(json3_data: dict[str, Any]) -> list[dict[str, Any]]:
@@ -120,6 +217,9 @@ def parse_json3_words(json3_data: dict[str, Any]) -> list[dict[str, Any]]:
         segs = event.get("segs")
         if t_start_ms is None or not segs:
             continue
+
+        d_duration_ms = event.get("dDurationMs") or 0
+        event_has_offsets = any(seg.get("tOffsetMs") is not None for seg in segs)
 
         for seg_idx, seg in enumerate(segs):
             raw_text = seg.get("utf8")
@@ -136,9 +236,28 @@ def parse_json3_words(json3_data: dict[str, Any]) -> list[dict[str, Any]]:
                 continue
 
             t_offset_ms = seg.get("tOffsetMs", 0) or 0
-            start_sec = round(max(0, t_start_ms + t_offset_ms) / 1000.0, 2)
+            base_ms = max(0, t_start_ms + t_offset_ms)
+
+            # 공식(수동) 자막처럼 tOffsetMs 없이 한 seg에 여러 단어가 들어온 경우 dDurationMs 기준으로 부드럽게 보간
+            should_interpolate = (
+                not event_has_offsets
+                and len(segs) == 1
+                and len(tokens) > 1
+                and isinstance(d_duration_ms, (int, float))
+                and d_duration_ms > 0
+            )
+            total_weight = sum(max(len(t), 1) for t in tokens) if should_interpolate else 1
+            acc_weight = 0
 
             for tok_idx, token in enumerate(tokens):
+                if should_interpolate:
+                    tok_ms = base_ms + (d_duration_ms * (acc_weight / total_weight))
+                    acc_weight += max(len(token), 1)
+                else:
+                    tok_ms = base_ms
+
+                start_sec = round(max(0.0, tok_ms) / 1000.0, 2)
+
                 # 단독 문장부호나 앞 공백 없는 축약어 접미사는 직전 단어에 결합
                 if words and tok_idx == 0 and (
                     TRAILING_PUNCT_RE.match(token)
@@ -274,15 +393,25 @@ def convert_youtube_to_words_json(
     output_path: Path,
     min_words: int = 10,
     max_words: int = 14,
+    *,
+    sub_lang: str = DEFAULT_SUB_LANG,
+    sleep_subtitles: float = DEFAULT_SLEEP_SUBTITLES,
+    cookies_from_browser: str | None = None,
+    cookies: str | None = None,
 ) -> dict[str, Any]:
     """유튜브 URL에서 자막을 받아 변환하고 JSON 파일로 저장합니다."""
     # TemporaryDirectory를 사용하여 임시 .json3 및 .info.json 파일을 항상 안전하게 삭제
     with tempfile.TemporaryDirectory(prefix="yt_json3_") as tmp_str:
         tmpdir = Path(tmp_str)
-        video_id, title, json3_path = download_subtitle_json3(url, tmpdir)
-
-        with json3_path.open("r", encoding="utf-8") as f:
-            json3_data = json.load(f)
+        video_id, title, json3_path, json3_data, has_word_timing = download_subtitle_json3(
+            url,
+            tmpdir,
+            sub_lang=sub_lang,
+            sleep_subtitles=sleep_subtitles,
+            cookies_from_browser=cookies_from_browser,
+            cookies=cookies,
+        )
+        selected_name = json3_path.name
 
     words = parse_json3_words(json3_data)
     subtitles = build_subtitles(words, min_words=min_words, max_words=max_words)
@@ -297,12 +426,15 @@ def convert_youtube_to_words_json(
     with output_path.open("w", encoding="utf-8") as f:
         json.dump(result, f, ensure_ascii=False, indent=2)
 
+    timing_mode = "단어별 정밀 타임스탬프" if has_word_timing else "공식 자막 단어 시간 보간"
+    print(f"선택된 자막 트랙: {selected_name} ({timing_mode})")
+
     return result
 
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(
-        description="유튜브 영어 자동 자막(.json3)을 단어별 시간 포함 JSON으로 변환합니다."
+        description="유튜브 영어 자막(자동/공식 .json3)을 단어별 시간 포함 JSON으로 변환합니다."
     )
     parser.add_argument(
         "url",
@@ -314,6 +446,27 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         "--output",
         default="output_words.json",
         help="저장할 JSON 파일 경로 (기본값: output_words.json)",
+    )
+    parser.add_argument(
+        "--sub-lang",
+        default=DEFAULT_SUB_LANG,
+        help=f"yt-dlp --sub-lang 패턴 (기본값: {DEFAULT_SUB_LANG}, 예: en,en-US,en-GB,en-orig)",
+    )
+    parser.add_argument(
+        "--sleep-subtitles",
+        type=float,
+        default=DEFAULT_SLEEP_SUBTITLES,
+        help="자막 다운로드 전 대기 시간(초) — 429 차단 방지용 (기본값: 3, 0이면 비활성화)",
+    )
+    parser.add_argument(
+        "--cookies-from-browser",
+        default=None,
+        help="브라우저 로그인 쿠키 사용 (예: chrome, edge, firefox, safari, brave, chrome:Default)",
+    )
+    parser.add_argument(
+        "--cookies",
+        default=None,
+        help="Netscape 형식 cookies.txt 파일 경로 (선택)",
     )
     return parser.parse_args(argv)
 
@@ -335,7 +488,14 @@ def main(argv: list[str] | None = None) -> int:
 
     output_path = Path(args.output)
     try:
-        data = convert_youtube_to_words_json(url, output_path)
+        data = convert_youtube_to_words_json(
+            url,
+            output_path,
+            sub_lang=args.sub_lang,
+            sleep_subtitles=args.sleep_subtitles,
+            cookies_from_browser=args.cookies_from_browser,
+            cookies=args.cookies,
+        )
     except Exception as exc:
         print(f"오류: {exc}", file=sys.stderr)
         return 1
