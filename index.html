@@ -2,7 +2,7 @@
 <html lang="ko" class="dark">
 <head>
   <!-- PWA App Manifest & Icons -->
-  <link rel="manifest" href="./manifest.json?v=2026.12.23.20" />
+  <link rel="manifest" href="./manifest.json?v=2026.12.23.21" />
   <meta name="theme-color" content="#0B0D11" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black" />
@@ -1671,8 +1671,8 @@
       ]
     };
 
-    const GEMINI_PROMPT_TEMPLATE = `아래 유튜브 영상의 자막을 영어 학습용 이중 자막 JSON으로 정리해줘!
-긴 영상(1시간 등)이면 0~20분 / 20~40분 / 40~60분처럼 구간을 나눠서 달라고 요청할게.
+    const GEMINI_PROMPT_TEMPLATE = `아래 유튜브 원본 자막을 절대 요약하거나 생략하지 말고, 영어 학습용 이중 자막 JSON으로 정리해줘!
+긴 영상이면 0~10분 / 10~20분처럼 구간을 나눠서 요청할게.
 
 [출력 형식 - 반드시 아래 순수 JSON만 출력해줘]
 {
@@ -1680,9 +1680,9 @@
   "title": "영상 제목",
   "subtitles": [
     {
-      "time": 0,
-      "en": "영어 원문 문장 (자동 자막 오타가 있다면 문맥상 자연스럽게 교정)",
-      "ko": "직역 대신 앞뒤 문맥과 말투를 살린 자연스러운 한국어 의역",
+      "time": 0.0,
+      "en": "영어 원문 1문장 (요약·생략 금지, 자동자막 오타만 문맥상 자연스럽게 교정)",
+      "ko": "앞뒤 문맥과 말투를 살린 자연스러운 한국어 의역",
       "vocab": [
         {
           "word": "문장 속 핵심 표현/숙어",
@@ -1694,11 +1694,12 @@
   ]
 }
 
-[규칙]
-- time은 초 단위 숫자(예: 1분 35초 = 95)로 적어줘.
+[싱크 & 코노 강조 정확도 필수 규칙]
+- 원본 자막의 타임스탬프를 임의로 추정하거나 합치지 말고, 실제 발화 시작 초(소수점 1자리 권장, 예: 1분 35.4초 = 95.4)를 정확히 유지해줘.
+- 한 항목당 1문장(권장 3~7초, 8~16단어)으로 짧게 쪼개줘. 너무 긴 문단을 합치면 코노 강조와 자막 싱크가 밀려.
 - vocab은 정말 도움이 되는 표현이 있는 문장에만 0~2개 넣어줘.
-- 영상 링크: (여기에 유튜브 링크 붙여넣기)
-- 요청 구간: (예: 전체 / 또는 00:00 ~ 20:00)`;
+- 영상 링크: (여기에 유튜브 링크 또는 원본 자막 붙여넣기)
+- 요청 구간: (예: 전체 / 또는 00:00 ~ 10:00)`;
 
     let videos = loadVideos();
     const initialSavedLocalVideoId = readSavedLocalVideoId();
@@ -2988,6 +2989,56 @@
       return Boolean(seg && Array.isArray(seg.words) && seg.words.length > 0);
     }
 
+    const autoKaraokeWordsCache = new WeakMap();
+
+    function getEffectiveKaraokeWords(seg, segIdx, allSubs) {
+      if (!seg) return [];
+      if (hasKaraokeWords(seg)) return seg.words;
+
+      const enText = String(seg.en || '').trim();
+      if (!enText) return [];
+
+      const subs = Array.isArray(allSubs) ? allSubs : ((getCurrentVideo() && getCurrentVideo().subtitles) || []);
+      const startTime = Math.max(0, Number(seg.time) || 0);
+      const nextSeg = (Number.isInteger(segIdx) && segIdx >= 0 && segIdx + 1 < subs.length) ? subs[segIdx + 1] : null;
+      const nextTime = nextSeg && Number.isFinite(Number(nextSeg.time)) && Number(nextSeg.time) > startTime
+        ? Number(nextSeg.time)
+        : null;
+
+      const cacheSig = `${enText}|${startTime}|${nextTime ?? 'end'}`;
+      const cached = autoKaraokeWordsCache.get(seg);
+      if (cached && cached.sig === cacheSig) return cached.words;
+
+      const tokens = enText.split(/\s+/).filter(Boolean);
+      if (tokens.length === 0) return [];
+
+      const rawSpan = nextTime !== null ? (nextTime - startTime) : Math.max(2.5, tokens.length * 0.42);
+      const maxNaturalSpan = Math.max(1.8, tokens.length * 0.62);
+      const spokenDuration = rawSpan > 0.35
+        ? Math.min(rawSpan * 0.94, maxNaturalSpan)
+        : Math.max(0.5, tokens.length * 0.35);
+
+      const weights = tokens.map((tok) => {
+        const letters = tok.replace(/[^a-zA-Z0-9]/g, '').length;
+        const punctPause = /[.!?]$/.test(tok) ? 3.2 : (/[,;:—-]$/.test(tok) ? 1.8 : 0);
+        return Math.max(1.8, letters * 0.85 + 1.2) + punctPause;
+      });
+      const totalWeight = weights.reduce((acc, w) => acc + w, 0) || tokens.length;
+
+      let cumWeight = 0;
+      const generated = tokens.map((tok, idx) => {
+        const t = startTime + (cumWeight / totalWeight) * spokenDuration;
+        cumWeight += weights[idx];
+        return {
+          word: tok,
+          time: Math.round(t * 100) / 100
+        };
+      });
+
+      autoKaraokeWordsCache.set(seg, { sig: cacheSig, words: generated });
+      return generated;
+    }
+
     function renderKaraokeWordsHtml(words) {
       return words
         .filter(w => w && (w.word !== undefined || w.text !== undefined || w.w !== undefined))
@@ -3001,8 +3052,10 @@
     }
 
     function renderSegmentEnglish(seg, vocabList, segIdx) {
-      if (hasKaraokeWords(seg)) {
-        return renderKaraokeWordsHtml(seg.words);
+      const vid = getCurrentVideo();
+      const effectiveWords = getEffectiveKaraokeWords(seg, segIdx, (vid && vid.subtitles) || []);
+      if (effectiveWords.length > 0) {
+        return renderKaraokeWordsHtml(effectiveWords);
       }
       return highlightEnglishWithClicks(seg ? seg.en : '', vocabList, segIdx);
     }
@@ -3059,13 +3112,14 @@
 
     function updateKaraokeWords(effectiveSeconds, forceUpdate) {
       const vid = getCurrentVideo();
-      const seg = (vid.subtitles || [])[activeIndex];
-      if (!hasKaraokeWords(seg)) {
+      const subs = (vid && vid.subtitles) || [];
+      const seg = subs[activeIndex];
+      const words = getEffectiveKaraokeWords(seg, activeIndex, subs);
+      if (words.length === 0) {
         lastActiveWordIndex = -1;
         return;
       }
 
-      const words = seg.words;
       let activeWordIdx = -1;
       for (let i = 0; i < words.length; i++) {
         const wTime = Number(words[i].time !== undefined ? words[i].time : (words[i].t !== undefined ? words[i].t : words[i].start));
@@ -4032,8 +4086,26 @@
       reader.readAsText(file);
     }
 
+    function parseFlexibleTimeSeconds(raw) {
+      if (typeof raw === 'number' && Number.isFinite(raw)) return Math.max(0, raw);
+      if (typeof raw === 'string') {
+        const s = raw.trim().replace(/s$/i, '');
+        if (!s) return NaN;
+        if (/^\d+(\.\d+)?$/.test(s)) return Math.max(0, Number(s));
+        const parts = s.split(':').map(Number);
+        if (parts.length === 2 && parts.every(Number.isFinite)) {
+          return Math.max(0, parts[0] * 60 + parts[1]);
+        }
+        if (parts.length === 3 && parts.every(Number.isFinite)) {
+          return Math.max(0, parts[0] * 3600 + parts[1] * 60 + parts[2]);
+        }
+      }
+      return NaN;
+    }
+
     function parseSubtitlePayload(rawText) {
-      const parsed = JSON.parse(rawText);
+      const cleanedRaw = String(rawText || '').trim().replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/i, '').trim();
+      const parsed = JSON.parse(cleanedRaw);
       let videoId = null, title = null, subtitles = [];
       if (Array.isArray(parsed)) { subtitles = parsed; }
       else if (parsed && typeof parsed === 'object') {
@@ -4044,12 +4116,13 @@
       } else { throw new Error('올바른 JSON 객체 또는 배열 형식이 아닙니다.'); }
       if (subtitles.length === 0) throw new Error('자막(subtitles) 배열이 비어 있습니다.');
       const normalized = subtitles.map((item, i) => {
-        const t = typeof item.time === 'number' ? item.time : (typeof item.t === 'number' ? item.t : NaN);
-        if (Number.isNaN(t) || !item.en) throw new Error(`${i + 1}번째 자막에 time(숫자)과 en 값이 필요해요.`);
+        const rawT = item.time !== undefined ? item.time : (item.t !== undefined ? item.t : item.start);
+        const t = parseFlexibleTimeSeconds(rawT);
+        if (Number.isNaN(t) || !item.en) throw new Error(`${i + 1}번째 자막에 time(초 또는 MM:SS)과 en 값이 필요해요.`);
         const entry = {
-          time: t,
-          en: String(item.en),
-          ko: item.ko !== undefined && item.ko !== null ? String(item.ko) : '',
+          time: Math.round(t * 100) / 100,
+          en: String(item.en).trim(),
+          ko: item.ko !== undefined && item.ko !== null ? String(item.ko).trim() : '',
           vocab: Array.isArray(item.vocab) ? item.vocab : []
         };
         const wordsArr = normalizeWordsList(item.words);
@@ -5357,7 +5430,7 @@
     }
 
     // ==================== PWA Auto-Update & Cache-Bypass Refresh ====================
-    const APP_VERSION = '2026.12.23.20';
+    const APP_VERSION = '2026.12.23.21';
     const STORAGE_APP_VERSION_KEY = 'dual_sub_room_app_version_v1';
     const STORAGE_SESSION_RELOADED_VER_KEY = 'dual_sub_room_session_reloaded_ver_v1';
     let pwaSwRegistration = null;
