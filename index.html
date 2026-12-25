@@ -2,7 +2,7 @@
 <html lang="ko" class="dark">
 <head>
   <!-- PWA App Manifest & Icons -->
-  <link rel="manifest" href="./manifest.json?v=2026.12.23.25" />
+  <link rel="manifest" href="./manifest.json?v=2026.12.23.26" />
   <meta name="theme-color" content="#0B0D11" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black" />
@@ -252,19 +252,22 @@
         right: 0;
         bottom: 0;
         z-index: 38;
-        padding: 8px 10px calc(8px + env(safe-area-inset-bottom, 0px));
-        background: rgba(14, 17, 23, 0.9);
+        padding: 8px 10px max(12px, calc(8px + env(safe-area-inset-bottom, 0px)));
+        background: rgba(14, 17, 23, 0.94);
         -webkit-backdrop-filter: blur(18px);
         backdrop-filter: blur(18px);
         border-top: 1px solid rgba(255, 255, 255, 0.1);
         box-shadow: 0 -10px 28px rgba(0, 0, 0, 0.58);
       }
+      html.pwa-standalone #mobileThumbBar {
+        padding-bottom: max(18px, calc(10px + env(safe-area-inset-bottom, 0px)));
+      }
       #scriptListContainer,
       #vocabPanel {
-        padding-bottom: calc(92px + env(safe-area-inset-bottom, 0px)) !important;
+        padding-bottom: max(112px, calc(96px + env(safe-area-inset-bottom, 0px))) !important;
       }
       #toastContainer {
-        bottom: calc(82px + env(safe-area-inset-bottom, 0px)) !important;
+        bottom: max(92px, calc(84px + env(safe-area-inset-bottom, 0px))) !important;
       }
       .thumb-ctrl-btn {
         display: flex;
@@ -521,20 +524,38 @@
         overflow-y: visible !important;
       }
 
+      body.vocab-drawer-open main > div > section:first-child {
+        z-index: 70 !important;
+      }
+      body.vocab-drawer-open #mobileThumbBar {
+        z-index: 10 !important;
+        pointer-events: none !important;
+      }
+
       #mobileVocabDrawer {
-        z-index: 60 !important;
-        padding: 12px 10px calc(12px + env(safe-area-inset-bottom, 0px)) 10px !important;
+        position: fixed !important;
+        inset: 0 !important;
+        z-index: 75 !important;
+        padding: 0 !important;
+        align-items: flex-end !important;
       }
       #mobileVocabDrawer.mobile-open {
         display: flex !important;
       }
       #mobileVocabSheet {
-        max-height: min(80vh, calc(100vh - 80px)) !important;
-        max-height: min(80dvh, calc(100dvh - 80px)) !important;
+        position: fixed !important;
+        left: 0 !important;
+        right: 0 !important;
+        bottom: 0 !important;
+        width: 100% !important;
+        max-height: 75vh !important;
+        max-height: 75dvh !important;
         display: flex !important;
         flex-direction: column !important;
         overflow: hidden !important;
-        padding: 0 !important;
+        border-bottom-left-radius: 0 !important;
+        border-bottom-right-radius: 0 !important;
+        padding: 0 0 max(28px, calc(20px + env(safe-area-inset-bottom, 0px))) 0 !important;
         gap: 0 !important;
       }
       #mobileVocabSheetHeader {
@@ -547,7 +568,8 @@
         min-height: 0 !important;
         overflow-y: auto !important;
         -webkit-overflow-scrolling: touch;
-        padding: 12px 16px calc(24px + env(safe-area-inset-bottom, 0px)) 16px !important;
+        overscroll-behavior: contain;
+        padding: 12px 16px 40px 16px !important;
       }
 
       .studio-scrubber {
@@ -569,6 +591,10 @@
 
     /* Mobile phone optimization (<= 768px): Fixed tall & wide NOW PLAYING + default-collapsed full script */
     @media (max-width: 768px) {
+      main {
+        padding-bottom: max(28px, calc(16px + env(safe-area-inset-bottom, 0px))) !important;
+      }
+
       /* Prevent right-edge clipping on playback control bar (표현 / 설정 buttons) on narrow screens */
       #deckSlimControlRow {
         flex-wrap: wrap !important;
@@ -602,9 +628,9 @@
         display: flex !important;
         flex-direction: column !important;
         gap: 0.5rem !important;
-        height: clamp(215px, calc(100vh - 56.25vw - var(--mobile-top-safe, 0px) - 266px), 440px) !important;
-        height: clamp(215px, calc(100dvh - 56.25vw - var(--mobile-top-safe, 0px) - 266px), 440px) !important;
-        min-height: 215px !important;
+        height: clamp(210px, calc(100vh - 56.25vw - var(--mobile-top-safe, 0px) - 278px), 430px) !important;
+        height: clamp(210px, calc(100dvh - 56.25vw - var(--mobile-top-safe, 0px) - 278px), 430px) !important;
+        min-height: 210px !important;
         overflow: hidden !important;
         box-sizing: border-box !important;
       }
@@ -617,33 +643,50 @@
         min-height: 0 !important;
         overflow-y: auto !important;
         -webkit-overflow-scrolling: touch;
-        padding-right: 2px;
+        overscroll-behavior: contain;
+        padding-right: 3px;
+        padding-bottom: 12px !important;
         display: flex;
         flex-direction: column;
-        gap: 0.65rem;
+        gap: 0.6rem;
       }
       #pinnedNowPlayingBody.hidden {
         display: none !important;
       }
       #pinnedNowPlayingCard #pinnedEn {
         font-size: 16px !important;
-        line-height: 1.56 !important;
+        line-height: 1.54 !important;
         padding-top: 2px;
         padding-bottom: 2px;
+      }
+      #pinnedNowPlayingCard #pinnedEn.is-long-sentence {
+        font-size: 14.5px !important;
+        line-height: 1.46 !important;
+      }
+      #pinnedNowPlayingCard #pinnedEn.is-very-long-sentence {
+        font-size: 13.5px !important;
+        line-height: 1.42 !important;
       }
       #pinnedNowPlayingCard #pinnedKo {
         font-size: 15.5px !important;
-        line-height: 1.58 !important;
+        line-height: 1.56 !important;
         color: #E2E6EE !important;
         padding-left: 0.75rem !important;
         padding-top: 2px;
-        padding-bottom: 2px;
+        padding-bottom: 4px;
+      }
+      #pinnedNowPlayingCard #pinnedKo.is-long-sentence {
+        font-size: 14px !important;
+        line-height: 1.48 !important;
       }
 
       /* Mobile-only collapsible full script section (collapsed by default on <= 768px) */
+      #scriptSideColumn {
+        overflow: visible !important;
+      }
       #mobileScriptToggleWrap {
         display: block !important;
-        padding-bottom: calc(20px + env(safe-area-inset-bottom, 0px)) !important;
+        padding-bottom: max(28px, calc(16px + env(safe-area-inset-bottom, 0px))) !important;
       }
       body.mobile-vocab-tab-active #mobileScriptToggleWrap {
         display: none !important;
@@ -653,7 +696,7 @@
         display: none !important;
       }
       body.mobile-script-collapsed #scriptSideColumn {
-        padding-bottom: calc(84px + env(safe-area-inset-bottom, 0px)) !important;
+        padding-bottom: max(108px, calc(96px + env(safe-area-inset-bottom, 0px))) !important;
       }
       /* Allow full-screen natural scrolling when mobile script is expanded or vocab notebook tab is active */
       body:not(.mobile-script-collapsed) main > div > section:first-child,
@@ -4159,19 +4202,27 @@
       document.getElementById('pinnedTimeLabel').textContent = formatTime(seg.time);
 
       const pinnedEn = document.getElementById('pinnedEn');
+      const enLen = String(seg.en || '').trim().length;
       pinnedEn.innerHTML = renderSegmentEnglish(seg, getMergedVocabForSegment(seg), activeIndex);
-      pinnedEn.classList.remove('sub-blur', 'revealed');
+      pinnedEn.classList.remove('sub-blur', 'revealed', 'is-long-sentence', 'is-very-long-sentence');
+      if (enLen > 145) pinnedEn.classList.add('is-very-long-sentence');
+      else if (enLen > 95) pinnedEn.classList.add('is-long-sentence');
       if (shouldBlurEnglish()) pinnedEn.classList.add('sub-blur');
       attachInlineVocabClickHandlers(pinnedEn);
 
       const pinnedKo = document.getElementById('pinnedKo');
+      const koLen = String(seg.ko || '').trim().length;
       pinnedKo.textContent = seg.ko || '';
-      pinnedKo.classList.remove('sub-blur', 'ko-blur', 'ko-hide', 'revealed', 'hidden');
+      pinnedKo.classList.remove('sub-blur', 'ko-blur', 'ko-hide', 'revealed', 'hidden', 'is-long-sentence');
+      if (koLen > 65) pinnedKo.classList.add('is-long-sentence');
       if (!seg.ko) {
         pinnedKo.classList.add('hidden');
       } else if (shouldBlurKorean()) {
         pinnedKo.classList.add('sub-blur');
       }
+
+      const pinnedBody = document.getElementById('pinnedNowPlayingBody');
+      if (pinnedBody) pinnedBody.scrollTop = 0;
 
       const subsLen = (vid.subtitles || []).length;
       const pinnedPrevBtn = document.getElementById('pinnedPrevBtn');
@@ -4682,6 +4733,7 @@
       // Close mobile key-expression drawer & popovers if open
       const mobileDrawer = document.getElementById('mobileVocabDrawer');
       if (mobileDrawer) mobileDrawer.classList.remove('mobile-open');
+      document.body.classList.remove('vocab-drawer-open');
       hideSelectionPopup();
       hidePhraseDragFloat();
 
@@ -5225,15 +5277,21 @@
       const mobileVocabDrawer = document.getElementById('mobileVocabDrawer');
       const mobileVocabToggleBtn = document.getElementById('mobileVocabToggleBtn');
       const closeMobileVocabBtn = document.getElementById('closeMobileVocabBtn');
+      const setMobileVocabDrawerOpen = (open) => {
+        if (!mobileVocabDrawer) return;
+        const isOpen = Boolean(open);
+        mobileVocabDrawer.classList.toggle('mobile-open', isOpen);
+        document.body.classList.toggle('vocab-drawer-open', isOpen);
+      };
       if (mobileVocabToggleBtn && mobileVocabDrawer) {
         mobileVocabToggleBtn.addEventListener('click', () => {
-          mobileVocabDrawer.classList.toggle('mobile-open');
+          setMobileVocabDrawerOpen(!mobileVocabDrawer.classList.contains('mobile-open'));
         });
         if (closeMobileVocabBtn) {
-          closeMobileVocabBtn.addEventListener('click', () => mobileVocabDrawer.classList.remove('mobile-open'));
+          closeMobileVocabBtn.addEventListener('click', () => setMobileVocabDrawerOpen(false));
         }
         mobileVocabDrawer.addEventListener('click', (e) => {
-          if (e.target === mobileVocabDrawer) mobileVocabDrawer.classList.remove('mobile-open');
+          if (e.target === mobileVocabDrawer) setMobileVocabDrawerOpen(false);
         });
       }
       // Collapsible Control Deck Settings Accordion (PC, Tablet & Mobile)
@@ -6830,7 +6888,7 @@
     }
 
     // ==================== PWA Auto-Update & Cache-Bypass Refresh ====================
-    const APP_VERSION = '2026.12.23.25';
+    const APP_VERSION = '2026.12.23.26';
     const STORAGE_APP_VERSION_KEY = 'dual_sub_room_app_version_v1';
     const STORAGE_SESSION_RELOADED_VER_KEY = 'dual_sub_room_session_reloaded_ver_v1';
     let pwaSwRegistration = null;
