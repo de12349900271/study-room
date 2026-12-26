@@ -1,0 +1,6 @@
+# Local temporary full subtitle extractions (kept out of repo to stay lightweight)
+*_full_words.json
+*_raw.json
+*.json3
+__pycache__/
+*.pyc

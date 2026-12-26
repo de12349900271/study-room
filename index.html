@@ -2,7 +2,7 @@
 <html lang="ko" class="dark">
 <head>
   <!-- PWA App Manifest & Icons -->
-  <link rel="manifest" href="./manifest.json?v=2026.12.23.28" />
+  <link rel="manifest" href="./manifest.json?v=2026.12.23.29" />
   <meta name="theme-color" content="#0B0D11" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black" />
@@ -2111,8 +2111,57 @@
         videoId: '6JWQHpYqIsc',
         rev: '2026.12.23.22',
         url: './data/6JWQHpYqIsc.json?v=2026.12.23.22'
+      },
+      {
+        videoId: 'dkxgOV609ck_p1',
+        rev: '2026.12.23.29',
+        url: './data/dkxgOV609ck_p1.json?v=2026.12.23.29'
+      },
+      {
+        videoId: 'dkxgOV609ck_p2',
+        rev: '2026.12.23.29',
+        url: './data/dkxgOV609ck_p2.json?v=2026.12.23.29'
+      },
+      {
+        videoId: 'dkxgOV609ck_p3',
+        rev: '2026.12.23.29',
+        url: './data/dkxgOV609ck_p3.json?v=2026.12.23.29'
+      },
+      {
+        videoId: 'dkxgOV609ck_p4',
+        rev: '2026.12.23.29',
+        url: './data/dkxgOV609ck_p4.json?v=2026.12.23.29'
       }
     ];
+
+    function getYoutubeId(videoObjOrId) {
+      if (!videoObjOrId) return '';
+      if (typeof videoObjOrId === 'object') {
+        return String(videoObjOrId.youtubeId || videoObjOrId.videoId || '').trim();
+      }
+      const list = typeof videos !== 'undefined' && Array.isArray(videos) ? videos : [];
+      const found = list.find(v => v && v.videoId === videoObjOrId);
+      return String((found && (found.youtubeId || found.videoId)) || videoObjOrId).trim();
+    }
+
+    function getVideoBounds(videoObjOrId) {
+      let v = null;
+      if (videoObjOrId && typeof videoObjOrId === 'object') {
+        v = videoObjOrId;
+      } else if (typeof videoObjOrId === 'string') {
+        const list = typeof videos !== 'undefined' && Array.isArray(videos) ? videos : [];
+        v = list.find(x => x && x.videoId === videoObjOrId) || null;
+      } else if (typeof getCurrentVideo === 'function') {
+        v = getCurrentVideo();
+      }
+      if (!v) return { isPart: false, startSec: 0, endSec: 0 };
+      const s = Number(v.startSec);
+      const e = Number(v.endSec);
+      if (Number.isFinite(s) && s >= 0 && Number.isFinite(e) && e > s) {
+        return { isPart: true, startSec: s, endSec: e };
+      }
+      return { isPart: false, startSec: 0, endSec: 0 };
+    }
 
     function normalizeVideosList(raw) {
       if (!raw) return [];
@@ -2133,6 +2182,17 @@
           title: String(v.title || `YouTube (${vid})`),
           subtitles: subsArr.filter(Boolean)
         };
+        if (v.youtubeId && String(v.youtubeId).trim()) {
+          normalized.youtubeId = String(v.youtubeId).trim();
+        }
+        const sSec = Number(v.startSec);
+        const eSec = Number(v.endSec);
+        if (v.startSec !== undefined && v.startSec !== null && Number.isFinite(sSec) && sSec >= 0) {
+          normalized.startSec = sSec;
+        }
+        if (v.endSec !== undefined && v.endSec !== null && Number.isFinite(eSec) && eSec > 0) {
+          normalized.endSec = eSec;
+        }
         if (v.patchRev) normalized.patchRev = String(v.patchRev);
         result.push(normalized);
       });
@@ -2388,6 +2448,10 @@
     function estimateVideoDuration(videoObj) {
       const v = videoObj || getCurrentVideo();
       if (!v) return 0;
+      const bounds = getVideoBounds(v);
+      if (bounds.isPart) {
+        return Math.max(1, Math.round((bounds.endSec - bounds.startSec) * 10) / 10);
+      }
       const saved = watchProgress[v.videoId];
       if (v.videoId === currentVideoId && isPlayerReady && ytPlayer && typeof ytPlayer.getDuration === 'function') {
         try {
@@ -2409,10 +2473,27 @@
 
     function getWatchProgressMeta(videoId, videoObj) {
       const v = videoObj || videos.find(x => x.videoId === videoId) || null;
+      const bounds = getVideoBounds(v);
       const entry = watchProgress[videoId] || { lastTime: 0, duration: 0, updatedAt: 0 };
-      const lastTime = Math.max(0, Number(entry.lastTime) || 0);
-      const duration = Math.max(Number(entry.duration) || 0, estimateVideoDuration(v));
-      const ratio = duration > 0 ? Math.min(1, Math.max(0, lastTime / duration)) : 0;
+      const rawLastTime = Math.max(0, Number(entry.lastTime) || 0);
+
+      let lastTime = rawLastTime;
+      let displayTime = rawLastTime;
+      let duration = Math.max(Number(entry.duration) || 0, estimateVideoDuration(v));
+
+      if (bounds.isPart) {
+        duration = Math.max(1, Math.round((bounds.endSec - bounds.startSec) * 10) / 10);
+        const inRange = rawLastTime >= bounds.startSec && rawLastTime <= bounds.endSec + 2;
+        if (inRange) {
+          lastTime = Math.min(bounds.endSec, rawLastTime);
+          displayTime = Math.max(0, Math.min(duration, lastTime - bounds.startSec));
+        } else {
+          lastTime = bounds.startSec;
+          displayTime = 0;
+        }
+      }
+
+      const ratio = duration > 0 ? Math.min(1, Math.max(0, displayTime / duration)) : 0;
       const percent = duration > 0 ? Math.round(ratio * 100) : 0;
 
       let status = 'new';
@@ -2425,25 +2506,33 @@
         label = '완료';
         badgeClass = 'bg-emeraldStudio/15 text-emeraldStudio border-emeraldStudio/30';
         barClass = 'bg-emeraldStudio';
-      } else if (lastTime >= 1) {
+      } else if (displayTime >= 1) {
         status = 'watching';
         label = '학습 중';
         badgeClass = 'bg-gold/15 text-[#F8D97B] border-gold/30';
         barClass = 'bg-gold';
       }
 
-      return { lastTime, duration, ratio, percent, status, label, badgeClass, barClass, updatedAt: entry.updatedAt || 0 };
+      return { lastTime, displayTime, duration, ratio, percent, status, label, badgeClass, barClass, updatedAt: entry.updatedAt || 0 };
     }
 
     function getResumeTargetForVideo(videoId) {
+      const bounds = getVideoBounds(videoId);
       const meta = getWatchProgressMeta(videoId);
+      const baseStart = bounds.isPart ? bounds.startSec : 0;
       if (meta.status === 'done') {
-        return { startSeconds: 0, status: 'done', message: `✅ 시청 완료된 영상이에요 · 처음부터 재생합니다` };
+        return {
+          startSeconds: baseStart,
+          status: 'done',
+          message: bounds.isPart
+            ? `✅ 시청 완료된 파트예요 · 파트 처음(${formatTime(baseStart)})부터 재생합니다`
+            : `✅ 시청 완료된 영상이에요 · 처음부터 재생합니다`
+        };
       }
-      if (meta.lastTime >= 1) {
+      if (meta.displayTime >= 1 && (!bounds.isPart || (meta.lastTime >= bounds.startSec && meta.lastTime < bounds.endSec))) {
         return { startSeconds: meta.lastTime, status: 'watching', message: `▶ ${formatTime(meta.lastTime)}부터 이어봅니다 (${meta.percent}%)` };
       }
-      return { startSeconds: 0, status: 'new', message: '' };
+      return { startSeconds: baseStart, status: 'new', message: '' };
     }
 
     function saveWatchProgressForVideo(videoId, rawTime, options = {}) {
@@ -2451,28 +2540,42 @@
       if (!videoId) return false;
       const vObj = videos.find(x => x.videoId === videoId);
       if (!vObj) return false;
+      const bounds = getVideoBounds(vObj);
 
       const prev = watchProgress[videoId];
 
       // Guard: never overwrite remote/saved progress with initial default 0 before Firebase hydrates
       if (!hasLoadedRemoteWatchProgress && !markComplete && !allowResetZero) {
-        if ((Number(rawTime) || 0) < 1) return false;
+        const minValid = bounds.isPart ? bounds.startSec + 1 : 1;
+        if ((Number(rawTime) || 0) < minValid) return false;
       }
 
-      const duration = Math.max(
-        0,
-        Number(durationOverride) || estimateVideoDuration(vObj)
-      );
+      const duration = bounds.isPart
+        ? Math.max(1, Math.round((bounds.endSec - bounds.startSec) * 10) / 10)
+        : Math.max(0, Number(durationOverride) || estimateVideoDuration(vObj));
+
       let safeTime = Math.max(0, Number(rawTime) || 0);
-      if (markComplete && duration > 0) {
+      if (bounds.isPart) {
+        if (markComplete) {
+          safeTime = bounds.endSec;
+        } else {
+          // Guard: ignore out-of-range player timestamps during part switching (e.g. brief old part position or 0)
+          if (!allowResetZero && (safeTime < bounds.startSec - 1 || safeTime > bounds.endSec + 3)) {
+            return false;
+          }
+          safeTime = Math.min(bounds.endSec, Math.max(bounds.startSec, safeTime));
+        }
+      } else if (markComplete && duration > 0) {
         safeTime = duration;
       } else if (duration > 0) {
         safeTime = Math.min(safeTime, duration);
       }
       safeTime = Math.round(safeTime * 10) / 10;
 
-      // Guard: do not clobber a saved non-zero position with 0 unless explicitly allowed
-      if (!allowResetZero && !markComplete && safeTime < 1 && prev && prev.lastTime >= 1) {
+      // Guard: do not clobber a saved non-zero position with start-of-video/part unless explicitly allowed
+      const relTime = bounds.isPart ? Math.max(0, safeTime - bounds.startSec) : safeTime;
+      const prevRelTime = prev ? (bounds.isPart ? Math.max(0, (Number(prev.lastTime) || 0) - bounds.startSec) : (Number(prev.lastTime) || 0)) : 0;
+      if (!allowResetZero && !markComplete && relTime < 1 && prev && prevRelTime >= 1) {
         return false;
       }
 
@@ -2482,7 +2585,7 @@
       if (!force) {
         if (now - lastProgressSaveAt < WATCH_PROGRESS_SAVE_INTERVAL_MS && sameVideo) return false;
         if (sameVideo && Math.abs(safeTime - lastProgressSavedSec) < 1) return false;
-        if (safeTime < 1 && (!prev || prev.lastTime < 1)) return false;
+        if (relTime < 1 && (!prev || prevRelTime < 1)) return false;
       } else if (sameVideo && !markComplete && prev && Math.abs(safeTime - prev.lastTime) < 0.5 && Math.abs(duration - prev.duration) < 0.5) {
         return false;
       }
@@ -2549,7 +2652,7 @@
       }
       if (textEl) {
         const durStr = meta.duration > 0 ? formatTime(meta.duration) : '--:--';
-        textEl.textContent = `${formatTime(meta.lastTime)} / ${durStr} (${meta.percent}%)`;
+        textEl.textContent = `${formatTime(meta.displayTime)} / ${durStr} (${meta.percent}%)`;
       }
       if (barEl) {
         barEl.style.width = `${meta.percent}%`;
@@ -2589,7 +2692,7 @@
             : 'border-white/[0.08] hover:border-white/[0.2]'
         }`;
 
-        const thumbUrl = `https://i.ytimg.com/vi/${encodeURIComponent(v.videoId)}/mqdefault.jpg`;
+        const thumbUrl = `https://i.ytimg.com/vi/${encodeURIComponent(getYoutubeId(v))}/mqdefault.jpg`;
         const durStr = meta.duration > 0 ? formatTime(meta.duration) : '--:--';
         const subCount = Array.isArray(v.subtitles) ? v.subtitles.length : 0;
 
@@ -2612,7 +2715,7 @@
               ${escapeHtml(v.title || `YouTube (${v.videoId})`)}
             </h4>
             <div class="flex items-center justify-between gap-2 text-[10.5px] text-inkMuted pt-1">
-              <span class="font-mono tabular-nums">${formatTime(meta.lastTime)} / ${durStr} · ${meta.percent}%</span>
+              <span class="font-mono tabular-nums">${formatTime(meta.displayTime)} / ${durStr} · ${meta.percent}%</span>
               <div class="flex items-center gap-1.5">
                 <span>${subCount}문장</span>
                 ${videos.length > 1 ? '<button type="button" class="lib-delete-video-btn px-1.5 py-0.5 rounded bg-roseStudio/12 text-roseStudio border border-roseStudio/25 hover:bg-roseStudio/25 text-[10px] font-semibold transition" title="영상 삭제">🗑️</button>' : ''}
@@ -3882,9 +3985,16 @@
       const { autoplay = false, force = false, startSeconds = null } = options;
       const vid = currentVideoId;
       if (!vid) return;
+      const vidObj = getCurrentVideo();
+      const ytId = getYoutubeId(vidObj || vid);
+      const bounds = getVideoBounds(vidObj || vid);
 
       const extBtn = document.getElementById('openYoutubeExternalBtn');
-      if (extBtn) extBtn.href = `https://www.youtube.com/watch?v=${vid}`;
+      if (extBtn) {
+        extBtn.href = bounds.isPart && bounds.startSec > 0
+          ? `https://www.youtube.com/watch?v=${ytId}&t=${Math.floor(bounds.startSec)}s`
+          : `https://www.youtube.com/watch?v=${ytId}`;
+      }
 
       if (typeof startSeconds === 'number' && startSeconds >= 0) {
         pendingResumeSeconds = startSeconds;
@@ -3896,16 +4006,22 @@
       }
 
       const actualPlayerId = getPlayerVideoIdSafe();
-      if (!force && loadedPlayerVideoId === vid && (!actualPlayerId || actualPlayerId === vid)) {
+      if (!force && loadedPlayerVideoId === vid && (!actualPlayerId || actualPlayerId === ytId)) {
         pendingPlayerAutoplay = false;
         return;
       }
 
-      const rawSeekStart = typeof startSeconds === 'number' ? startSeconds : (pendingResumeSeconds || 0);
+      let rawSeekStart = typeof startSeconds === 'number' ? startSeconds : (pendingResumeSeconds || 0);
+      if (bounds.isPart && (rawSeekStart < bounds.startSec || rawSeekStart >= bounds.endSec)) {
+        rawSeekStart = bounds.startSec;
+      }
       const seekStart = Math.max(0, Math.round(rawSeekStart * 10) / 10);
 
       try {
-        const payload = seekStart > 0 ? { videoId: vid, startSeconds: seekStart } : { videoId: vid };
+        const payload = { videoId: ytId };
+        if (seekStart > 0) payload.startSeconds = seekStart;
+        if (bounds.isPart) payload.endSeconds = bounds.endSec;
+
         if ((autoplay || pendingPlayerAutoplay) && typeof ytPlayer.loadVideoById === 'function') {
           ytPlayer.loadVideoById(payload);
         } else if (typeof ytPlayer.cueVideoById === 'function') {
@@ -3927,18 +4043,25 @@
         const initialVid = resolvePreferredVideoId(currentVideoId);
         currentVideoId = initialVid;
         loadedPlayerVideoId = initialVid;
+        const initialYtId = getYoutubeId(initialVid);
+        const initialBounds = getVideoBounds(initialVid);
         const initialResume = getResumeTargetForVideo(initialVid);
-        const startSec = Math.floor(initialResume.startSeconds || 0);
+        let rawStartSec = initialResume.startSeconds || 0;
+        if (initialBounds.isPart && (rawStartSec < initialBounds.startSec || rawStartSec >= initialBounds.endSec)) {
+          rawStartSec = initialBounds.startSec;
+        }
+        const startSec = Math.floor(rawStartSec);
         ytPlayer = new YT.Player('ytIframe', {
           width: '100%',
           height: '100%',
-          videoId: initialVid,
+          videoId: initialYtId,
           playerVars: {
             enablejsapi: 1,
             rel: 0,
             modestbranding: 1,
             playsinline: 1,
-            start: startSec > 0 ? startSec : undefined
+            start: startSec > 0 ? startSec : undefined,
+            end: initialBounds.isPart ? Math.ceil(initialBounds.endSec) : undefined
           },
           events: {
             onReady: () => {
@@ -3947,10 +4070,12 @@
               applyPlaybackRate(currentPlaybackRate, false);
               updateActiveVideoProgressUI();
               const actualId = getPlayerVideoIdSafe();
+              const targetYtId = getYoutubeId(currentVideoId);
+              const curBounds = getVideoBounds(currentVideoId);
               const needsResync = Boolean(
                 currentVideoId && (
                   loadedPlayerVideoId !== currentVideoId ||
-                  (actualId && actualId !== currentVideoId) ||
+                  (actualId && actualId !== targetYtId) ||
                   pendingPlayerAutoplay
                 )
               );
@@ -3962,9 +4087,16 @@
                 });
               } else {
                 loadedPlayerVideoId = currentVideoId;
-                const pendingSec = Math.max(0, Math.round((pendingResumeSeconds || 0) * 10) / 10);
+                let pendingSec = Math.max(0, Math.round((pendingResumeSeconds || 0) * 10) / 10);
+                if (curBounds.isPart && pendingSec > 0 && (pendingSec < curBounds.startSec || pendingSec >= curBounds.endSec)) {
+                  pendingSec = curBounds.startSec;
+                }
                 if (pendingSec >= 1 && Math.abs(pendingSec - startSec) >= 1 && typeof ytPlayer.cueVideoById === 'function') {
-                  try { ytPlayer.cueVideoById({ videoId: currentVideoId, startSeconds: pendingSec }); } catch (e) {}
+                  try {
+                    const cuePayload = { videoId: targetYtId, startSeconds: pendingSec };
+                    if (curBounds.isPart) cuePayload.endSeconds = curBounds.endSec;
+                    ytPlayer.cueVideoById(cuePayload);
+                  } catch (e) {}
                 }
                 pendingResumeSeconds = 0;
               }
@@ -4178,13 +4310,16 @@
         lastFormattedTime = formatted;
         document.getElementById('currentTimeBadge').textContent = formatted;
         // Live-update active progress bar once per second (no Firebase write)
-        const dur = estimateVideoDuration(getCurrentVideo());
+        const curVid = getCurrentVideo();
+        const curBounds = getVideoBounds(curVid);
+        const dur = estimateVideoDuration(curVid);
         if (dur > 0) {
-          const pct = Math.min(100, Math.round((rawSec / dur) * 100));
+          const relSec = curBounds.isPart ? Math.max(0, Math.min(dur, rawSec - curBounds.startSec)) : rawSec;
+          const pct = Math.min(100, Math.round((relSec / dur) * 100));
           const barEl = document.getElementById('activeVideoProgressBar');
           const textEl = document.getElementById('activeVideoProgressText');
           if (barEl) barEl.style.width = `${pct}%`;
-          if (textEl) textEl.textContent = `${formatted} / ${formatTime(dur)} (${pct}%)`;
+          if (textEl) textEl.textContent = `${formatTime(relSec)} / ${formatTime(dur)} (${pct}%)`;
         }
       }
       const scrubber = document.getElementById('timeScrubber');
@@ -4273,11 +4408,22 @@
       });
       sel.value = currentVideoId;
       const vid = getCurrentVideo();
+      const bounds = getVideoBounds(vid);
+      const ytId = getYoutubeId(vid);
       const maxT = vid.subtitles && vid.subtitles.length > 0 ? Math.max(vid.subtitles[vid.subtitles.length - 1].time + 30, 120) : 600;
       const scrubber = document.getElementById('timeScrubber');
-      if (scrubber) scrubber.max = Math.ceil(Math.max(maxT, estimateVideoDuration(vid)));
+      if (scrubber) {
+        scrubber.min = bounds.isPart ? Math.floor(bounds.startSec) : 0;
+        scrubber.max = bounds.isPart ? Math.ceil(bounds.endSec) : Math.ceil(Math.max(maxT, estimateVideoDuration(vid)));
+        const clampedVal = Math.max(Number(scrubber.min), Math.min(Number(scrubber.max), Math.floor(lastKnownRawTime || 0)));
+        scrubber.value = clampedVal;
+      }
       const extBtn = document.getElementById('openYoutubeExternalBtn');
-      if (extBtn) extBtn.href = `https://www.youtube.com/watch?v=${vid.videoId}`;
+      if (extBtn) {
+        extBtn.href = bounds.isPart && bounds.startSec > 0
+          ? `https://www.youtube.com/watch?v=${ytId}&t=${Math.floor(bounds.startSec)}s`
+          : `https://www.youtube.com/watch?v=${ytId}`;
+      }
     }
 
     function highlightActiveRow(shouldScroll = false) {
@@ -6834,6 +6980,7 @@
         let lastPatchedTitle = '';
         let lastPatchedCount = 0;
         const patchedIds = [];
+        const newlyAddedVideos = [];
 
         for (const patch of BUNDLED_VIDEO_PATCHES) {
           if (!patch || !patch.videoId || !patch.rev || !patch.url) continue;
@@ -6867,9 +7014,20 @@
               subtitles: payload.subtitles,
               patchRev: patch.rev
             };
+            if (payload.youtubeId && String(payload.youtubeId).trim()) {
+              cleanVideo.youtubeId = String(payload.youtubeId).trim();
+            }
+            const sSec = Number(payload.startSec);
+            const eSec = Number(payload.endSec);
+            if (payload.startSec !== undefined && payload.startSec !== null && Number.isFinite(sSec) && sSec >= 0) {
+              cleanVideo.startSec = sSec;
+            }
+            if (payload.endSec !== undefined && payload.endSec !== null && Number.isFinite(eSec) && eSec > 0) {
+              cleanVideo.endSec = eSec;
+            }
             const curIdx = videos.findIndex(v => v.videoId === patch.videoId);
             if (curIdx >= 0) videos[curIdx] = cleanVideo;
-            else videos.unshift(cleanVideo);
+            else newlyAddedVideos.push(cleanVideo);
 
             appliedMap[patch.videoId] = patch.rev;
             saveAppliedBundledPatches(appliedMap);
@@ -6880,6 +7038,10 @@
           } catch (e) {
             // Network/offline: do NOT mark applied so it retries automatically when online
           }
+        }
+
+        if (newlyAddedVideos.length > 0) {
+          videos.unshift(...newlyAddedVideos);
         }
 
         if (!anyChanged) return false;
@@ -6903,7 +7065,10 @@
           patchedIds.forEach((pid) => markVideoPendingCloudSync(pid));
         }
 
-        showToast(`✨ '${lastPatchedTitle}' 정밀 자막(${lastPatchedCount}문장)이 자동 업데이트되었어요!`, 4200);
+        const toastText = patchedIds.length > 1
+          ? `✨ 새 정밀 자막 ${patchedIds.length}개 파트가 자동 추가되었어요!`
+          : `✨ '${lastPatchedTitle}' 정밀 자막(${lastPatchedCount}문장)이 자동 업데이트되었어요!`;
+        showToast(toastText, 4200);
         return true;
       })().finally(() => {
         bundledVideoPatchesInFlight = null;
@@ -7238,7 +7403,7 @@
     }
 
     // ==================== PWA Auto-Update & Cache-Bypass Refresh ====================
-    const APP_VERSION = '2026.12.23.28';
+    const APP_VERSION = '2026.12.23.29';
     const STORAGE_APP_VERSION_KEY = 'dual_sub_room_app_version_v1';
     const STORAGE_SESSION_RELOADED_VER_KEY = 'dual_sub_room_session_reloaded_ver_v1';
     let pwaSwRegistration = null;

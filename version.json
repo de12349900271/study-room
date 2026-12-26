@@ -1,5 +1,5 @@
 {
-  "version": "2026.12.23.28",
-  "updatedAt": "2026-12-25T02:06:00Z",
-  "notes": "모바일 상단 헤더 기본 숨김·끌어내려 보기, 하단 고정 바 제거 및 NOW 헤더 H 전체 버튼 이동, 나우플레잉 고정 높이(터치 스크롤 통과) 최적화"
+  "version": "2026.12.23.29",
+  "updatedAt": "2026-12-26T02:05:00Z",
+  "notes": "AI Engineer WARNS (dkxgOV609ck) 40분 영상 4개 파트 정밀 이중자막·단어별 코노 싱크 추가 및 멀티파트(youtubeId/startSec/endSec) 지원"
 }
