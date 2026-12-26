@@ -27,8 +27,8 @@ notepad tools\.env
 
 ## 3. 자막 추출 폴백 순서 (어댑터 구조)
 
-1. `YouTubeTranscriptApiAdapter` — 쿠키 없는 단일 요청 (가장 빠르고 안정적, 앱의 `getEffectiveKaraokeWords`로 자동 코노 싱크)
-2. `YtDlpCookieFreeAdapter` — 크롬 쿠키 미사용, `en` 단일 트랙 `.json3` 단어별 밀리초 타이밍
-3. `SupadataTranscriptAdapter` — `SUPADATA_API_KEY` 설정 시 활성화 (향후 Cloudflare Worker 서버리스와 동일 규격)
+1. `YtDlpCookieFreeAdapter` *(기본 1순위)* — 크롬 쿠키 미사용, `en` 단일 트랙 `.json3` 실제 단어별 밀리초(`tOffsetMs`) 타이밍
+2. `YouTubeTranscriptApiAdapter` *(자동 폴백)* — 쿠키 없는 단일 요청 + 하위 세그먼트 경계 기반 단어 타이밍 정밀 보간
+3. `SupadataTranscriptAdapter` *(선택 폴백)* — `SUPADATA_API_KEY` 설정 시 활성화 (향후 Cloudflare Worker 서버리스와 동일 규격)
 
-> 팁: 단어별 밀리초 타이밍을 1순위로 시도하고 싶으면 `python tools/add_video.py "URL" --prefer-word-timing` 옵션을 사용하세요(429 시 자동으로 `youtube-transcript-api`로 폴백됩니다).
+> 팁: `youtube-transcript-api`를 먼저 쓰고 싶으면 `--fast-api-first`, 추출 시점에 전체 시간 보정을 넣으려면 `--time-offset -0.2` 옵션을 사용할 수 있습니다. (앱 내부의 `-0.2s / 0s / +0.2s` 오프셋 버튼도 영상별로 자동 저장·동기화됩니다!)

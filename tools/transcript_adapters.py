@@ -102,6 +102,51 @@ def _is_sentence_end(text: str) -> bool:
     return False
 
 
+def _interpolate_segment_words(
+    text: str,
+    start_time: float,
+    end_time: float,
+) -> list[dict[str, Any]]:
+    """단일 2~4초 자막 세그먼트 내부에서 글자/구두점 가중치로 단어별 시작 시각을 정밀 보간합니다."""
+    tokens = text.split()
+    if not tokens:
+        return []
+    raw_span = max(0.0, end_time - start_time)
+    max_natural = max(1.0, len(tokens) * 0.55)
+    spoken = min(raw_span * 0.92, max_natural) if raw_span > 0.25 else max(0.35, len(tokens) * 0.30)
+
+    weights: list[float] = []
+    for tok in tokens:
+        letters = sum(1 for ch in tok if ch.isalnum())
+        punct_pause = 2.6 if tok[-1:] in ".!?" else (1.4 if tok[-1:] in ",;:-—" else 0.0)
+        weights.append(max(1.6, letters * 0.85 + 1.1) + punct_pause)
+    total_w = sum(weights) or float(len(tokens))
+
+    cum = 0.0
+    words: list[dict[str, Any]] = []
+    for tok, w in zip(tokens, weights):
+        wt = round(max(0.0, start_time + (cum / total_w) * spoken), 2)
+        words.append({"word": tok, "time": wt})
+        cum += w
+    return words
+
+
+def apply_time_offset_to_subtitles(
+    subtitles: list[dict[str, Any]],
+    offset_sec: float,
+) -> list[dict[str, Any]]:
+    """추출된 자막과 단어별 타임스탬프 전체에 고정 오프셋(초)을 적용합니다."""
+    if not offset_sec or abs(offset_sec) < 1e-6:
+        return subtitles
+    for sub in subtitles:
+        sub["time"] = round(max(0.0, float(sub.get("time", 0.0)) + offset_sec), 2)
+        if isinstance(sub.get("words"), list):
+            for w in sub["words"]:
+                if isinstance(w, dict) and "time" in w:
+                    w["time"] = round(max(0.0, float(w["time"]) + offset_sec), 2)
+    return subtitles
+
+
 def group_segments_into_subtitles(
     raw_segments: list[dict[str, Any]],
     *,
@@ -109,7 +154,8 @@ def group_segments_into_subtitles(
     max_words: int = 16,
     max_duration: float = 7.5,
 ) -> list[dict[str, Any]]:
-    """세그먼트 단위 자막([{time, text, duration}])을 학습용 1문장 단위(8~16단어, 3~7초)로 정리합니다."""
+    """세그먼트 단위 자막([{time, text, duration}])을 1문장 단위(8~16단어, 3~7초)로 정리하고
+    각 하위 세그먼트 경계 시각을 보존해 단어별 words 타이밍까지 정밀하게 생성합니다."""
     cleaned: list[dict[str, Any]] = []
     for seg in raw_segments:
         raw_text = str(seg.get("text") or "").replace("\n", " ")
@@ -123,37 +169,55 @@ def group_segments_into_subtitles(
     if not cleaned:
         return []
 
+    # 각 하위 세그먼트의 실제 종료 상한(다음 세그먼트 시작을 넘지 않도록) 계산
+    for i, seg in enumerate(cleaned):
+        est_end = seg["time"] + (seg["duration"] if seg["duration"] > 0.2 else max(1.2, len(seg["text"].split()) * 0.38))
+        if i + 1 < len(cleaned) and cleaned[i + 1]["time"] > seg["time"]:
+            seg["end"] = min(est_end, cleaned[i + 1]["time"])
+        else:
+            seg["end"] = est_end
+
     subtitles: list[dict[str, Any]] = []
-    buf_texts: list[str] = []
+    buf_segs: list[dict[str, Any]] = []
     buf_start = cleaned[0]["time"]
     buf_words = 0
 
     def flush() -> None:
-        nonlocal buf_texts, buf_words
-        if not buf_texts:
+        nonlocal buf_segs, buf_words
+        if not buf_segs:
             return
-        en_line = WHITESPACE_RE.sub(" ", " ".join(buf_texts)).strip()
+        en_line = WHITESPACE_RE.sub(" ", " ".join(s["text"] for s in buf_segs)).strip()
         if en_line:
+            merged_words: list[dict[str, Any]] = []
+            last_wt = 0.0
+            for seg_item in buf_segs:
+                seg_words = _interpolate_segment_words(seg_item["text"], seg_item["time"], seg_item["end"])
+                for sw in seg_words:
+                    if merged_words and sw["time"] < last_wt:
+                        sw["time"] = last_wt
+                    last_wt = sw["time"]
+                    merged_words.append(sw)
             subtitles.append(
                 {
                     "time": round(buf_start, 2),
                     "en": en_line,
                     "ko": "",
                     "vocab": [],
+                    "words": merged_words,
                 }
             )
-        buf_texts = []
+        buf_segs = []
         buf_words = 0
 
     for idx, seg in enumerate(cleaned):
         seg_words = len(seg["text"].split())
-        if not buf_texts:
+        if not buf_segs:
             buf_start = seg["time"]
 
         # 이전 버퍼가 충분히 찼고 새 세그먼트가 접속사/대문자로 시작하면 앞에서 끊기
         elapsed = seg["time"] - buf_start
         first_tok = seg["text"].split()[0].lower().strip("\"'“‘([") if seg["text"].split() else ""
-        if buf_texts and (
+        if buf_segs and (
             (buf_words + seg_words > max_words and buf_words >= min_words)
             or (elapsed >= max_duration and buf_words >= 6)
             or (buf_words >= min_words and first_tok in CLAUSE_STARTERS and buf_words + seg_words > 12)
@@ -161,10 +225,10 @@ def group_segments_into_subtitles(
             flush()
             buf_start = seg["time"]
 
-        buf_texts.append(seg["text"])
+        buf_segs.append(seg)
         buf_words += seg_words
 
-        # 문장 끝 마침표/물음표/느낌표가 나오고 최소 길이를 채웠거나 다음 세그먼트와 1.2초 이상 간격이 있으면 flush
+        # 문장 끝 마침표/물음표/느낌표가 나오고 최소 길이를 채웠거나 다음 세그먼트와 1.8초 이상 간격이 있으면 flush
         next_gap = (
             cleaned[idx + 1]["time"] - (seg["time"] + seg["duration"])
             if idx + 1 < len(cleaned)
@@ -376,18 +440,21 @@ class SupadataTranscriptAdapter(BaseTranscriptAdapter):
 def extract_transcript_with_fallback(
     url_or_id: str,
     *,
-    prefer_word_timing: bool = False,
+    prefer_word_timing: bool = True,
     supadata_api_key: str | None = None,
+    time_offset_sec: float = 0.0,
 ) -> TranscriptResult:
     """3단계 어댑터 체인으로 유튜브 영어 자막을 자동 추출합니다.
 
-    기본 순서: youtube-transcript-api -> yt-dlp(무쿠키 단일트랙) -> Supadata API
-    prefer_word_timing=True: yt-dlp(무쿠키) -> youtube-transcript-api -> Supadata API
+    기본 순서 (prefer_word_timing=True):
+      1. yt-dlp(무쿠키 단일트랙 .json3) — 실제 단어별 밀리초(tOffsetMs) 정밀 코노 타이밍
+      2. youtube-transcript-api         — 세그먼트 경계 기반 단어 타이밍 정밀 보간
+      3. Supadata API                   — 외부 자막 API 폴백 (SUPADATA_API_KEY 설정 시)
     """
     video_id = extract_youtube_id(url_or_id)
 
-    yt_api = YouTubeTranscriptApiAdapter()
     yt_dlp = YtDlpCookieFreeAdapter(sub_lang="en", sleep_subtitles=3.0)
+    yt_api = YouTubeTranscriptApiAdapter()
     supadata = SupadataTranscriptAdapter(api_key=supadata_api_key)
 
     adapters: list[BaseTranscriptAdapter] = (
@@ -399,9 +466,16 @@ def extract_transcript_with_fallback(
         print(f"  [자막 추출] {adapter.name} 시도 중...")
         try:
             result = adapter.fetch(video_id)
-            timing_label = "단어별 정밀 타이밍" if result.has_word_timing else "문장 타이밍 (앱 자동 코노 보간)"
+            if time_offset_sec and abs(time_offset_sec) >= 1e-6:
+                apply_time_offset_to_subtitles(result.subtitles, time_offset_sec)
+            timing_label = (
+                "실제 단어별 밀리초 타이밍 (.json3)"
+                if result.has_word_timing
+                else "세그먼트 경계 기반 정밀 보간 타이밍"
+            )
+            offset_note = f", 전체 오프셋 {time_offset_sec:+.1f}s 적용" if abs(time_offset_sec) >= 1e-6 else ""
             print(
-                f"  [자막 추출 성공] {adapter.name} — {len(result.subtitles)}문장 ({timing_label})"
+                f"  [자막 추출 성공] {adapter.name} — {len(result.subtitles)}문장 ({timing_label}{offset_note})"
             )
             return result
         except AdapterUnavailableError as exc:

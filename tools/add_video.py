@@ -453,16 +453,18 @@ def process_single_url(
     gemini_api_key: str = "",
     gemini_model: str = DEFAULT_GEMINI_MODEL,
     supadata_api_key: str = "",
+    time_offset_sec: float = 0.0,
     fb_client: FirebaseStudyRoomClient | None = None,
 ) -> list[dict[str, Any]]:
     vid = extract_youtube_id(url)
     print(f"\n▶ 영상 처리 시작: {vid} ({url})")
 
-    # 1) 3단계 폴백 자막 추출
+    # 1) 3단계 폴백 자막 추출 (기본: 단어별 밀리초 타이밍 json3 우선 -> 세그먼트 보간 -> Supadata)
     transcript = extract_transcript_with_fallback(
         vid,
         prefer_word_timing=prefer_word_timing,
         supadata_api_key=supadata_api_key or None,
+        time_offset_sec=time_offset_sec,
     )
 
     # 2) 긴 영상 10분 자동 분할
@@ -528,6 +530,7 @@ def process_pending_queue(
     gemini_api_key: str,
     gemini_model: str,
     supadata_api_key: str,
+    time_offset_sec: float,
     fb_client: FirebaseStudyRoomClient,
 ) -> int:
     print("📥 Firebase 무료 대기열(studyRoom/pendingLinks) 확인 중...")
@@ -554,6 +557,7 @@ def process_pending_queue(
                 gemini_api_key=gemini_api_key,
                 gemini_model=gemini_model,
                 supadata_api_key=supadata_api_key,
+                time_offset_sec=time_offset_sec,
                 fb_client=fb_client,
             )
             fb_client.update_pending_link(
@@ -600,7 +604,19 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument(
         "--prefer-word-timing",
         action="store_true",
-        help="yt-dlp(무쿠키) 단어별 정밀 타이밍을 1순위로 시도하고 실패 시 youtube-transcript-api로 폴백",
+        default=True,
+        help="(기본 활성화) yt-dlp(무쿠키) .json3 단어별 밀리초 타이밍을 1순위로 시도",
+    )
+    parser.add_argument(
+        "--fast-api-first",
+        action="store_true",
+        help="yt-dlp 대신 youtube-transcript-api를 1순위로 시도",
+    )
+    parser.add_argument(
+        "--time-offset",
+        type=float,
+        default=float(os.getenv("DEFAULT_TIME_OFFSET", "0") or 0.0),
+        help="자막 전체에 고정 시간 보정(초) 적용 (예: -0.2 또는 +0.2, 기본값: 0.0)",
     )
     parser.add_argument("--no-translate", action="store_true", help="Gemini 번역 없이 영어 자막만 추출(테스트용)")
     parser.add_argument("--dry-run", action="store_true", help="Firebase에 저장하지 않고 tools/_dry_run_output/에 JSON만 저장")
@@ -610,6 +626,8 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
 def main(argv: list[str] | None = None) -> int:
     args = parse_args(argv)
     split_minutes = 0 if args.no_split else max(0, int(args.split_minutes))
+    prefer_word_timing = not args.fast_api_first
+    time_offset_sec = round(float(args.time_offset or 0.0), 2)
     gemini_api_key = os.getenv("GEMINI_API_KEY", "").strip()
     gemini_model = os.getenv("GEMINI_MODEL", DEFAULT_GEMINI_MODEL).strip() or DEFAULT_GEMINI_MODEL
     supadata_api_key = os.getenv("SUPADATA_API_KEY", "").strip()
@@ -619,11 +637,12 @@ def main(argv: list[str] | None = None) -> int:
             fb_client = build_firebase_client_from_env()
             return process_pending_queue(
                 split_minutes=split_minutes,
-                prefer_word_timing=args.prefer_word_timing,
+                prefer_word_timing=prefer_word_timing,
                 no_translate=args.no_translate,
                 gemini_api_key=gemini_api_key,
                 gemini_model=gemini_model,
                 supadata_api_key=supadata_api_key,
+                time_offset_sec=time_offset_sec,
                 fb_client=fb_client,
             )
 
@@ -643,12 +662,13 @@ def main(argv: list[str] | None = None) -> int:
             url,
             custom_title=args.title,
             split_minutes=split_minutes,
-            prefer_word_timing=args.prefer_word_timing,
+            prefer_word_timing=prefer_word_timing,
             no_translate=args.no_translate,
             dry_run=args.dry_run,
             gemini_api_key=gemini_api_key,
             gemini_model=gemini_model,
             supadata_api_key=supadata_api_key,
+            time_offset_sec=time_offset_sec,
             fb_client=fb_client,
         )
         print("\n✨ 완료되었습니다! study-room 앱(PC/폰)에 자동으로 반영됩니다.")

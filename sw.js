@@ -1,5 +1,5 @@
 // Study Room Service Worker — URL-string Network-First (fixes navigate fetch TypeError rollback)
-const SW_CACHE_NAME = 'study-room-shell-v2026-12-23-30';
+const SW_CACHE_NAME = 'study-room-shell-v2026-12-23-31';
 
 function buildFreshUrl(relativePath) {
   const u = new URL(relativePath, self.location.href);
