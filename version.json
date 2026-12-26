@@ -1,5 +1,5 @@
 {
-  "version": "2026.12.23.29",
-  "updatedAt": "2026-12-26T02:05:00Z",
-  "notes": "AI Engineer WARNS (dkxgOV609ck) 40분 영상 4개 파트 정밀 이중자막·단어별 코노 싱크 추가 및 멀티파트(youtubeId/startSec/endSec) 지원"
+  "version": "2026.12.23.30",
+  "updatedAt": "2026-12-26T02:14:00Z",
+  "notes": "폰 전용 [+ 링크 추가] 무료 대기열(pendingLinks) UI 추가 및 PC 원클릭 자동 자막 추출·10분 분할·Gemini 번역 도구(tools/add_video.py) 구축"
 }

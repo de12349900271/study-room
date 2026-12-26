@@ -4,3 +4,13 @@
 *.json3
 __pycache__/
 *.pyc
+
+# Local secrets & environment variables (NEVER commit to GitHub Pages repo)
+.env
+tools/.env
+worker/.dev.vars
+*service-account*.json
+*firebase-adminsdk*.json
+tools/_dry_run_output/
+.venv/
+tools/.venv/
