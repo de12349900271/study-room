@@ -2,7 +2,7 @@
 <html lang="ko" class="dark">
 <head>
   <!-- PWA App Manifest & Icons -->
-  <link rel="manifest" href="./manifest.json?v=2026.12.23.32" />
+  <link rel="manifest" href="./manifest.json?v=2026.12.23.33" />
   <meta name="theme-color" content="#0B0D11" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black" />
@@ -4852,20 +4852,29 @@
       const sel = document.getElementById('videoSwitcher');
       if (!sel) return;
       sel.innerHTML = '';
-      videos.forEach(v => {
+      const groups = buildGroupedVideoList(videos);
+      let activeGroupKey = '';
+      groups.forEach(group => {
         const opt = document.createElement('option');
-        opt.value = v.videoId;
-        const meta = getWatchProgressMeta(v.videoId, v);
-        const statusTag = meta.status === 'done'
+        opt.value = group.key;
+        const statusTag = group.status === 'done'
           ? '[완료]'
-          : meta.status === 'watching'
-            ? `[학습 중 ${meta.percent}%]`
+          : group.status === 'watching'
+            ? `[학습 중 ${group.percent}%]`
             : '[새것]';
-        opt.textContent = `${statusTag} ${v.title || `YouTube (${v.videoId})`}`;
-        if (v.videoId === currentVideoId) opt.selected = true;
+        const partSuffix = group.isMultiPart ? ` (${group.parts.length}파트)` : '';
+        opt.textContent = `${statusTag} ${group.title || `YouTube (${group.key})`}${partSuffix}`;
+        if (group.isCurrentGroup) {
+          opt.selected = true;
+          activeGroupKey = group.key;
+        }
         sel.appendChild(opt);
       });
-      sel.value = currentVideoId;
+      if (activeGroupKey) {
+        sel.value = activeGroupKey;
+      } else if (groups.length > 0) {
+        sel.value = groups[0].key;
+      }
       const vid = getCurrentVideo();
       const bounds = getVideoBounds(vid);
       const ytId = getYoutubeId(vid);
@@ -5904,7 +5913,11 @@
 
     function initEvents() {
       document.getElementById('videoSwitcher').addEventListener('change', (e) => {
-        applyCurrentVideo(e.target.value, {
+        const selectedKey = e.target.value;
+        const matchedGroup = buildGroupedVideoList(videos).find(g => g.key === selectedKey);
+        const targetPart = matchedGroup ? pickResumePartForGroup(matchedGroup) : null;
+        const targetVideoId = (targetPart && targetPart.videoId) || selectedKey;
+        applyCurrentVideo(targetVideoId, {
           persistLocal: true,
           persistCloud: true,
           resetPlayback: true,
@@ -8172,7 +8185,7 @@
     }
 
     // ==================== PWA Auto-Update & Cache-Bypass Refresh ====================
-    const APP_VERSION = '2026.12.23.32';
+    const APP_VERSION = '2026.12.23.33';
     const STORAGE_APP_VERSION_KEY = 'dual_sub_room_app_version_v1';
     const STORAGE_SESSION_RELOADED_VER_KEY = 'dual_sub_room_session_reloaded_ver_v1';
     let pwaSwRegistration = null;
