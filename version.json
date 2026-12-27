@@ -1,5 +1,5 @@
 {
-  "version": "2026.12.23.33",
-  "updatedAt": "2026-12-26T03:32:00Z",
-  "notes": "상단 영상 선택 드롭다운(renderVideoSwitcher)도 분할 영상 1줄 묶음 표시 및 마지막 학습 파트 자동 연결 적용"
+  "version": "2026.12.23.34",
+  "updatedAt": "2026-12-27T13:19:00Z",
+  "notes": "manifest.json 화면 방향을 portrait(세로 고정)으로 변경"
 }
