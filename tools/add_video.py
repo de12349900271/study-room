@@ -15,6 +15,7 @@
 from __future__ import annotations
 
 import argparse
+from datetime import date, datetime, timedelta, timezone
 import html
 import json
 import math
@@ -24,6 +25,11 @@ import sys
 import time
 from pathlib import Path
 from typing import Any
+
+try:
+    from zoneinfo import ZoneInfo
+except ImportError:
+    ZoneInfo = None  # type: ignore
 
 import requests
 
@@ -54,6 +60,186 @@ DEFAULT_GEMINI_MODEL = "gemini-2.5-flash"
 DEFAULT_SPLIT_MINUTES = 10
 DEFAULT_SPLIT_THRESHOLD_MINUTES = 12
 DEFAULT_CHUNK_SIZE = 45
+
+# 하루 최대 Gemini API 호출 한도 (Google AI Studio RPD 기준 — 필요 시 숫자만 바꾸거나 tools/api_usage.json의 dailyLimit 수정)
+DAILY_LIMIT = 500
+API_USAGE_FILE = TOOLS_DIR / "api_usage.json"
+_KST_TZ = timezone(timedelta(hours=9))
+_SESSION_GEMINI_CALLS = 0
+
+
+def _nth_sunday_of_month(year: int, month: int, n: int) -> date:
+    first_day = date(year, month, 1)
+    days_until_sunday = (6 - first_day.weekday()) % 7
+    return first_day + timedelta(days=days_until_sunday + 7 * (n - 1))
+
+
+def _is_us_pacific_dst_utc(dt_utc: datetime) -> bool:
+    """미국 태평양 서머타임(PDT) 여부 판별 (3월 둘째 일요일 10:00 UTC ~ 11월 첫째 일요일 09:00 UTC)."""
+    dt_utc = dt_utc.astimezone(timezone.utc)
+    year = dt_utc.year
+    dst_start_sun = _nth_sunday_of_month(year, 3, 2)
+    dst_end_sun = _nth_sunday_of_month(year, 11, 1)
+    dst_start_utc = datetime(year, 3, dst_start_sun.day, 10, 0, tzinfo=timezone.utc)
+    dst_end_utc = datetime(year, 11, dst_end_sun.day, 9, 0, tzinfo=timezone.utc)
+    return dst_start_utc <= dt_utc < dst_end_utc
+
+
+def _get_pacific_now_and_next_reset(now_utc: datetime | None = None) -> tuple[datetime, datetime, datetime]:
+    """미국 태평양 시간(America/Los_Angeles) 현재 시각과 다음 자정(00:00) 초기화 시각(UTC, KST)을 계산합니다."""
+    now_utc = (now_utc or datetime.now(timezone.utc)).astimezone(timezone.utc)
+    if ZoneInfo is not None:
+        try:
+            pt_tz = ZoneInfo("America/Los_Angeles")
+            kst_tz = ZoneInfo("Asia/Seoul")
+            now_pt = now_utc.astimezone(pt_tz)
+            next_pt_date = now_pt.date() + timedelta(days=1)
+            next_reset_pt = datetime(
+                next_pt_date.year, next_pt_date.month, next_pt_date.day, 0, 0, 0, tzinfo=pt_tz
+            )
+            return now_pt, next_reset_pt.astimezone(timezone.utc), next_reset_pt.astimezone(kst_tz)
+        except Exception:
+            pass
+
+    # Windows 등 tzdata 미설치 환경에서도 동일하게 동작하는 자체 태평양 서머타임 계산 폴백
+    cur_offset = timedelta(hours=-7) if _is_us_pacific_dst_utc(now_utc) else timedelta(hours=-8)
+    now_pt = now_utc.astimezone(timezone(cur_offset))
+    next_pt_date = now_pt.date() + timedelta(days=1)
+    dst_start_sun = _nth_sunday_of_month(next_pt_date.year, 3, 2)
+    dst_end_sun = _nth_sunday_of_month(next_pt_date.year, 11, 1)
+    next_midnight_is_pdt = dst_start_sun < next_pt_date <= dst_end_sun
+    next_offset = timedelta(hours=-7) if next_midnight_is_pdt else timedelta(hours=-8)
+    next_reset_pt = datetime(
+        next_pt_date.year, next_pt_date.month, next_pt_date.day, 0, 0, 0, tzinfo=timezone(next_offset)
+    )
+    return now_pt, next_reset_pt.astimezone(timezone.utc), next_reset_pt.astimezone(_KST_TZ)
+
+
+def _resolve_daily_limit(stored_limit: Any = None) -> int:
+    env_raw = os.getenv("GEMINI_DAILY_LIMIT", "").strip()
+    if env_raw:
+        try:
+            v = int(env_raw)
+            if v > 0:
+                return v
+        except ValueError:
+            pass
+    if stored_limit is not None:
+        try:
+            v = int(stored_limit)
+            if v > 0:
+                return v
+        except (TypeError, ValueError):
+            pass
+    return max(1, int(DAILY_LIMIT))
+
+
+def load_api_usage(*, usage_file: Path | None = None, now_utc: datetime | None = None) -> dict[str, Any]:
+    """로컬 JSON(tools/api_usage.json)에서 오늘(미국 태평양 날짜 기준) 누적 API 호출 횟수를 읽습니다."""
+    target_file = usage_file or API_USAGE_FILE
+    now_utc = (now_utc or datetime.now(timezone.utc)).astimezone(timezone.utc)
+    now_pt, _, _ = _get_pacific_now_and_next_reset(now_utc)
+    today_pt = now_pt.date().isoformat()
+
+    raw: dict[str, Any] = {}
+    if target_file.exists():
+        try:
+            parsed = json.loads(target_file.read_text(encoding="utf-8"))
+            if isinstance(parsed, dict):
+                raw = parsed
+        except Exception:
+            raw = {}
+
+    daily_limit = _resolve_daily_limit(raw.get("dailyLimit"))
+    stored_date = str(raw.get("datePt") or "").strip()
+    if stored_date == today_pt:
+        try:
+            used = max(0, int(raw.get("used", 0)))
+        except (TypeError, ValueError):
+            used = 0
+    else:
+        # 미국 태평양 자정이 지나 날짜가 바뀌면 자동 초기화
+        used = 0
+
+    return {
+        "datePt": today_pt,
+        "used": used,
+        "dailyLimit": daily_limit,
+        "updatedAt": now_utc.astimezone(_KST_TZ).isoformat(timespec="seconds"),
+    }
+
+
+def save_api_usage(usage: dict[str, Any], *, usage_file: Path | None = None) -> None:
+    target_file = usage_file or API_USAGE_FILE
+    try:
+        target_file.parent.mkdir(parents=True, exist_ok=True)
+        target_file.write_text(json.dumps(usage, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    except Exception:
+        pass
+
+
+def record_gemini_api_call(count: int = 1, *, usage_file: Path | None = None) -> dict[str, Any]:
+    """실제 Gemini API 호출(분류·번역·재시도 포함) 1회를 세션 카운터와 로컬 JSON에 즉시 기록합니다."""
+    global _SESSION_GEMINI_CALLS
+    inc = max(0, int(count))
+    _SESSION_GEMINI_CALLS += inc
+    usage = load_api_usage(usage_file=usage_file)
+    usage["used"] = int(usage["used"]) + inc
+    save_api_usage(usage, usage_file=usage_file)
+    return usage
+
+
+def get_session_gemini_calls() -> int:
+    return _SESSION_GEMINI_CALLS
+
+
+def format_api_usage_summary(
+    run_calls: int,
+    *,
+    run_label: str = "이번 영상",
+    usage_file: Path | None = None,
+    now_utc: datetime | None = None,
+) -> str:
+    target_file = usage_file or API_USAGE_FILE
+    now_utc = (now_utc or datetime.now(timezone.utc)).astimezone(timezone.utc)
+    usage = load_api_usage(usage_file=target_file, now_utc=now_utc)
+    if not target_file.exists():
+        save_api_usage(usage, usage_file=target_file)
+
+    used = int(usage["used"])
+    limit = int(usage["dailyLimit"])
+    remaining = max(0, limit - used)
+
+    _, next_reset_utc, next_reset_kst = _get_pacific_now_and_next_reset(now_utc)
+    now_kst = now_utc.astimezone(next_reset_kst.tzinfo or _KST_TZ)
+
+    day_diff = (next_reset_kst.date() - now_kst.date()).days
+    if day_diff == 0:
+        day_label = "오늘"
+    elif day_diff == 1:
+        day_label = "내일"
+    else:
+        day_label = f"{next_reset_kst.month}월 {next_reset_kst.day}일"
+
+    hour24 = next_reset_kst.hour
+    ampm = "오전" if hour24 < 12 else "오후"
+    hour12 = hour24 % 12 or 12
+    time_str = f"{ampm} {hour12}:{next_reset_kst.minute:02d}"
+
+    rem_sec = max(0, int((next_reset_utc - now_utc).total_seconds()))
+    rem_hours = rem_sec // 3600
+    rem_mins = (rem_sec % 3600) // 60
+
+    lines = [
+        f"[오늘 사용 한도] {used}회 / {limit}회 ({run_label} {run_calls}회)",
+        f"[현재 남은 한도] {remaining}회",
+        f"[초기화 시간] {day_label} {time_str} (약 {rem_hours}시간 {rem_mins}분 남음)",
+    ]
+    return "\n".join(lines)
+
+
+def print_api_usage_summary(run_calls: int, *, run_label: str = "이번 영상") -> None:
+    print("\n" + format_api_usage_summary(run_calls, run_label=run_label))
 
 _WHITESPACE_RE = re.compile(r"\s+")
 _EDGE_NON_ALNUM_RE = re.compile(r"^[^a-zA-Z0-9]+|[^a-zA-Z0-9]+$")
@@ -559,8 +745,13 @@ def _call_gemini_json(prompt: str, api_key: str, model: str, timeout: float = 12
     try:
         from google import genai  # type: ignore
         from google.genai import types  # type: ignore
+    except ImportError:
+        genai = None  # type: ignore
+        types = None  # type: ignore
 
+    if genai is not None and types is not None:
         client = genai.Client(api_key=api_key)
+        record_gemini_api_call(1)
         resp = client.models.generate_content(
             model=model,
             contents=prompt,
@@ -573,8 +764,6 @@ def _call_gemini_json(prompt: str, api_key: str, model: str, timeout: float = 12
         if not raw_text:
             raise RuntimeError("Gemini SDK 응답이 비어 있습니다.")
         return json.loads(raw_text)
-    except ImportError:
-        pass
 
     # 2) google-genai 미설치 시 공식 REST 엔드포인트 직접 호출
     endpoint = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
@@ -589,6 +778,7 @@ def _call_gemini_json(prompt: str, api_key: str, model: str, timeout: float = 12
             "temperature": 0.25,
         },
     }
+    record_gemini_api_call(1)
     res = requests.post(endpoint, headers=headers, json=body, timeout=timeout)
     if not res.ok:
         raise RuntimeError(f"Gemini API HTTP {res.status_code}: {res.text[:260]}")
@@ -917,78 +1107,87 @@ def process_single_url(
 ) -> list[dict[str, Any]]:
     vid = extract_youtube_id(url)
     is_shorts_url = "/shorts/" in str(url or "").lower()
+    calls_before = get_session_gemini_calls()
     print(f"\n▶ 영상 처리 시작: {vid} ({url})")
 
-    # 1) 3단계 폴백 자막 추출 (기본: 단어별 밀리초 타이밍 json3 우선 -> 세그먼트 보간 -> Supadata)
-    transcript = extract_transcript_with_fallback(
-        vid,
-        prefer_word_timing=prefer_word_timing,
-        supadata_api_key=supadata_api_key or None,
-        time_offset_sec=time_offset_sec,
-    )
-
-    # 1.5) 카테고리 자동 분류 (수동 지정 -> Gemini 분류 -> 키워드 폴백)
-    base_title = (custom_title or transcript.title or f"YouTube ({transcript.video_id})").strip()
-    sample_en_lines = [clean_subtitle_text(s.get("en", "")) for s in transcript.subtitles[:15] if s.get("en")]
-    if custom_category.strip():
-        resolved_category = normalize_category(custom_category)
-    elif not no_translate and gemini_api_key:
-        resolved_category = classify_video_category_with_gemini(
-            base_title,
-            sample_en_lines,
-            api_key=gemini_api_key,
-            model=gemini_model,
+    try:
+        # 1) 3단계 폴백 자막 추출 (기본: 단어별 밀리초 타이밍 json3 우선 -> 세그먼트 보간 -> Supadata)
+        transcript = extract_transcript_with_fallback(
+            vid,
+            prefer_word_timing=prefer_word_timing,
+            supadata_api_key=supadata_api_key or None,
+            time_offset_sec=time_offset_sec,
         )
-    else:
-        resolved_category = infer_category_from_text(base_title, sample_en_lines)
-    added_at_ms = int(time.time() * 1000)
 
-    # 2) 긴 영상 10분 자동 분할 (+ addedAt, category, isShort 메타데이터 부여)
-    entries = build_video_entries(
-        transcript,
-        custom_title=custom_title,
-        split_minutes=split_minutes,
-        category=resolved_category,
-        added_at=added_at_ms,
-        is_short=is_shorts_url,
-    )
-    print(
-        f"  [분할/분류] 총 {len(transcript.subtitles)}문장 → "
-        f"{len(entries)}개 엔트리 ({', '.join(e['videoId'] for e in entries)}) | "
-        f"분류: {resolved_category}{' | Shorts' if entries[0].get('isShort') else ''}"
-    )
-
-    # 3) Gemini API 번역 & 핵심 표현 생성
-    if not no_translate:
-        for e in entries:
-            print(f"  [번역 시작] {e['videoId']} — {e['title']} ({len(e['subtitles'])}문장)")
-            e["subtitles"] = translate_subtitles_with_gemini(
-                e["subtitles"],
-                title=e["title"],
+        # 1.5) 카테고리 자동 분류 (수동 지정 -> Gemini 분류 -> 키워드 폴백)
+        base_title = (custom_title or transcript.title or f"YouTube ({transcript.video_id})").strip()
+        sample_en_lines = [clean_subtitle_text(s.get("en", "")) for s in transcript.subtitles[:15] if s.get("en")]
+        if custom_category.strip():
+            resolved_category = normalize_category(custom_category)
+        elif not no_translate and gemini_api_key:
+            resolved_category = classify_video_category_with_gemini(
+                base_title,
+                sample_en_lines,
                 api_key=gemini_api_key,
                 model=gemini_model,
             )
-            vocab_cnt = sum(len(s.get("vocab") or []) for s in e["subtitles"])
-            print(f"  [번역 완료] {e['videoId']}: {len(e['subtitles'])}문장, 핵심 표현 {vocab_cnt}개")
-    else:
-        print("  [알림] --no-translate 옵션으로 번역을 건너뛰었습니다.")
+        else:
+            resolved_category = infer_category_from_text(base_title, sample_en_lines)
+        added_at_ms = int(time.time() * 1000)
 
-    # 4) 저장 (dry-run이면 로컬 preview 파일만 저장, 기본은 Firebase RTDB 직접 반영)
-    if dry_run:
-        out_dir = TOOLS_DIR / "_dry_run_output"
-        out_dir.mkdir(parents=True, exist_ok=True)
-        for e in entries:
-            p = out_dir / f"{e['videoId']}.json"
-            p.write_text(json.dumps(e, ensure_ascii=False, indent=2), encoding="utf-8")
-            print(f"  [Dry-Run 저장] {p}")
-    else:
-        if fb_client is None:
-            raise RuntimeError("Firebase 클라이언트가 초기화되지 않았습니다.")
-        total_videos = fb_client.merge_and_save_videos(entries)
+        # 2) 긴 영상 10분 자동 분할 (+ addedAt, category, isShort 메타데이터 부여)
+        entries = build_video_entries(
+            transcript,
+            custom_title=custom_title,
+            split_minutes=split_minutes,
+            category=resolved_category,
+            added_at=added_at_ms,
+            is_short=is_shorts_url,
+        )
         print(
-            f"  ✅ Firebase 저장 완료! ({len(entries)}개 추가/갱신, 전체 영상 목록 {total_videos}개)"
+            f"  [분할/분류] 총 {len(transcript.subtitles)}문장 → "
+            f"{len(entries)}개 엔트리 ({', '.join(e['videoId'] for e in entries)}) | "
+            f"분류: {resolved_category}{' | Shorts' if entries[0].get('isShort') else ''}"
         )
 
+        # 3) Gemini API 번역 & 핵심 표현 생성
+        if not no_translate:
+            for e in entries:
+                print(f"  [번역 시작] {e['videoId']} — {e['title']} ({len(e['subtitles'])}문장)")
+                e["subtitles"] = translate_subtitles_with_gemini(
+                    e["subtitles"],
+                    title=e["title"],
+                    api_key=gemini_api_key,
+                    model=gemini_model,
+                )
+                vocab_cnt = sum(len(s.get("vocab") or []) for s in e["subtitles"])
+                print(f"  [번역 완료] {e['videoId']}: {len(e['subtitles'])}문장, 핵심 표현 {vocab_cnt}개")
+        else:
+            print("  [알림] --no-translate 옵션으로 번역을 건너뛰었습니다.")
+
+        # 4) 저장 (dry-run이면 로컬 preview 파일만 저장, 기본은 Firebase RTDB 직접 반영)
+        if dry_run:
+            out_dir = TOOLS_DIR / "_dry_run_output"
+            out_dir.mkdir(parents=True, exist_ok=True)
+            for e in entries:
+                p = out_dir / f"{e['videoId']}.json"
+                p.write_text(json.dumps(e, ensure_ascii=False, indent=2), encoding="utf-8")
+                print(f"  [Dry-Run 저장] {p}")
+        else:
+            if fb_client is None:
+                raise RuntimeError("Firebase 클라이언트가 초기화되지 않았습니다.")
+            total_videos = fb_client.merge_and_save_videos(entries)
+            print(
+                f"  ✅ Firebase 저장 완료! ({len(entries)}개 추가/갱신, 전체 영상 목록 {total_videos}개)"
+            )
+    except Exception:
+        video_calls = get_session_gemini_calls() - calls_before
+        if video_calls > 0:
+            print_api_usage_summary(video_calls, run_label="이번 영상")
+        raise
+
+    video_calls = get_session_gemini_calls() - calls_before
+    print_api_usage_summary(video_calls, run_label="이번 영상")
     return entries
 
 
@@ -1020,6 +1219,7 @@ def process_pending_queue(
         return 0
 
     print(f"총 {len(pending)}건의 대기 링크를 순차 처리합니다.")
+    queue_calls_before = get_session_gemini_calls()
     success_count = 0
     for idx, (push_id, item) in enumerate(pending, start=1):
         url = str(item.get("url") or "").strip()
@@ -1066,7 +1266,9 @@ def process_pending_queue(
             except Exception:
                 pass
 
+    queue_calls = get_session_gemini_calls() - queue_calls_before
     print(f"\n🎉 대기열 일괄 처리 종료: 성공 {success_count}/{len(pending)}건")
+    print_api_usage_summary(queue_calls, run_label="이번 대기열")
     return 0 if success_count == len(pending) else 1
 
 
