@@ -341,6 +341,110 @@ def normalize_vocab_entries(raw_vocab: Any, en_text: str, *, max_items: int = 4)
     return result
 
 
+VALID_CATEGORIES: tuple[str, ...] = ("AI", "과학", "생물학", "연예가십", "기타")
+
+_CATEGORY_KEYWORD_RULES: tuple[tuple[str, tuple[str, ...]], ...] = (
+    (
+        "생물학",
+        (
+            "biology", "dna", "rna", "gene", "genetic", "genome", "crispr", "cell", "cells",
+            "protein", "evolution", "brain", "neuro", "neuron", "cancer", "virus", "bacteria",
+            "immune", "longevity", "aging", "medicine", "medical", "microbiome", "species",
+            "organism", "anatomy", "hormone", "sleep", "생물", "유전", "세포", "뇌과학", "의학", "노화",
+        ),
+    ),
+    (
+        "과학",
+        (
+            "physics", "quantum", "universe", "cosmos", "space", "astronomy", "black hole",
+            "relativity", "mathematics", "math", "chemistry", "nuclear", "fusion", "gravity",
+            "particle", "atom", "thermodynamics", "nasa", "rocket", "planet", "science",
+            "scientific", "experiment", "과학", "물리", "양자", "우주", "수학", "화학",
+        ),
+    ),
+    (
+        "AI",
+        (
+            "artificial intelligence", "openai", "anthropic", "deepmind", "claude", "chatgpt",
+            "gpt-", "gpt2", "gpt3", "gpt4", "llm", "agi", "superintelligence", "machine learning",
+            "neural network", "transformer", "whistleblower", "dario amodei", "sam altman",
+            "gemini", "autonomous", "agentic", "ai engineer", "ai model", "ai safety", "nvidia",
+            "compute", "alignment", "인공지능", "머신러닝", "딥러닝",
+        ),
+    ),
+    (
+        "연예가십",
+        (
+            "celebrity", "hollywood", "gossip", "scandal", "drama", "actor", "actress", "singer",
+            "k-pop", "kpop", "idol", "oscar", "grammy", "paparazzi", "tmz", "breakup", "dating",
+            "netflix", "showbiz", "movie star", "red carpet", "연예", "가십", "할리우드", "배우", "아이돌", "스캔들",
+        ),
+    ),
+)
+
+
+def normalize_category(raw: Any) -> str:
+    s = clean_subtitle_text(raw)
+    if s in VALID_CATEGORIES:
+        return s
+    low = s.lower()
+    if low in ("ai", "tech", "인공지능"):
+        return "AI"
+    if low in ("science", "physics", "과학"):
+        return "과학"
+    if low in ("biology", "bio", "medicine", "생물", "생물학"):
+        return "생물학"
+    if low in ("gossip", "entertainment", "celebrity", "연예", "연예가십"):
+        return "연예가십"
+    return "기타"
+
+
+def infer_category_from_text(title: str, sample_lines: list[str] | None = None) -> str:
+    """제목과 초반 자막 키워드 기반으로 기본 카테고리(AI/과학/생물학/연예가십/기타)를 추론합니다."""
+    blob = f"{title} " + " ".join((sample_lines or [])[:12])
+    low = blob.lower()
+    scores: dict[str, int] = {c: 0 for c in VALID_CATEGORIES}
+    # AI 단독 약어는 단어 경계(\bai\b)로 체크해 오탐 방지
+    if re.search(r"\bai\b", low):
+        scores["AI"] += 3
+    for cat, keywords in _CATEGORY_KEYWORD_RULES:
+        for kw in keywords:
+            if kw in low:
+                scores[cat] += 2 if kw in title.lower() else 1
+    best_cat = max(("AI", "과학", "생물학", "연예가십"), key=lambda c: scores[c])
+    return best_cat if scores[best_cat] > 0 else "기타"
+
+
+def classify_video_category_with_gemini(
+    title: str,
+    sample_lines: list[str],
+    *,
+    api_key: str,
+    model: str = DEFAULT_GEMINI_MODEL,
+) -> str:
+    """Gemini API로 영상 주제를 5개 표준 카테고리(AI/과학/생물학/연예가십/기타) 중 하나로 분류합니다."""
+    fallback = infer_category_from_text(title, sample_lines)
+    if not api_key:
+        return fallback
+    snippet = "\n".join(f"- {line}" for line in sample_lines[:15])
+    prompt = f"""Classify the following YouTube video into EXACTLY ONE category from this list:
+["AI", "과학", "생물학", "연예가십", "기타"]
+
+Video title: {title}
+Opening transcript excerpts:
+{snippet}
+
+Return ONLY a JSON object like: {{"category": "AI"}}
+"""
+    try:
+        resp = _call_gemini_json(prompt, api_key=api_key, model=model, timeout=30.0)
+        if isinstance(resp, dict) and resp.get("category"):
+            return normalize_category(resp.get("category"))
+    except Exception as exc:
+        print(f"  [분류 폴백] Gemini 자동 분류 생략({str(exc)[:80]}) → 키워드 분류 사용: {fallback}")
+    return fallback
+
+
 # ==================== 1. 긴 영상 자동 분할 (10분 단위) ====================
 
 def build_video_entries(
@@ -349,6 +453,9 @@ def build_video_entries(
     custom_title: str = "",
     split_minutes: int = DEFAULT_SPLIT_MINUTES,
     split_threshold_minutes: int = DEFAULT_SPLIT_THRESHOLD_MINUTES,
+    category: str = "",
+    added_at: int | None = None,
+    is_short: bool = False,
 ) -> list[dict[str, Any]]:
     """추출된 자막을 단일 엔트리 또는 10분 단위 멀티파트 엔트리 목록으로 구성합니다."""
     subs = transcript.subtitles
@@ -358,15 +465,30 @@ def build_video_entries(
     base_title = (custom_title or transcript.title or f"YouTube ({transcript.video_id})").strip()
     last_time = float(subs[-1].get("time", 0.0))
     total_sec = int(math.ceil(last_time + 5.0))
+    resolved_added_at = int(added_at) if added_at else int(time.time() * 1000)
+    resolved_category = normalize_category(category) if category else infer_category_from_text(
+        base_title, [str(s.get("en") or "") for s in subs[:12]]
+    )
+
+    def _stamp_meta(entry: dict[str, Any], *, short_flag: bool = False) -> dict[str, Any]:
+        entry["category"] = resolved_category
+        entry["addedAt"] = resolved_added_at
+        if short_flag:
+            entry["isShort"] = True
+        return entry
 
     # 짧은 영상이거나 분할 비활성화 시 기존 단일 스키마 그대로 반환
     if split_minutes <= 0 or total_sec <= split_threshold_minutes * 60:
+        detected_short = bool(is_short or total_sec <= 70)
         return [
-            {
-                "videoId": transcript.video_id,
-                "title": base_title,
-                "subtitles": subs,
-            }
+            _stamp_meta(
+                {
+                    "videoId": transcript.video_id,
+                    "title": base_title,
+                    "subtitles": subs,
+                },
+                short_flag=detected_short,
+            )
         ]
 
     part_len = split_minutes * 60
@@ -390,12 +512,16 @@ def build_video_entries(
         raw_groups.append(cur_group)
 
     if len(raw_groups) == 1:
+        detected_short = bool(is_short or total_sec <= 70)
         return [
-            {
-                "videoId": transcript.video_id,
-                "title": base_title,
-                "subtitles": subs,
-            }
+            _stamp_meta(
+                {
+                    "videoId": transcript.video_id,
+                    "title": base_title,
+                    "subtitles": subs,
+                },
+                short_flag=detected_short,
+            )
         ]
 
     total_parts = len(raw_groups)
@@ -409,14 +535,17 @@ def build_video_entries(
             end_sec = max(total_sec, start_sec + 10)
 
         entries.append(
-            {
-                "videoId": f"{transcript.video_id}_p{part_num}",
-                "youtubeId": transcript.video_id,
-                "startSec": start_sec,
-                "endSec": end_sec,
-                "title": f"[Part {part_num}/{total_parts}] {base_title}",
-                "subtitles": group,
-            }
+            _stamp_meta(
+                {
+                    "videoId": f"{transcript.video_id}_p{part_num}",
+                    "youtubeId": transcript.video_id,
+                    "startSec": start_sec,
+                    "endSec": end_sec,
+                    "title": f"[Part {part_num}/{total_parts}] {base_title}",
+                    "subtitles": group,
+                },
+                short_flag=False,
+            )
         )
 
     return entries
@@ -775,6 +904,7 @@ def process_single_url(
     url: str,
     *,
     custom_title: str = "",
+    custom_category: str = "",
     split_minutes: int = DEFAULT_SPLIT_MINUTES,
     prefer_word_timing: bool = False,
     no_translate: bool = False,
@@ -786,6 +916,7 @@ def process_single_url(
     fb_client: FirebaseStudyRoomClient | None = None,
 ) -> list[dict[str, Any]]:
     vid = extract_youtube_id(url)
+    is_shorts_url = "/shorts/" in str(url or "").lower()
     print(f"\n▶ 영상 처리 시작: {vid} ({url})")
 
     # 1) 3단계 폴백 자막 추출 (기본: 단어별 밀리초 타이밍 json3 우선 -> 세그먼트 보간 -> Supadata)
@@ -796,15 +927,35 @@ def process_single_url(
         time_offset_sec=time_offset_sec,
     )
 
-    # 2) 긴 영상 10분 자동 분할
+    # 1.5) 카테고리 자동 분류 (수동 지정 -> Gemini 분류 -> 키워드 폴백)
+    base_title = (custom_title or transcript.title or f"YouTube ({transcript.video_id})").strip()
+    sample_en_lines = [clean_subtitle_text(s.get("en", "")) for s in transcript.subtitles[:15] if s.get("en")]
+    if custom_category.strip():
+        resolved_category = normalize_category(custom_category)
+    elif not no_translate and gemini_api_key:
+        resolved_category = classify_video_category_with_gemini(
+            base_title,
+            sample_en_lines,
+            api_key=gemini_api_key,
+            model=gemini_model,
+        )
+    else:
+        resolved_category = infer_category_from_text(base_title, sample_en_lines)
+    added_at_ms = int(time.time() * 1000)
+
+    # 2) 긴 영상 10분 자동 분할 (+ addedAt, category, isShort 메타데이터 부여)
     entries = build_video_entries(
         transcript,
         custom_title=custom_title,
         split_minutes=split_minutes,
+        category=resolved_category,
+        added_at=added_at_ms,
+        is_short=is_shorts_url,
     )
     print(
-        f"  [분할 구성] 총 {len(transcript.subtitles)}문장 → "
-        f"{len(entries)}개 엔트리 ({', '.join(e['videoId'] for e in entries)})"
+        f"  [분할/분류] 총 {len(transcript.subtitles)}문장 → "
+        f"{len(entries)}개 엔트리 ({', '.join(e['videoId'] for e in entries)}) | "
+        f"분류: {resolved_category}{' | Shorts' if entries[0].get('isShort') else ''}"
     )
 
     # 3) Gemini API 번역 & 핵심 표현 생성
@@ -873,12 +1024,14 @@ def process_pending_queue(
     for idx, (push_id, item) in enumerate(pending, start=1):
         url = str(item.get("url") or "").strip()
         custom_title = str(item.get("customTitle") or "").strip()
+        custom_category = str(item.get("category") or "").strip()
         print(f"\n[{idx}/{len(pending)}] 대기열 항목 처리 중 (id={push_id})")
         try:
             fb_client.update_pending_link(push_id, {"status": "processing", "errorMessage": ""})
             entries = process_single_url(
                 url,
                 custom_title=custom_title,
+                custom_category=custom_category,
                 split_minutes=split_minutes,
                 prefer_word_timing=prefer_word_timing,
                 no_translate=no_translate,
@@ -894,6 +1047,7 @@ def process_pending_queue(
                 {
                     "status": "done",
                     "resolvedTitle": entries[0]["title"],
+                    "category": entries[0].get("category", "기타"),
                     "addedVideoIds": [e["videoId"] for e in entries],
                     "partCount": len(entries),
                     "completedAt": int(time.time() * 1000),
@@ -923,6 +1077,11 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument("url", nargs="?", help="추가할 유튜브 URL 또는 11자리 영상 ID")
     parser.add_argument("--queue", action="store_true", help="Firebase studyRoom/pendingLinks 대기열 일괄 처리")
     parser.add_argument("--title", default="", help="영상 제목 직접 지정 (생략 시 자동 조회)")
+    parser.add_argument(
+        "--category",
+        default="",
+        help=f"영상 카테고리 직접 지정 ({'/'.join(VALID_CATEGORIES)}, 생략 시 Gemini 자동 분류)",
+    )
     parser.add_argument(
         "--split-minutes",
         type=int,
@@ -990,6 +1149,7 @@ def main(argv: list[str] | None = None) -> int:
         process_single_url(
             url,
             custom_title=args.title,
+            custom_category=args.category,
             split_minutes=split_minutes,
             prefer_word_timing=prefer_word_timing,
             no_translate=args.no_translate,
