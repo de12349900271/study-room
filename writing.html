@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ko" class="dark">
 <head>
-  <link rel="manifest" href="./manifest.json?v=2026.12.23.43" />
+  <link rel="manifest" href="./manifest.json?v=2026.12.23.44" />
   <meta name="theme-color" content="#0B0D11" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black" />
@@ -281,7 +281,7 @@
   <div id="toastRoot" class="fixed bottom-6 left-1/2 -translate-x-1/2 z-[9999] pointer-events-none"></div>
 
   <script>
-    const APP_VERSION = '2026.12.23.43';
+    const APP_VERSION = '2026.12.23.44';
     const STORAGE_WRITINGS_KEY = 'study_room_writing_logs_v1';
     const STORAGE_DRAFT_KEY = 'study_room_writing_draft_v1';
     const CLOUD_WRITINGS_PATH = 'writingLogs';
@@ -346,6 +346,7 @@
     let activeLogsRef = null;
     let activeLogsHandler = null;
     let draftTimer = null;
+    let isFlushingWritings = false; // 업로드 중 실시간 리스너가 다시 업로드를 시작하지 않도록 막는 잠금
 
     // ==================== Utilities ====================
     function escapeHtml(str) {
@@ -638,19 +639,25 @@
     }
 
     async function flushUnsyncedWritings() {
-      if (!cloudDb || !cloudReady) return;
+      if (!cloudDb || !cloudReady || isFlushingWritings) return;
       const pending = Object.entries(writings).filter(([, e]) => e && e.synced === false);
       if (pending.length === 0) return;
       let uploaded = 0;
-      for (const [localId, entry] of pending) {
-        try {
-          const key = await pushEntryToCloud(entry);
-          delete writings[localId];
-          writings[key] = { ...entry, synced: true };
-          uploaded += 1;
-        } catch (e) {
-          break;
+      isFlushingWritings = true;
+      try {
+        for (const [localId, entry] of pending) {
+          if (!writings[localId]) continue;
+          try {
+            const key = await pushEntryToCloud(entry);
+            delete writings[localId];
+            writings[key] = { ...entry, synced: true };
+            uploaded += 1;
+          } catch (e) {
+            break;
+          }
         }
+      } finally {
+        isFlushingWritings = false;
       }
       if (uploaded > 0) {
         persistLocalWritings();
