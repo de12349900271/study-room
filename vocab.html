@@ -1,0 +1,1623 @@
+<!DOCTYPE html>
+<html lang="ko" class="dark">
+<head>
+  <link rel="manifest" href="./manifest.json?v=2026.12.23.36" />
+  <meta name="theme-color" content="#0B0D11" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black" />
+  <meta name="apple-mobile-web-app-title" content="내 영어 공부방" />
+  <link rel="apple-touch-icon" href="./icon-192.png" />
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>전체 단어장 · Dual-Subtitle Study Room</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+KR:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Plus Jakarta Sans', 'Inter', 'Noto Sans KR', '-apple-system', 'BlinkMacSystemFont', 'sans-serif'],
+            en: ['Plus Jakarta Sans', 'Inter', '-apple-system', 'BlinkMacSystemFont', 'sans-serif'],
+            ko: ['Noto Sans KR', 'Inter', '-apple-system', 'sans-serif'],
+          },
+          colors: {
+            obsidian: '#0B0D11',
+            charcoal: '#12151C',
+            surface: '#191D26',
+            elevated: '#212734',
+            inkPrimary: '#F3F5F8',
+            inkSecondary: '#A4AEC0',
+            inkMuted: '#687387',
+            gold: '#F5C451',
+            emeraldStudio: '#34D399',
+            skyStudio: '#38BDF8',
+            roseStudio: '#FB7185',
+          }
+        }
+      }
+    };
+  </script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+  <style>
+    :root {
+      color-scheme: dark;
+      --mobile-top-safe: env(safe-area-inset-top, 0px);
+    }
+    html, body {
+      background-color: #0B0D11;
+      color: #F3F5F8;
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+    }
+    body {
+      background-image:
+        radial-gradient(ellipse 80% 50% at 15% -10%, rgba(245, 196, 81, 0.065), transparent 60%),
+        radial-gradient(ellipse 65% 45% at 90% 0%, rgba(56, 189, 248, 0.05), transparent 55%);
+      min-height: 100vh;
+      min-height: 100dvh;
+      padding-bottom: max(32px, calc(20px + env(safe-area-inset-bottom, 0px)));
+    }
+    @media (max-width: 1023px) and (display-mode: standalone),
+           (max-width: 1023px) and (display-mode: fullscreen),
+           (max-width: 1023px) and (display-mode: minimal-ui) {
+      :root {
+        --mobile-top-safe: max(env(safe-area-inset-top, 0px), 38px);
+      }
+    }
+    .studio-header {
+      padding-top: var(--mobile-top-safe);
+      background: rgba(11, 13, 17, 0.86);
+      backdrop-filter: blur(18px) saturate(140%);
+      -webkit-backdrop-filter: blur(18px) saturate(140%);
+      border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+    }
+    .studio-card {
+      background: linear-gradient(180deg, rgba(25, 29, 38, 0.96) 0%, rgba(18, 21, 28, 0.98) 100%);
+      border: 1px solid rgba(255, 255, 255, 0.075);
+      box-shadow: 0 18px 40px -24px rgba(0, 0, 0, 0.85), inset 0 1px 0 rgba(255, 255, 255, 0.04);
+    }
+    .deck-card {
+      background: linear-gradient(180deg, rgba(24, 29, 39, 0.94) 0%, rgba(16, 19, 26, 0.98) 100%);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.18s ease, box-shadow 0.18s ease;
+    }
+    .deck-card:hover {
+      transform: translateY(-2px);
+      border-color: rgba(245, 196, 81, 0.38);
+      box-shadow: 0 18px 34px -18px rgba(0, 0, 0, 0.9), 0 0 0 1px rgba(245, 196, 81, 0.12);
+    }
+    .deck-card:active {
+      transform: scale(0.99);
+    }
+    .word-card {
+      background: linear-gradient(180deg, rgba(21, 25, 34, 0.95) 0%, rgba(15, 18, 25, 0.98) 100%);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      transition: border-color 0.16s ease, background-color 0.16s ease;
+    }
+    .word-card:hover {
+      border-color: rgba(255, 255, 255, 0.15);
+    }
+    .word-card.is-mastered {
+      border-color: rgba(52, 211, 153, 0.28);
+      background: linear-gradient(180deg, rgba(20, 31, 31, 0.82) 0%, rgba(14, 20, 22, 0.95) 100%);
+    }
+    .meaning-mask-box {
+      position: relative;
+      cursor: pointer;
+      border-radius: 8px;
+      transition: background-color 0.16s ease;
+    }
+    .meaning-masked .meaning-mask-content {
+      filter: blur(7px);
+      opacity: 0.32;
+      user-select: none;
+      -webkit-user-select: none;
+      transition: filter 0.18s ease, opacity 0.18s ease;
+    }
+    .meaning-masked.is-revealed .meaning-mask-content {
+      filter: none;
+      opacity: 1;
+      user-select: text;
+      -webkit-user-select: text;
+    }
+    .meaning-mask-hint {
+      display: none;
+    }
+    .meaning-masked:not(.is-revealed) .meaning-mask-hint {
+      display: inline-flex;
+    }
+    .custom-scroll::-webkit-scrollbar { width: 6px; height: 6px; }
+    .custom-scroll::-webkit-scrollbar-track { background: transparent; }
+    .custom-scroll::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.14); border-radius: 999px; }
+    @keyframes toastIn {
+      from { opacity: 0; transform: translate(-50%, 10px); }
+      to { opacity: 1; transform: translate(-50%, 0); }
+    }
+    .toast-anim { animation: toastIn 0.2s cubic-bezier(0.22, 1, 0.36, 1) forwards; }
+    @media (max-width: 390px) {
+      .fold-tight {
+        padding-left: 0.5rem !important;
+        padding-right: 0.5rem !important;
+        font-size: 11px !important;
+      }
+    }
+  </style>
+</head>
+<body class="font-sans text-inkPrimary selection:bg-gold/25 selection:text-gold">
+
+  <!-- Sticky Top Navigation Header -->
+  <header class="studio-header sticky top-0 z-40">
+    <div class="max-w-[1400px] mx-auto px-3 sm:px-5 lg:px-7 py-2.5 sm:py-3 flex items-center justify-between gap-2 sm:gap-3">
+      <div class="flex items-center gap-2 sm:gap-3 min-w-0">
+        <a
+          href="./index.html"
+          class="fold-tight shrink-0 h-8 sm:h-9 px-2.5 sm:px-3 rounded-lg sm:rounded-xl bg-[#141821] hover:bg-[#1E2432] border border-white/[0.1] text-inkPrimary hover:text-gold flex items-center gap-1.5 text-xs sm:text-[13px] font-semibold active:scale-95 transition whitespace-nowrap"
+        >
+          <span>←</span>
+          <span>공부방</span>
+        </a>
+        <div class="min-w-0">
+          <div class="flex items-center gap-2">
+            <h1 class="text-sm sm:text-base lg:text-lg font-extrabold tracking-tight text-inkPrimary truncate">전체 단어장</h1>
+            <span id="headerSummaryBadge" class="hidden sm:inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-mono font-semibold bg-gold/15 text-[#F8D97B] border border-gold/30 tabular-nums">0개</span>
+          </div>
+          <p id="headerProgressSubtitle" class="text-[11px] text-inkMuted truncate hidden sm:block">영상별 덱과 전체 단어를 한눈에 복습하세요</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
+        <!-- Review Mode: Hide Meanings Toggle -->
+        <button
+          id="hideMeaningToggleBtn"
+          type="button"
+          aria-pressed="false"
+          title="복습용 뜻 가리기 (켜면 각 단어 뜻을 클릭해서 확인)"
+          class="fold-tight h-8 sm:h-9 px-2.5 sm:px-3 rounded-lg sm:rounded-xl bg-[#141821] hover:bg-[#1E2432] border border-white/[0.1] text-inkSecondary hover:text-inkPrimary flex items-center gap-1.5 text-xs font-semibold active:scale-95 transition whitespace-nowrap"
+        >
+          <span id="hideMeaningIcon">👁️</span>
+          <span id="hideMeaningLabel">뜻 가리기</span>
+        </button>
+
+        <!-- CSV Export -->
+        <button
+          id="exportCsvBtn"
+          type="button"
+          title="전체 단어장 CSV 다운로드"
+          class="hidden sm:inline-flex h-9 px-3 rounded-xl bg-emeraldStudio/12 hover:bg-emeraldStudio/20 border border-emeraldStudio/25 text-emeraldStudio items-center gap-1 text-xs font-semibold active:scale-95 transition whitespace-nowrap"
+        >
+          <span>📥</span>
+          <span>CSV</span>
+        </button>
+
+        <!-- Cloud Auth Status Pill -->
+        <button
+          id="cloudSyncBadge"
+          type="button"
+          title="Firebase 실시간 동기화 및 로그인 상태"
+          class="fold-tight h-8 sm:h-9 px-2 sm:px-3 rounded-lg sm:rounded-xl bg-white/[0.05] border border-white/[0.09] text-inkSecondary hover:opacity-90 active:scale-95 transition text-[11px] font-semibold flex items-center gap-1 whitespace-nowrap"
+        >
+          <span>☁️</span>
+          <span id="cloudSyncText" class="hidden sm:inline">연결 중...</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Primary 2-Tab View Switcher Bar -->
+    <div class="max-w-[1400px] mx-auto px-3 sm:px-5 lg:px-7 pb-2.5 sm:pb-3 flex flex-wrap items-center justify-between gap-2">
+      <div class="inline-flex p-1 rounded-xl bg-[#0B0D11] border border-white/[0.08] w-full sm:w-auto" role="tablist" aria-label="단어장 보기 전환">
+        <button
+          id="viewTabDecksBtn"
+          type="button"
+          role="tab"
+          aria-selected="true"
+          class="flex-1 sm:flex-initial px-4 py-1.5 sm:py-2 rounded-lg text-xs sm:text-[13px] font-bold bg-[#1E2432] text-inkPrimary border border-white/[0.09] shadow-sm transition flex items-center justify-center gap-1.5 whitespace-nowrap"
+        >
+          <span>🎬</span>
+          <span>영상별 덱</span>
+          <span id="deckCountTabBadge" class="text-[11px] font-mono text-gold">0</span>
+        </button>
+        <button
+          id="viewTabAllBtn"
+          type="button"
+          role="tab"
+          aria-selected="false"
+          class="flex-1 sm:flex-initial px-4 py-1.5 sm:py-2 rounded-lg text-xs sm:text-[13px] font-semibold text-inkSecondary hover:text-inkPrimary border border-transparent transition flex items-center justify-center gap-1.5 whitespace-nowrap"
+        >
+          <span>📚</span>
+          <span>전체 단어</span>
+          <span id="allCountTabBadge" class="text-[11px] font-mono text-inkMuted">0</span>
+        </button>
+      </div>
+
+      <!-- Compact Overall Mastery Pill -->
+      <div id="overallStatsPill" class="hidden md:flex items-center gap-3 px-3.5 py-1.5 rounded-xl bg-[#12151C] border border-white/[0.07] text-xs">
+        <span class="text-inkSecondary">학습 중 <b id="statLearningCount" class="font-mono text-[#F8D97B]">0</b></span>
+        <span class="text-white/15">|</span>
+        <span class="text-inkSecondary">별표 <b id="statStarredCount" class="font-mono text-gold">0</b></span>
+        <span class="text-white/15">|</span>
+        <span class="text-inkSecondary">외움 <b id="statMasteredCount" class="font-mono text-emeraldStudio">0</b></span>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-[1400px] mx-auto px-3 sm:px-5 lg:px-7 py-4 sm:py-6 space-y-5">
+
+    <!-- ==================== VIEW 1: VIDEO DECKS GRID ==================== -->
+    <section id="decksOverviewSection" class="space-y-4">
+      <!-- Deck Search, Sort & Hide Completed Bar -->
+      <div class="studio-card rounded-2xl p-3 sm:p-4 flex flex-col md:flex-row md:items-center gap-2.5 sm:gap-3">
+        <div class="relative flex-1 min-w-0">
+          <span class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-inkMuted text-xs">🔍</span>
+          <input
+            id="deckSearchInput"
+            type="text"
+            placeholder="영상 제목으로 덱 검색..."
+            class="w-full pl-8 pr-3 py-2 rounded-xl bg-[#0B0D11] border border-white/[0.09] text-xs sm:text-sm text-inkPrimary placeholder:text-inkMuted focus:outline-none focus:ring-2 focus:ring-gold/30 focus:border-gold/40"
+          />
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <select
+            id="deckSortSelect"
+            aria-label="영상 덱 정렬"
+            class="flex-1 sm:flex-initial px-3 py-2 rounded-xl bg-[#0B0D11] border border-white/[0.09] text-xs sm:text-[13px] font-medium text-inkPrimary focus:outline-none focus:ring-2 focus:ring-gold/30 focus:border-gold/40"
+          >
+            <option value="recent">정렬: 최신순</option>
+            <option value="most-words">정렬: 단어 많은순</option>
+            <option value="most-unmastered">정렬: 안 외운 단어 많은순</option>
+          </select>
+
+          <label class="inline-flex items-center gap-2 px-3 py-2 rounded-xl bg-[#0B0D11] border border-white/[0.09] text-xs font-semibold text-inkSecondary hover:text-inkPrimary cursor-pointer select-none whitespace-nowrap">
+            <input id="hideCompletedDecksToggle" type="checkbox" class="accent-[#F5C451] w-3.5 h-3.5 rounded" />
+            <span>모두 외운 영상 숨기기</span>
+          </label>
+        </div>
+      </div>
+
+      <!-- Responsive Video Decks Grid -->
+      <div id="decksGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3.5 sm:gap-4"></div>
+    </section>
+
+    <!-- ==================== VIEW 1B: SINGLE VIDEO DECK DETAIL ==================== -->
+    <section id="deckDetailSection" class="hidden space-y-4">
+      <div class="studio-card rounded-2xl p-3.5 sm:p-5 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <button
+            id="backToDecksBtn"
+            type="button"
+            class="px-3 py-1.5 rounded-xl bg-white/[0.06] hover:bg-white/[0.12] border border-white/[0.1] text-xs sm:text-[13px] font-bold text-inkPrimary hover:text-gold flex items-center gap-1.5 active:scale-95 transition"
+          >
+            <span>←</span>
+            <span>영상별 덱으로</span>
+          </button>
+          <a
+            id="deckOpenVideoLink"
+            href="./index.html"
+            class="px-3 py-1.5 rounded-xl bg-gold/15 hover:bg-gold/25 border border-gold/35 text-[#F8D97B] text-xs font-bold flex items-center gap-1.5 active:scale-95 transition"
+          >
+            <span>▶</span>
+            <span>이 영상 공부하러 가기</span>
+          </a>
+        </div>
+
+        <div class="flex flex-col sm:flex-row sm:items-center gap-3.5 sm:gap-4">
+          <div id="deckDetailThumbWrap" class="shrink-0 w-full sm:w-44 aspect-video rounded-xl overflow-hidden bg-[#0B0D11] border border-white/[0.08] relative">
+            <img id="deckDetailThumb" src="" alt="" class="w-full h-full object-cover" />
+          </div>
+          <div class="flex-1 min-w-0 space-y-2">
+            <div class="flex items-center gap-2 flex-wrap">
+              <span id="deckDetailCountBadge" class="px-2.5 py-0.5 rounded-full bg-gold/18 text-[#F8D97B] border border-gold/35 text-xs font-mono font-bold">0개</span>
+              <span id="deckDetailPartsBadge" class="hidden px-2 py-0.5 rounded-full bg-skyStudio/15 text-skyStudio border border-skyStudio/30 text-[11px] font-bold"></span>
+              <span id="deckDetailMasteredText" class="text-xs font-semibold text-emeraldStudio font-mono">0 / 0 외움</span>
+            </div>
+            <h2 id="deckDetailTitle" class="text-base sm:text-lg font-extrabold text-inkPrimary leading-snug"></h2>
+            <div class="w-full max-w-md h-2 rounded-full bg-white/[0.08] overflow-hidden">
+              <div id="deckDetailProgressBar" class="h-full rounded-full bg-gold transition-all duration-300" style="width: 0%"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Split-Part Filter Pills (only shown for multi-part videos) -->
+        <div id="deckDetailPartFilterWrap" class="hidden pt-2 border-t border-white/[0.07]">
+          <div class="flex items-center gap-1.5 flex-wrap" id="deckDetailPartFilterList"></div>
+        </div>
+
+        <!-- In-Deck Status Tabs + Search + Sort -->
+        <div class="pt-2 border-t border-white/[0.07] flex flex-col lg:flex-row lg:items-center justify-between gap-2.5">
+          <div id="deckDetailStatusTabs" class="flex items-center gap-1.5 flex-wrap"></div>
+          <div class="flex flex-wrap sm:flex-nowrap items-center gap-2">
+            <div class="relative flex-1 sm:w-56">
+              <span class="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-inkMuted text-xs">🔍</span>
+              <input
+                id="deckDetailSearchInput"
+                type="text"
+                placeholder="이 영상 내 단어/뜻 검색..."
+                class="w-full pl-7 pr-3 py-1.5 rounded-lg bg-[#0B0D11] border border-white/[0.09] text-xs text-inkPrimary placeholder:text-inkMuted focus:outline-none focus:ring-2 focus:ring-gold/30"
+              />
+            </div>
+            <select
+              id="deckDetailSortSelect"
+              aria-label="덱 내 단어 정렬"
+              class="px-2.5 py-1.5 rounded-lg bg-[#0B0D11] border border-white/[0.09] text-xs font-medium text-inkPrimary focus:outline-none focus:ring-2 focus:ring-gold/30"
+            >
+              <option value="time">영상 시간순</option>
+              <option value="newest">최신 저장순</option>
+              <option value="oldest">오래된순</option>
+              <option value="alpha">알파벳순 (A-Z)</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
+      <!-- Focused Deck Words List -->
+      <div id="deckDetailWordsList" class="grid grid-cols-1 lg:grid-cols-2 gap-3"></div>
+    </section>
+
+    <!-- ==================== VIEW 2: ALL WORDS ==================== -->
+    <section id="allWordsSection" class="hidden space-y-4">
+      <div class="studio-card rounded-2xl p-3.5 sm:p-4 space-y-3">
+        <!-- Status Filter Tabs -->
+        <div id="allStatusTabs" class="flex items-center gap-1.5 flex-wrap"></div>
+
+        <!-- Search + Video Dropdown + Type + Sort -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-2">
+          <div class="relative lg:col-span-4">
+            <span class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-inkMuted text-xs">🔍</span>
+            <input
+              id="allSearchInput"
+              type="text"
+              placeholder="영단어, 뜻, 메모, 예문 검색..."
+              class="w-full pl-8 pr-3 py-2 rounded-xl bg-[#0B0D11] border border-white/[0.09] text-xs sm:text-[13px] text-inkPrimary placeholder:text-inkMuted focus:outline-none focus:ring-2 focus:ring-gold/30"
+            />
+          </div>
+          <select
+            id="allVideoFilterSelect"
+            aria-label="영상별 필터"
+            class="lg:col-span-4 px-3 py-2 rounded-xl bg-[#0B0D11] border border-white/[0.09] text-xs sm:text-[13px] font-medium text-inkPrimary focus:outline-none focus:ring-2 focus:ring-gold/30"
+          >
+            <option value="all">모든 영상 (0)</option>
+          </select>
+          <select
+            id="allTypeFilterSelect"
+            aria-label="유형 필터"
+            class="lg:col-span-2 px-3 py-2 rounded-xl bg-[#0B0D11] border border-white/[0.09] text-xs sm:text-[13px] font-medium text-inkPrimary focus:outline-none focus:ring-2 focus:ring-gold/30"
+          >
+            <option value="all">유형: 전체</option>
+            <option value="word">단어</option>
+            <option value="idiom">숙어</option>
+            <option value="sentence">문장</option>
+          </select>
+          <select
+            id="allSortSelect"
+            aria-label="정렬"
+            class="lg:col-span-2 px-3 py-2 rounded-xl bg-[#0B0D11] border border-white/[0.09] text-xs sm:text-[13px] font-medium text-inkPrimary focus:outline-none focus:ring-2 focus:ring-gold/30"
+          >
+            <option value="newest">최신순</option>
+            <option value="oldest">오래된순</option>
+            <option value="alpha">알파벳순 (A-Z)</option>
+          </select>
+        </div>
+
+        <div class="flex items-center justify-between text-[11.5px] text-inkMuted pt-0.5">
+          <span id="allResultCountLabel">총 0개 표시 중</span>
+          <button id="allResetFiltersBtn" type="button" class="hidden text-gold hover:underline font-semibold">필터 초기화</button>
+        </div>
+      </div>
+
+      <!-- All Words Grid -->
+      <div id="allWordsList" class="grid grid-cols-1 lg:grid-cols-2 gap-3"></div>
+    </section>
+
+  </main>
+
+  <!-- Firebase Auth Modal (same account/session as index.html) -->
+  <div id="authModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/75 backdrop-blur-md p-4">
+    <div class="w-full max-w-md rounded-2xl bg-[#151923] border border-white/[0.12] shadow-2xl p-5 space-y-4">
+      <div class="flex items-center justify-between gap-2 pb-3 border-b border-white/[0.08]">
+        <div>
+          <h3 class="text-base font-bold text-inkPrimary">☁️ 클라우드 동기화 계정</h3>
+          <p class="text-xs text-inkMuted mt-0.5">공부방(index.html)과 동일한 Firebase 계정을 공유합니다.</p>
+        </div>
+        <button id="closeAuthModalBtn" type="button" class="w-8 h-8 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] text-inkSecondary hover:text-inkPrimary flex items-center justify-center">✕</button>
+      </div>
+      <div id="authSignedInBox" class="hidden space-y-3">
+        <div class="rounded-xl bg-emeraldStudio/10 border border-emeraldStudio/25 p-3.5 text-xs space-y-1">
+          <p class="font-bold text-emeraldStudio">✅ 실시간 동기화 연결됨</p>
+          <p id="authUserEmail" class="text-inkPrimary font-mono truncate"></p>
+        </div>
+        <button id="authSignOutBtn" type="button" class="w-full py-2 rounded-xl bg-roseStudio/12 hover:bg-roseStudio/20 border border-roseStudio/30 text-roseStudio text-xs font-bold transition">로그아웃</button>
+      </div>
+      <div id="authSignedOutBox" class="space-y-3">
+        <button id="googleSignInBtn" type="button" class="w-full py-2.5 px-4 rounded-xl bg-white text-[#111827] hover:bg-gray-100 font-bold text-xs sm:text-sm transition">Google 계정으로 로그인</button>
+        <form id="emailSignInForm" class="space-y-2 pt-2 border-t border-white/[0.08]">
+          <input id="authEmailInput" type="email" required placeholder="Firebase 이메일" class="w-full px-3 py-2 rounded-xl bg-[#0B0D11] border border-white/[0.1] text-xs text-inkPrimary placeholder:text-inkMuted" />
+          <input id="authPasswordInput" type="password" required placeholder="비밀번호" class="w-full px-3 py-2 rounded-xl bg-[#0B0D11] border border-white/[0.1] text-xs text-inkPrimary placeholder:text-inkMuted" />
+          <button type="submit" class="w-full py-2 rounded-xl bg-gold text-obsidian font-bold text-xs hover:brightness-105 transition">이메일 로그인</button>
+        </form>
+      </div>
+      <p id="authErrorText" class="hidden text-xs text-roseStudio bg-roseStudio/10 border border-roseStudio/25 rounded-lg p-2.5"></p>
+    </div>
+  </div>
+
+  <!-- Toast Container -->
+  <div id="toastRoot" class="fixed bottom-6 left-1/2 -translate-x-1/2 z-[9999] pointer-events-none"></div>
+
+  <script>
+    const APP_VERSION = '2026.12.23.36';
+    const STORAGE_VIDEOS_KEY = 'dual_sub_room_videos_v2';
+    const STORAGE_VOCAB_KEY = 'dual_sub_room_saved_vocab_v2';
+    const UNLINKED_GROUP_KEY = '__unlinked__';
+
+    const FIREBASE_CONFIG = {
+      apiKey: "AIzaSyCxFMVNfevxeEJ9RUWcwc4u3En06SERKk4",
+      authDomain: "my-english-study-f1043.firebaseapp.com",
+      databaseURL: "https://my-english-study-f1043-default-rtdb.firebaseio.com",
+      projectId: "my-english-study-f1043",
+      storageBucket: "my-english-study-f1043.firebasestorage.app",
+      messagingSenderId: "267149942623",
+      appId: "1:267149942623:web:16336e43d7f4e5d1ef20ea"
+    };
+
+    // ==================== State ====================
+    let videos = loadLocalJson(STORAGE_VIDEOS_KEY, []);
+    let savedVocab = normalizeSavedVocab(loadLocalJson(STORAGE_VOCAB_KEY, []));
+
+    let cloudDb = null;
+    let cloudAuth = null;
+    let currentUser = null;
+    let activeRoomRef = null;
+    let activeRoomHandler = null;
+    let cloudSyncAllowed = false;
+
+    let currentTopView = 'decks'; // 'decks' | 'all'
+    let activeDeckKey = null;     // null = overview grid, string = focused deck detail
+    let hideMeaningsMode = false;
+
+    // Deck overview filters
+    let deckSearchQuery = '';
+    let deckSortBy = 'recent'; // 'recent' | 'most-words' | 'most-unmastered'
+    let hideCompletedDecks = false;
+
+    // Deck detail filters
+    let deckDetailPartFilter = 'all';   // 'all' | part videoId
+    let deckDetailStatusFilter = 'all'; // 'all' | 'learning' | 'starred' | 'mastered'
+    let deckDetailSearchQuery = '';
+    let deckDetailSortBy = 'time';      // 'time' | 'newest' | 'oldest' | 'alpha'
+
+    // All words filters
+    let allStatusFilter = 'all'; // 'all' | 'learning' | 'starred' | 'mastered'
+    let allSearchQuery = '';
+    let allVideoFilter = 'all';
+    let allTypeFilter = 'all';   // 'all' | 'word' | 'idiom' | 'sentence'
+    let allSortBy = 'newest';    // 'newest' | 'oldest' | 'alpha'
+
+    // ==================== Utilities ====================
+    function loadLocalJson(key, fallback) {
+      try {
+        const raw = localStorage.getItem(key);
+        return raw ? JSON.parse(raw) : fallback;
+      } catch (e) {
+        return fallback;
+      }
+    }
+
+    function escapeHtml(str) {
+      return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function formatTime(sec) {
+      const s = Math.max(0, Math.floor(Number(sec) || 0));
+      const h = Math.floor(s / 3600);
+      const m = Math.floor((s % 3600) / 60);
+      const r = s % 60;
+      if (h > 0) return `${h}:${String(m).padStart(2, '0')}:${String(r).padStart(2, '0')}`;
+      return `${String(m).padStart(2, '0')}:${String(r).padStart(2, '0')}`;
+    }
+
+    function naverDictUrl(word) {
+      return `https://en.dict.naver.com/#/search?query=${encodeURIComponent(String(word || '').trim())}`;
+    }
+
+    function speakEnglish(text) {
+      const clean = String(text || '').trim();
+      if (!clean || !('speechSynthesis' in window)) return;
+      try {
+        window.speechSynthesis.cancel();
+        const u = new SpeechSynthesisUtterance(clean);
+        u.lang = 'en-US';
+        u.rate = 0.94;
+        window.speechSynthesis.speak(u);
+      } catch (e) {}
+    }
+
+    let toastTimer = null;
+    function showToast(msg, duration = 2600) {
+      const root = document.getElementById('toastRoot');
+      if (!root) return;
+      root.innerHTML = `<div class="toast-anim px-4 py-2.5 rounded-xl bg-[#1A202D] border border-gold/35 shadow-2xl text-xs sm:text-[13px] font-semibold text-inkPrimary whitespace-nowrap max-w-[92vw] truncate">${escapeHtml(msg)}</div>`;
+      if (toastTimer) clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => { root.innerHTML = ''; }, duration);
+    }
+
+    function sanitizeForFirebase(value) {
+      if (value === undefined) return null;
+      if (value === null || typeof value === 'boolean' || typeof value === 'string') return value;
+      if (typeof value === 'number') return Number.isFinite(value) ? value : 0;
+      if (Array.isArray(value)) {
+        return value.map((item) => sanitizeForFirebase(item)).filter((item) => item !== null && item !== undefined);
+      }
+      if (typeof value === 'object') {
+        const out = {};
+        Object.keys(value).forEach((rawKey) => {
+          const val = value[rawKey];
+          if (val === undefined) return;
+          const safeKey = String(rawKey).replace(/[.#$\[\]\/]/g, '_');
+          if (!safeKey) return;
+          out[safeKey] = sanitizeForFirebase(val);
+        });
+        return out;
+      }
+      return String(value);
+    }
+
+    // ==================== Video Grouping Helpers (exact parity with index.html) ====================
+    function normalizeVideosList(raw) {
+      if (!raw) return [];
+      const arr = Array.isArray(raw) ? raw : (typeof raw === 'object' ? Object.values(raw) : []);
+      const seen = new Set();
+      const result = [];
+      arr.forEach((v) => {
+        if (!v || typeof v !== 'object' || !v.videoId) return;
+        const vid = String(v.videoId).trim();
+        if (!vid || seen.has(vid)) return;
+        seen.add(vid);
+        result.push({
+          videoId: vid,
+          youtubeId: v.youtubeId ? String(v.youtubeId).trim() : '',
+          title: String(v.title || `YouTube (${vid})`),
+          startSec: Number.isFinite(Number(v.startSec)) ? Number(v.startSec) : undefined,
+          endSec: Number.isFinite(Number(v.endSec)) ? Number(v.endSec) : undefined
+        });
+      });
+      return result;
+    }
+
+    function normalizeSavedVocab(raw) {
+      const arr = Array.isArray(raw) ? raw : (raw && typeof raw === 'object' ? Object.values(raw) : []);
+      return arr
+        .filter(item => item && typeof item === 'object' && item.word)
+        .map((item, idx) => ({
+          ...item,
+          word: String(item.word || '').trim(),
+          meaning: String(item.meaning || '').trim(),
+          note: String(item.note || '').trim(),
+          videoId: String(item.videoId || '').trim(),
+          videoTitle: String(item.videoTitle || '').trim(),
+          contextEn: String(item.contextEn || '').trim(),
+          time: (item.time !== undefined && item.time !== null && item.time !== '' && Number.isFinite(Number(item.time))) ? Number(item.time) : null,
+          status: item.status === 'mastered' ? 'mastered' : 'learning',
+          starred: Boolean(item.starred),
+          createdAt: Number.isFinite(Number(item.createdAt)) ? Number(item.createdAt) : 0,
+          updatedAt: Number.isFinite(Number(item.updatedAt)) ? Number(item.updatedAt) : 0,
+          _orderIdx: idx
+        }));
+    }
+
+    function getVideoGroupKey(videoObjOrId) {
+      if (!videoObjOrId) return '';
+      let v = null;
+      if (typeof videoObjOrId === 'object') {
+        v = videoObjOrId;
+      } else {
+        const cleanId = String(videoObjOrId).trim();
+        v = videos.find(x => x && x.videoId === cleanId) || { videoId: cleanId };
+      }
+      if (v.youtubeId && String(v.youtubeId).trim()) return String(v.youtubeId).trim();
+      return String(v.videoId || '').trim().replace(/_p\d+$/i, '');
+    }
+
+    function getVideoPartNumber(videoObjOrId, titleFallback = '') {
+      const rawId = typeof videoObjOrId === 'object' ? String(videoObjOrId.videoId || '') : String(videoObjOrId || '');
+      const rawTitle = typeof videoObjOrId === 'object' ? String(videoObjOrId.title || '') : String(titleFallback || '');
+      const idMatch = rawId.match(/_p(\d+)$/i);
+      if (idMatch) return Number(idMatch[1]) || 0;
+      const titleMatch = rawTitle.match(/^\s*\[Part\s*(\d+)(?:\s*\/\s*\d+)?\]/i);
+      if (titleMatch) return Number(titleMatch[1]) || 0;
+      return 0;
+    }
+
+    function stripPartPrefixFromTitle(title) {
+      return String(title || '').replace(/^\s*\[Part\s*\d+(?:\s*\/\s*\d+)?\]\s*/i, '').trim();
+    }
+
+    function getCleanGroupTitle(parts) {
+      if (!Array.isArray(parts) || parts.length === 0) return '';
+      const stripped = parts.map(p => stripPartPrefixFromTitle(p.title || `YouTube (${p.videoId})`));
+      if (parts.length === 1) return stripped[0];
+      if (stripped.every(t => t === stripped[0])) return stripped[0];
+      const splitParts = stripped.map(t => {
+        const sepIdx = t.lastIndexOf(' - ');
+        return sepIdx > 0 ? { chapter: t.slice(0, sepIdx).trim(), suffix: t.slice(sepIdx + 3).trim() } : null;
+      });
+      if (splitParts.every(x => x && x.suffix && x.suffix === splitParts[0].suffix)) {
+        return `${splitParts[0].suffix} (${splitParts[0].chapter} 외)`;
+      }
+      return stripped[0];
+    }
+
+    function inferVocabType(item) {
+      if (item && (item.type === 'word' || item.type === 'idiom' || item.type === 'sentence')) {
+        return item.type;
+      }
+      const w = String((item && item.word) || '').trim();
+      const tokens = w.split(/\s+/).filter(Boolean);
+      if (tokens.length <= 1) return 'word';
+      if (tokens.length >= 5 || (tokens.length >= 4 && /[.?!]$/.test(w))) return 'sentence';
+      return 'idiom';
+    }
+
+    function getTypeMeta(type) {
+      if (type === 'sentence') return { label: '문장', cls: 'bg-skyStudio/14 text-skyStudio border-skyStudio/30' };
+      if (type === 'idiom') return { label: '숙어', cls: 'bg-purple-400/14 text-purple-300 border-purple-400/30' };
+      return { label: '단어', cls: 'bg-white/[0.06] text-inkSecondary border-white/[0.1]' };
+    }
+
+    function resolveVocabGroupKey(item) {
+      if (item.videoId) {
+        const gk = getVideoGroupKey(item.videoId);
+        if (gk) return gk;
+      }
+      if (item.videoTitle) {
+        const clean = stripPartPrefixFromTitle(item.videoTitle);
+        const match = videos.find(v => stripPartPrefixFromTitle(v.title) === clean);
+        if (match) return getVideoGroupKey(match);
+        return `title:${clean}`;
+      }
+      return UNLINKED_GROUP_KEY;
+    }
+
+    function resolveVocabJumpUrl(item) {
+      let targetVid = null;
+      if (item.videoId) {
+        targetVid = videos.find(v => v.videoId === item.videoId) || null;
+        if (!targetVid) {
+          const gk = getVideoGroupKey(item.videoId);
+          targetVid = videos.find(v => getVideoGroupKey(v) === gk) || null;
+        }
+      }
+      if (!targetVid && item.videoTitle) {
+        const clean = stripPartPrefixFromTitle(item.videoTitle);
+        targetVid = videos.find(v => stripPartPrefixFromTitle(v.title) === clean) || null;
+      }
+      const vidId = targetVid ? targetVid.videoId : (item.videoId || '');
+      if (!vidId) return null;
+      const params = new URLSearchParams();
+      params.set('videoId', vidId);
+      if (typeof item.time === 'number' && Number.isFinite(item.time) && item.time >= 0) {
+        params.set('t', String(item.time));
+      }
+      return `./index.html?${params.toString()}`;
+    }
+
+    // Build consolidated video decks (merging p1..pN into 1 original video deck!)
+    function buildVideoDecks() {
+      const videoGroupsMap = new Map();
+      const videoOrderMap = new Map();
+
+      (videos || []).forEach((v, idx) => {
+        const key = getVideoGroupKey(v);
+        if (!key) return;
+        if (!videoGroupsMap.has(key)) {
+          videoGroupsMap.set(key, []);
+          videoOrderMap.set(key, idx);
+        }
+        videoGroupsMap.get(key).push(v);
+      });
+
+      const decksMap = new Map();
+
+      // Seed decks from savedVocab so every saved word belongs to a deck
+      savedVocab.forEach((item, listIdx) => {
+        const groupKey = resolveVocabGroupKey(item);
+        if (!decksMap.has(groupKey)) {
+          const matchedParts = (videoGroupsMap.get(groupKey) || []).slice().sort((a, b) => {
+            const pA = getVideoPartNumber(a);
+            const pB = getVideoPartNumber(b);
+            if (pA && pB && pA !== pB) return pA - pB;
+            return (a.startSec || 0) - (b.startSec || 0);
+          });
+          const isUnlinked = groupKey === UNLINKED_GROUP_KEY;
+          const isTitleFallback = groupKey.startsWith('title:');
+          const youtubeId = (!isUnlinked && !isTitleFallback && /^[A-Za-z0-9_-]{11}$/.test(groupKey))
+            ? groupKey
+            : (matchedParts[0] && /^[A-Za-z0-9_-]{11}$/.test(getVideoGroupKey(matchedParts[0])) ? getVideoGroupKey(matchedParts[0]) : '');
+          const title = isUnlinked
+            ? '기타 · 직접 추가한 단어'
+            : (matchedParts.length > 0
+                ? getCleanGroupTitle(matchedParts)
+                : (stripPartPrefixFromTitle(item.videoTitle) || `YouTube (${groupKey})`));
+          decksMap.set(groupKey, {
+            key: groupKey,
+            youtubeId,
+            title,
+            parts: matchedParts,
+            items: [],
+            masteredCount: 0,
+            learningCount: 0,
+            starredCount: 0,
+            latestTs: 0,
+            earliestListIdx: listIdx,
+            videoOrderIdx: videoOrderMap.has(groupKey) ? videoOrderMap.get(groupKey) : 99999
+          });
+        }
+        const deck = decksMap.get(groupKey);
+        deck.items.push(item);
+        if (item.status === 'mastered') deck.masteredCount += 1;
+        else deck.learningCount += 1;
+        if (item.starred) deck.starredCount += 1;
+        const ts = Math.max(item.createdAt || 0, item.updatedAt || 0);
+        if (ts > deck.latestTs) deck.latestTs = ts;
+        if (listIdx < deck.earliestListIdx) deck.earliestListIdx = listIdx;
+      });
+
+      // Also track per-part breakdown inside each deck (including parts referenced by saved items)
+      decksMap.forEach((deck) => {
+        const partMap = new Map();
+        deck.parts.forEach((p) => {
+          const pNum = getVideoPartNumber(p);
+          partMap.set(p.videoId, {
+            videoId: p.videoId,
+            partNum: pNum,
+            label: pNum > 0 ? `Part ${pNum}` : p.title,
+            count: 0
+          });
+        });
+        deck.items.forEach((item) => {
+          if (!item.videoId) return;
+          if (!partMap.has(item.videoId)) {
+            const pNum = getVideoPartNumber(item.videoId, item.videoTitle);
+            if (pNum > 0 || deck.parts.length > 1) {
+              partMap.set(item.videoId, {
+                videoId: item.videoId,
+                partNum: pNum,
+                label: pNum > 0 ? `Part ${pNum}` : item.videoId,
+                count: 0
+              });
+            }
+          }
+          if (partMap.has(item.videoId)) {
+            partMap.get(item.videoId).count += 1;
+          }
+        });
+        deck.partStats = Array.from(partMap.values()).sort((a, b) => (a.partNum || 999) - (b.partNum || 999));
+        deck.isMultiPart = deck.partStats.length > 1;
+        deck.totalCount = deck.items.length;
+        deck.unmasteredCount = deck.totalCount - deck.masteredCount;
+        deck.ratio = deck.totalCount > 0 ? deck.masteredCount / deck.totalCount : 0;
+        deck.percent = Math.round(deck.ratio * 100);
+        deck.isAllMastered = deck.totalCount > 0 && deck.masteredCount === deck.totalCount;
+        deck.primaryVideoId = (deck.parts[0] && deck.parts[0].videoId) || (deck.items[0] && deck.items[0].videoId) || '';
+      });
+
+      return Array.from(decksMap.values());
+    }
+
+    // ==================== Mutations & Real-Time Firebase Sync ====================
+    function persistSavedVocabChanges() {
+      const cleanList = savedVocab.map(({ _orderIdx, ...rest }) => rest);
+      try {
+        localStorage.setItem(STORAGE_VOCAB_KEY, JSON.stringify(cleanList));
+      } catch (e) {}
+
+      if (cloudDb && cloudSyncAllowed) {
+        cloudDb.ref('studyRoom').update({
+          savedVocab: sanitizeForFirebase(cleanList),
+          updatedAt: Date.now()
+        }).catch((err) => {
+          showToast(`⚠️ 클라우드 저장 실패: ${(err && err.message) || '권한 확인 필요'}`, 3600);
+        });
+      }
+    }
+
+    function updateVocabItem(word, patch, toastMsg = '') {
+      const idx = savedVocab.findIndex(item => item.word.toLowerCase() === String(word || '').toLowerCase());
+      if (idx < 0) return;
+      savedVocab[idx] = {
+        ...savedVocab[idx],
+        ...patch,
+        updatedAt: Date.now()
+      };
+      persistSavedVocabChanges();
+      renderAll();
+      if (toastMsg) showToast(toastMsg, 2000);
+    }
+
+    function deleteVocabItem(word) {
+      const idx = savedVocab.findIndex(item => item.word.toLowerCase() === String(word || '').toLowerCase());
+      if (idx < 0) return;
+      const removed = savedVocab[idx];
+      if (!confirm(`'${removed.word}' 표현을 단어장에서 삭제할까요?`)) return;
+      savedVocab.splice(idx, 1);
+      savedVocab = normalizeSavedVocab(savedVocab);
+      persistSavedVocabChanges();
+      renderAll();
+      showToast(`🗑️ '${removed.word}'을(를) 삭제했어요.`);
+    }
+
+    // ==================== Rendering ====================
+    function sortWordItems(list, mode) {
+      const arr = list.slice();
+      if (mode === 'alpha') {
+        return arr.sort((a, b) => a.word.localeCompare(b.word, 'en', { sensitivity: 'base' }));
+      }
+      if (mode === 'time') {
+        return arr.sort((a, b) => {
+          const pA = getVideoPartNumber(a.videoId, a.videoTitle);
+          const pB = getVideoPartNumber(b.videoId, b.videoTitle);
+          if (pA !== pB) return pA - pB;
+          const tA = typeof a.time === 'number' ? a.time : 999999;
+          const tB = typeof b.time === 'number' ? b.time : 999999;
+          if (tA !== tB) return tA - tB;
+          return a._orderIdx - b._orderIdx;
+        });
+      }
+      if (mode === 'oldest') {
+        return arr.sort((a, b) => {
+          if (a.createdAt && b.createdAt && a.createdAt !== b.createdAt) return a.createdAt - b.createdAt;
+          return b._orderIdx - a._orderIdx;
+        });
+      }
+      // newest (default)
+      return arr.sort((a, b) => {
+        if (a.createdAt && b.createdAt && a.createdAt !== b.createdAt) return b.createdAt - a.createdAt;
+        return a._orderIdx - b._orderIdx;
+      });
+    }
+
+    function createStatusTabsHtml(counts, activeStatus) {
+      const defs = [
+        { key: 'all', label: '전체', count: counts.all },
+        { key: 'learning', label: '학습 중', count: counts.learning },
+        { key: 'starred', label: '⭐ 별표', count: counts.starred },
+        { key: 'mastered', label: '✓ 외움', count: counts.mastered }
+      ];
+      return defs.map(d => {
+        const isActive = activeStatus === d.key;
+        const cls = isActive
+          ? 'bg-gold/18 text-[#F8D97B] border-gold/40 font-bold'
+          : 'bg-[#0B0D11] text-inkSecondary hover:text-inkPrimary border-white/[0.08] font-medium';
+        return `<button type="button" data-status="${d.key}" class="status-tab-btn px-3 py-1.5 rounded-lg border text-xs flex items-center gap-1.5 transition active:scale-95 ${cls}"><span>${d.label}</span><span class="font-mono text-[11px] opacity-85">${d.count}</span></button>`;
+      }).join('');
+    }
+
+    function createWordCardEl(item, options = {}) {
+      const { showVideoMeta = true, deckTitle = '' } = options;
+      const isMastered = item.status === 'mastered';
+      const isStarred = Boolean(item.starred);
+      const type = inferVocabType(item);
+      const typeMeta = getTypeMeta(type);
+      const partNum = getVideoPartNumber(item.videoId, item.videoTitle);
+      const jumpUrl = resolveVocabJumpUrl(item);
+      const cleanVideoTitle = deckTitle || stripPartPrefixFromTitle(item.videoTitle) || '';
+
+      const card = document.createElement('article');
+      card.className = `word-card rounded-2xl p-4 flex flex-col justify-between gap-3 ${isMastered ? 'is-mastered' : ''}`;
+
+      const maskCls = hideMeaningsMode ? 'meaning-masked' : '';
+      card.innerHTML = `
+        <div class="space-y-2.5 min-w-0">
+          <!-- Top Row: Word + Type + Quick Tools -->
+          <div class="flex items-start justify-between gap-2">
+            <div class="flex items-center gap-1.5 flex-wrap min-w-0">
+              <span class="px-2.5 py-0.5 rounded-lg bg-gold/16 border border-gold/30 font-en text-[15px] sm:text-base font-extrabold text-[#F8D97B] break-words">${escapeHtml(item.word)}</span>
+              <span class="px-1.5 py-0.5 rounded-md border text-[10px] font-bold ${typeMeta.cls}">${typeMeta.label}</span>
+              ${partNum > 0 ? `<span class="px-1.5 py-0.5 rounded-md bg-skyStudio/12 text-skyStudio border border-skyStudio/25 text-[10px] font-mono font-bold">P${partNum}</span>` : ''}
+            </div>
+            <div class="flex items-center gap-1 shrink-0">
+              <button type="button" class="card-speak-btn w-7 h-7 rounded-lg bg-white/[0.06] hover:bg-white/[0.14] text-inkSecondary hover:text-inkPrimary text-xs flex items-center justify-center transition" title="발음 듣기">🔊</button>
+              <a href="${naverDictUrl(item.word)}" target="_blank" rel="noopener noreferrer" class="h-7 px-2 rounded-lg bg-emeraldStudio/12 hover:bg-emeraldStudio/22 border border-emeraldStudio/25 text-emeraldStudio text-[11px] font-semibold flex items-center transition">사전 ↗</a>
+            </div>
+          </div>
+
+          <!-- Meaning & Note (Blurrable in Review Mode) -->
+          <div class="meaning-mask-box ${maskCls} rounded-xl bg-[#0B0D11]/65 border border-white/[0.06] px-3 py-2.5 space-y-1">
+            <div class="meaning-mask-hint items-center gap-1.5 text-[11px] font-semibold text-gold/90 mb-0.5">
+              <span>🙈</span><span>터치/클릭해서 뜻 확인</span>
+            </div>
+            <div class="meaning-mask-content space-y-1">
+              <p class="text-[14px] sm:text-[14.5px] font-semibold ${isMastered ? 'text-inkSecondary' : 'text-inkPrimary'} leading-snug">
+                ${item.meaning ? escapeHtml(item.meaning) : '<span class="text-inkMuted font-normal">(뜻 미입력)</span>'}
+              </p>
+              ${item.note ? `<p class="text-xs text-inkSecondary leading-relaxed">${escapeHtml(item.note)}</p>` : ''}
+            </div>
+          </div>
+
+          ${item.contextEn ? `<p class="font-en text-xs text-inkSecondary/85 italic leading-relaxed border-l-2 border-gold/30 pl-2.5">"${escapeHtml(item.contextEn)}"</p>` : ''}
+        </div>
+
+        <!-- Bottom Action Bar -->
+        <div class="pt-2.5 border-t border-white/[0.07] flex flex-wrap items-center justify-between gap-2">
+          <div class="flex items-center gap-1.5 min-w-0 flex-1">
+            ${jumpUrl
+              ? `<a href="${jumpUrl}" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-gold/16 hover:bg-gold/26 border border-gold/35 text-[#F8D97B] text-[11.5px] font-bold active:scale-95 transition whitespace-nowrap" title="공부방에서 해당 영상·시점으로 바로 이동"><span>▶ 영상에서 보기</span>${typeof item.time === 'number' ? `<span class="font-mono text-[10.5px] opacity-90 tabular-nums">${formatTime(item.time)}</span>` : ''}</a>`
+              : (typeof item.time === 'number' ? `<span class="text-[11px] font-mono text-inkMuted bg-white/[0.04] px-2 py-1 rounded-md border border-white/[0.07] tabular-nums">${formatTime(item.time)}</span>` : '')
+            }
+            ${showVideoMeta && cleanVideoTitle ? `<span class="text-[11px] text-inkMuted truncate" title="${escapeHtml(cleanVideoTitle)}">${escapeHtml(cleanVideoTitle)}</span>` : ''}
+          </div>
+          <div class="flex items-center gap-1.5 shrink-0">
+            <button
+              type="button"
+              class="card-star-btn h-7 px-2 rounded-lg border text-xs font-semibold flex items-center gap-1 active:scale-95 transition ${isStarred ? 'bg-gold/20 border-gold/45 text-gold' : 'bg-white/[0.04] border-white/[0.09] text-inkMuted hover:text-gold'}"
+              title="${isStarred ? '별표 해제' : '중요 별표'}"
+            >${isStarred ? '⭐' : '☆'}</button>
+            <button
+              type="button"
+              class="card-master-btn h-7 px-2.5 rounded-lg border text-[11.5px] font-bold flex items-center gap-1 active:scale-95 transition whitespace-nowrap ${isMastered ? 'bg-emeraldStudio/20 border-emeraldStudio/45 text-emeraldStudio' : 'bg-white/[0.05] border-white/[0.1] text-inkSecondary hover:text-emeraldStudio hover:border-emeraldStudio/35'}"
+              title="${isMastered ? '학습 중으로 변경' : '외움으로 완료 처리'}"
+            >${isMastered ? '✓ 외움' : '외움 표시'}</button>
+            <button
+              type="button"
+              class="card-delete-btn h-7 px-2 rounded-lg bg-white/[0.03] hover:bg-roseStudio/12 border border-white/[0.08] hover:border-roseStudio/35 text-[11px] font-medium text-inkMuted hover:text-roseStudio active:scale-95 transition"
+              title="단어 삭제"
+            >삭제</button>
+          </div>
+        </div>
+      `;
+
+      card.querySelector('.card-speak-btn').addEventListener('click', () => speakEnglish(item.word));
+      const maskBox = card.querySelector('.meaning-mask-box');
+      if (maskBox) {
+        maskBox.addEventListener('click', () => {
+          if (hideMeaningsMode) maskBox.classList.toggle('is-revealed');
+        });
+      }
+      card.querySelector('.card-star-btn').addEventListener('click', () => {
+        updateVocabItem(item.word, { starred: !isStarred });
+      });
+      card.querySelector('.card-master-btn').addEventListener('click', () => {
+        updateVocabItem(
+          item.word,
+          { status: isMastered ? 'learning' : 'mastered' },
+          isMastered ? `'${item.word}' → 학습 중` : `✅ '${item.word}' 외움 완료!`
+        );
+      });
+      card.querySelector('.card-delete-btn').addEventListener('click', () => deleteVocabItem(item.word));
+
+      return card;
+    }
+
+    function renderHeaderStats(decks) {
+      const total = savedVocab.length;
+      const mastered = savedVocab.filter(x => x.status === 'mastered').length;
+      const learning = total - mastered;
+      const starred = savedVocab.filter(x => x.starred).length;
+
+      document.getElementById('headerSummaryBadge').textContent = `${total}개`;
+      document.getElementById('headerProgressSubtitle').textContent =
+        total > 0
+          ? `총 ${decks.length}개 영상 덱 · ${mastered}/${total} 외움 (${Math.round((mastered / total) * 100)}%)`
+          : '공부방에서 단어를 저장하면 영상별로 자동 정리됩니다';
+      document.getElementById('deckCountTabBadge').textContent = String(decks.length);
+      document.getElementById('allCountTabBadge').textContent = String(total);
+      document.getElementById('statLearningCount').textContent = String(learning);
+      document.getElementById('statStarredCount').textContent = String(starred);
+      document.getElementById('statMasteredCount').textContent = String(mastered);
+
+      // Update hide-meaning toggle visual
+      const hmBtn = document.getElementById('hideMeaningToggleBtn');
+      const hmIcon = document.getElementById('hideMeaningIcon');
+      const hmLabel = document.getElementById('hideMeaningLabel');
+      if (hmBtn) {
+        hmBtn.setAttribute('aria-pressed', String(hideMeaningsMode));
+        hmBtn.className = hideMeaningsMode
+          ? 'fold-tight h-8 sm:h-9 px-2.5 sm:px-3 rounded-lg sm:rounded-xl bg-gold/20 border border-gold/45 text-[#F8D97B] flex items-center gap-1.5 text-xs font-bold active:scale-95 transition whitespace-nowrap'
+          : 'fold-tight h-8 sm:h-9 px-2.5 sm:px-3 rounded-lg sm:rounded-xl bg-[#141821] hover:bg-[#1E2432] border border-white/[0.1] text-inkSecondary hover:text-inkPrimary flex items-center gap-1.5 text-xs font-semibold active:scale-95 transition whitespace-nowrap';
+      }
+      if (hmIcon) hmIcon.textContent = hideMeaningsMode ? '🙈' : '👁️';
+      if (hmLabel) hmLabel.textContent = hideMeaningsMode ? '뜻 가림 ON' : '뜻 가리기';
+    }
+
+    function renderDecksGrid(decks) {
+      const grid = document.getElementById('decksGrid');
+      grid.innerHTML = '';
+
+      const q = deckSearchQuery.trim().toLowerCase();
+      let filtered = decks.filter(d => {
+        if (hideCompletedDecks && d.isAllMastered) return false;
+        if (q && !d.title.toLowerCase().includes(q)) return false;
+        return true;
+      });
+
+      if (deckSortBy === 'most-words') {
+        filtered.sort((a, b) => (b.totalCount - a.totalCount) || (b.unmasteredCount - a.unmasteredCount));
+      } else if (deckSortBy === 'most-unmastered') {
+        filtered.sort((a, b) => (b.unmasteredCount - a.unmasteredCount) || (b.totalCount - a.totalCount));
+      } else {
+        // recent
+        filtered.sort((a, b) => {
+          if (a.latestTs && b.latestTs && a.latestTs !== b.latestTs) return b.latestTs - a.latestTs;
+          return a.earliestListIdx - b.earliestListIdx;
+        });
+      }
+
+      if (filtered.length === 0) {
+        const msg = savedVocab.length === 0
+          ? '아직 저장한 단어가 없어요'
+          : (hideCompletedDecks && !q ? '모든 영상의 단어를 다 외웠어요! 🎉' : '조건에 맞는 영상 덱이 없어요');
+        const sub = savedVocab.length === 0
+          ? '공부방에서 모르는 단어나 숙어를 저장하면 영상별 덱이 자동으로 만들어집니다.'
+          : '검색어나 숨기기 옵션을 조정해 보세요.';
+        grid.innerHTML = `
+          <div class="col-span-full studio-card rounded-2xl py-14 px-6 text-center space-y-2.5">
+            <div class="text-3xl opacity-80">🗂️</div>
+            <p class="text-base font-bold text-inkPrimary">${msg}</p>
+            <p class="text-xs sm:text-sm text-inkMuted max-w-md mx-auto">${sub}</p>
+            ${savedVocab.length === 0 ? '<a href="./index.html" class="inline-flex items-center gap-1.5 mt-2 px-4 py-2 rounded-xl bg-gold text-obsidian text-xs font-bold hover:brightness-105 transition">← 공부방으로 가기</a>' : ''}
+          </div>
+        `;
+        return;
+      }
+
+      filtered.forEach((deck) => {
+        const card = document.createElement('button');
+        card.type = 'button';
+        card.className = 'deck-card text-left rounded-2xl overflow-hidden flex flex-col w-full';
+        const thumbUrl = deck.youtubeId ? `https://i.ytimg.com/vi/${encodeURIComponent(deck.youtubeId)}/hqdefault.jpg` : '';
+        const barColor = deck.isAllMastered ? 'bg-emeraldStudio' : 'bg-gold';
+        const statusBadge = deck.isAllMastered
+          ? '<span class="px-2 py-0.5 rounded-md bg-emeraldStudio/90 text-obsidian text-[10.5px] font-extrabold shadow">✓ 모두 외움</span>'
+          : `<span class="px-2 py-0.5 rounded-md bg-obsidian/85 text-[#F8D97B] border border-gold/40 text-[10.5px] font-mono font-bold backdrop-blur-sm">남음 ${deck.unmasteredCount}</span>`;
+
+        card.innerHTML = `
+          <div class="relative aspect-video w-full bg-[#0E1118] overflow-hidden border-b border-white/[0.06]">
+            ${thumbUrl
+              ? `<img src="${thumbUrl}" alt="" loading="lazy" class="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105" />`
+              : `<div class="w-full h-full flex items-center justify-center bg-gradient-to-br from-[#1C2230] to-[#0E1117] text-3xl opacity-70">📝</div>`
+            }
+            <div class="absolute inset-0 bg-gradient-to-t from-black/75 via-black/15 to-transparent"></div>
+            <div class="absolute top-2.5 left-2.5 flex items-center gap-1.5">
+              <span class="px-2.5 py-0.5 rounded-full bg-gold text-obsidian text-[11px] font-mono font-extrabold shadow-md">${deck.totalCount}개</span>
+              ${deck.isMultiPart ? `<span class="px-2 py-0.5 rounded-full bg-black/75 text-skyStudio border border-skyStudio/35 text-[10px] font-bold backdrop-blur-sm">${deck.partStats.length}파트</span>` : ''}
+            </div>
+            <div class="absolute top-2.5 right-2.5">
+              ${statusBadge}
+            </div>
+            <div class="absolute bottom-2 right-2.5 text-[11px] font-mono font-bold text-white/90 drop-shadow">
+              ${deck.percent}%
+            </div>
+          </div>
+          <div class="p-3.5 sm:p-4 flex-1 flex flex-col justify-between gap-3 w-full">
+            <h3 class="text-[13.5px] sm:text-sm font-bold text-inkPrimary leading-snug line-clamp-2">${escapeHtml(deck.title)}</h3>
+            <div class="space-y-1.5 w-full">
+              <div class="flex items-center justify-between text-[11.5px] font-mono">
+                <span class="${deck.isAllMastered ? 'text-emeraldStudio font-bold' : 'text-inkSecondary'}">${deck.masteredCount} / ${deck.totalCount} 외움</span>
+                ${deck.starredCount > 0 ? `<span class="text-gold">⭐ ${deck.starredCount}</span>` : '<span class="text-inkMuted">열기 →</span>'}
+              </div>
+              <div class="w-full h-1.5 rounded-full bg-white/[0.08] overflow-hidden">
+                <div class="h-full rounded-full ${barColor} transition-all duration-300" style="width: ${deck.percent}%"></div>
+              </div>
+            </div>
+          </div>
+        `;
+        card.addEventListener('click', () => {
+          activeDeckKey = deck.key;
+          deckDetailPartFilter = 'all';
+          deckDetailStatusFilter = 'all';
+          deckDetailSearchQuery = '';
+          document.getElementById('deckDetailSearchInput').value = '';
+          renderAll();
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        });
+        grid.appendChild(card);
+      });
+    }
+
+    function renderDeckDetail(decks) {
+      const deck = decks.find(d => d.key === activeDeckKey);
+      if (!deck) {
+        activeDeckKey = null;
+        return false;
+      }
+
+      const thumbWrap = document.getElementById('deckDetailThumbWrap');
+      const thumbImg = document.getElementById('deckDetailThumb');
+      if (deck.youtubeId) {
+        thumbImg.src = `https://i.ytimg.com/vi/${encodeURIComponent(deck.youtubeId)}/hqdefault.jpg`;
+        thumbWrap.classList.remove('hidden');
+      } else {
+        thumbWrap.classList.add('hidden');
+      }
+
+      document.getElementById('deckDetailTitle').textContent = deck.title;
+      document.getElementById('deckDetailCountBadge').textContent = `${deck.totalCount}개`;
+      document.getElementById('deckDetailMasteredText').textContent = `${deck.masteredCount} / ${deck.totalCount} 외움 (${deck.percent}%)`;
+      const bar = document.getElementById('deckDetailProgressBar');
+      bar.style.width = `${deck.percent}%`;
+      bar.className = `h-full rounded-full transition-all duration-300 ${deck.isAllMastered ? 'bg-emeraldStudio' : 'bg-gold'}`;
+
+      const openLink = document.getElementById('deckOpenVideoLink');
+      if (deck.primaryVideoId) {
+        openLink.href = `./index.html?videoId=${encodeURIComponent(deck.primaryVideoId)}`;
+        openLink.classList.remove('hidden');
+      } else {
+        openLink.classList.add('hidden');
+      }
+
+      const partsBadge = document.getElementById('deckDetailPartsBadge');
+      const partWrap = document.getElementById('deckDetailPartFilterWrap');
+      const partListEl = document.getElementById('deckDetailPartFilterList');
+      if (deck.isMultiPart) {
+        partsBadge.textContent = `${deck.partStats.length}파트 통합`;
+        partsBadge.classList.remove('hidden');
+        partWrap.classList.remove('hidden');
+
+        const pills = [
+          { id: 'all', label: `전체 (${deck.totalCount})` },
+          ...deck.partStats.map(ps => ({ id: ps.videoId, label: `${ps.label} (${ps.count})` }))
+        ];
+        partListEl.innerHTML = pills.map(p => {
+          const isAct = deckDetailPartFilter === p.id;
+          const cls = isAct
+            ? 'bg-skyStudio/20 text-skyStudio border-skyStudio/45 font-bold'
+            : 'bg-[#0B0D11] text-inkSecondary hover:text-inkPrimary border-white/[0.08] font-medium';
+          return `<button type="button" data-part-id="${escapeHtml(p.id)}" class="deck-part-pill px-2.5 py-1 rounded-lg border text-xs transition active:scale-95 ${cls}">${escapeHtml(p.label)}</button>`;
+        }).join('');
+        partListEl.querySelectorAll('.deck-part-pill').forEach(btn => {
+          btn.addEventListener('click', () => {
+            deckDetailPartFilter = btn.dataset.partId || 'all';
+            renderDeckDetail(buildVideoDecks());
+          });
+        });
+      } else {
+        partsBadge.classList.add('hidden');
+        partWrap.classList.add('hidden');
+      }
+
+      // Filter by part first for status counts
+      const partScoped = deckDetailPartFilter === 'all'
+        ? deck.items
+        : deck.items.filter(item => item.videoId === deckDetailPartFilter);
+
+      const statusCounts = {
+        all: partScoped.length,
+        learning: partScoped.filter(x => x.status !== 'mastered').length,
+        starred: partScoped.filter(x => x.starred).length,
+        mastered: partScoped.filter(x => x.status === 'mastered').length
+      };
+      const statusTabsEl = document.getElementById('deckDetailStatusTabs');
+      statusTabsEl.innerHTML = createStatusTabsHtml(statusCounts, deckDetailStatusFilter);
+      statusTabsEl.querySelectorAll('.status-tab-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          deckDetailStatusFilter = btn.dataset.status || 'all';
+          renderDeckDetail(buildVideoDecks());
+        });
+      });
+
+      const q = deckDetailSearchQuery.trim().toLowerCase();
+      let items = partScoped.filter(item => {
+        if (deckDetailStatusFilter === 'learning' && item.status === 'mastered') return false;
+        if (deckDetailStatusFilter === 'mastered' && item.status !== 'mastered') return false;
+        if (deckDetailStatusFilter === 'starred' && !item.starred) return false;
+        if (q) {
+          const hit = (item.word || '').toLowerCase().includes(q)
+            || (item.meaning || '').toLowerCase().includes(q)
+            || (item.note || '').toLowerCase().includes(q)
+            || (item.contextEn || '').toLowerCase().includes(q);
+          if (!hit) return false;
+        }
+        return true;
+      });
+
+      items = sortWordItems(items, deckDetailSortBy);
+
+      const listEl = document.getElementById('deckDetailWordsList');
+      listEl.innerHTML = '';
+      if (items.length === 0) {
+        listEl.innerHTML = `<div class="col-span-full studio-card rounded-2xl py-12 px-5 text-center space-y-1.5"><div class="text-2xl opacity-75">🔎</div><p class="text-sm font-bold text-inkPrimary">표시할 단어가 없어요</p><p class="text-xs text-inkMuted">다른 파트나 상태 탭을 선택해 보세요.</p></div>`;
+        return true;
+      }
+
+      items.forEach(item => {
+        listEl.appendChild(createWordCardEl(item, { showVideoMeta: false, deckTitle: deck.title }));
+      });
+      return true;
+    }
+
+    function renderAllWordsView(decks) {
+      // Populate video dropdown with counts
+      const vidSelect = document.getElementById('allVideoFilterSelect');
+      const sortedDecksForDropdown = decks.slice().sort((a, b) => b.totalCount - a.totalCount);
+      const validKeys = new Set(['all', ...sortedDecksForDropdown.map(d => d.key)]);
+      if (!validKeys.has(allVideoFilter)) allVideoFilter = 'all';
+
+      vidSelect.innerHTML = [
+        `<option value="all">모든 영상 (${savedVocab.length})</option>`,
+        ...sortedDecksForDropdown.map(d => {
+          const shortTitle = d.title.length > 42 ? `${d.title.slice(0, 42)}…` : d.title;
+          return `<option value="${escapeHtml(d.key)}">${escapeHtml(shortTitle)} (${d.totalCount})</option>`;
+        })
+      ].join('');
+      vidSelect.value = allVideoFilter;
+
+      const deckTitleMap = new Map(decks.map(d => [d.key, d.title]));
+
+      // Filter by video + type + search first to compute accurate status tab counts
+      const q = allSearchQuery.trim().toLowerCase();
+      const preStatusList = savedVocab.filter(item => {
+        if (allVideoFilter !== 'all' && resolveVocabGroupKey(item) !== allVideoFilter) return false;
+        if (allTypeFilter !== 'all' && inferVocabType(item) !== allTypeFilter) return false;
+        if (q) {
+          const gTitle = (deckTitleMap.get(resolveVocabGroupKey(item)) || '').toLowerCase();
+          const hit = (item.word || '').toLowerCase().includes(q)
+            || (item.meaning || '').toLowerCase().includes(q)
+            || (item.note || '').toLowerCase().includes(q)
+            || (item.contextEn || '').toLowerCase().includes(q)
+            || (item.videoTitle || '').toLowerCase().includes(q)
+            || gTitle.includes(q);
+          if (!hit) return false;
+        }
+        return true;
+      });
+
+      const statusCounts = {
+        all: preStatusList.length,
+        learning: preStatusList.filter(x => x.status !== 'mastered').length,
+        starred: preStatusList.filter(x => x.starred).length,
+        mastered: preStatusList.filter(x => x.status === 'mastered').length
+      };
+      const statusTabsEl = document.getElementById('allStatusTabs');
+      statusTabsEl.innerHTML = createStatusTabsHtml(statusCounts, allStatusFilter);
+      statusTabsEl.querySelectorAll('.status-tab-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          allStatusFilter = btn.dataset.status || 'all';
+          renderAllWordsView(buildVideoDecks());
+        });
+      });
+
+      let finalItems = preStatusList.filter(item => {
+        if (allStatusFilter === 'learning' && item.status === 'mastered') return false;
+        if (allStatusFilter === 'mastered' && item.status !== 'mastered') return false;
+        if (allStatusFilter === 'starred' && !item.starred) return false;
+        return true;
+      });
+      finalItems = sortWordItems(finalItems, allSortBy);
+
+      document.getElementById('allResultCountLabel').textContent = `총 ${finalItems.length}개 표시 중 (전체 ${savedVocab.length}개)`;
+      const hasAnyFilter = Boolean(q || allVideoFilter !== 'all' || allTypeFilter !== 'all' || allStatusFilter !== 'all');
+      document.getElementById('allResetFiltersBtn').classList.toggle('hidden', !hasAnyFilter);
+
+      const listEl = document.getElementById('allWordsList');
+      listEl.innerHTML = '';
+      if (finalItems.length === 0) {
+        listEl.innerHTML = `<div class="col-span-full studio-card rounded-2xl py-12 px-5 text-center space-y-2"><div class="text-2xl opacity-75">📚</div><p class="text-sm font-bold text-inkPrimary">${savedVocab.length === 0 ? '아직 저장한 단어가 없어요' : '조건에 맞는 단어가 없어요'}</p><p class="text-xs text-inkMuted">${savedVocab.length === 0 ? '공부방에서 단어나 숙어를 저장하면 여기에 실시간으로 동기화됩니다.' : '필터나 검색어를 초기화해 보세요.'}</p></div>`;
+        return;
+      }
+
+      finalItems.forEach(item => {
+        const gTitle = deckTitleMap.get(resolveVocabGroupKey(item)) || stripPartPrefixFromTitle(item.videoTitle);
+        listEl.appendChild(createWordCardEl(item, { showVideoMeta: true, deckTitle: gTitle }));
+      });
+    }
+
+    function renderAll() {
+      const decks = buildVideoDecks();
+      renderHeaderStats(decks);
+
+      const tabDecks = document.getElementById('viewTabDecksBtn');
+      const tabAll = document.getElementById('viewTabAllBtn');
+      const activeCls = 'flex-1 sm:flex-initial px-4 py-1.5 sm:py-2 rounded-lg text-xs sm:text-[13px] font-bold bg-[#1E2432] text-inkPrimary border border-white/[0.09] shadow-sm transition flex items-center justify-center gap-1.5 whitespace-nowrap';
+      const inactiveCls = 'flex-1 sm:flex-initial px-4 py-1.5 sm:py-2 rounded-lg text-xs sm:text-[13px] font-semibold text-inkSecondary hover:text-inkPrimary border border-transparent transition flex items-center justify-center gap-1.5 whitespace-nowrap';
+
+      tabDecks.className = currentTopView === 'decks' ? activeCls : inactiveCls;
+      tabDecks.setAttribute('aria-selected', String(currentTopView === 'decks'));
+      tabAll.className = currentTopView === 'all' ? activeCls : inactiveCls;
+      tabAll.setAttribute('aria-selected', String(currentTopView === 'all'));
+
+      const decksOverview = document.getElementById('decksOverviewSection');
+      const deckDetail = document.getElementById('deckDetailSection');
+      const allWords = document.getElementById('allWordsSection');
+
+      if (currentTopView === 'all') {
+        decksOverview.classList.add('hidden');
+        deckDetail.classList.add('hidden');
+        allWords.classList.remove('hidden');
+        renderAllWordsView(decks);
+      } else if (activeDeckKey) {
+        const exists = renderDeckDetail(decks);
+        if (exists) {
+          decksOverview.classList.add('hidden');
+          deckDetail.classList.remove('hidden');
+          allWords.classList.add('hidden');
+        } else {
+          decksOverview.classList.remove('hidden');
+          deckDetail.classList.add('hidden');
+          allWords.classList.add('hidden');
+          renderDecksGrid(decks);
+        }
+      } else {
+        decksOverview.classList.remove('hidden');
+        deckDetail.classList.add('hidden');
+        allWords.classList.add('hidden');
+        renderDecksGrid(decks);
+      }
+    }
+
+    // ==================== CSV Export ====================
+    function exportAllVocabCsv() {
+      if (savedVocab.length === 0) {
+        showToast('다운로드할 단어가 없어요.');
+        return;
+      }
+      const header = ['표현(영어)', '뜻(한국어)', '메모', '상태', '별표', '유형', '타임스탬프', '영상 제목', '예문'];
+      const rows = savedVocab.map(item => [
+        item.word,
+        item.meaning || '',
+        item.note || '',
+        item.status === 'mastered' ? '외움' : '학습 중',
+        item.starred ? '⭐' : '',
+        getTypeMeta(inferVocabType(item)).label,
+        typeof item.time === 'number' ? formatTime(item.time) : '',
+        stripPartPrefixFromTitle(item.videoTitle) || '',
+        item.contextEn || ''
+      ]);
+      const csv = '\uFEFF' + [header, ...rows].map(row => row.map(c => `"${String(c).replace(/"/g, '""')}"`).join(',')).join('\r\n');
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `전체_단어장_${new Date().toISOString().slice(0, 10)}.csv`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      showToast('📥 전체 단어장 CSV를 다운로드했어요!');
+    }
+
+    // ==================== Firebase Realtime Sync & Auth ====================
+    function updateCloudBadge(text, tone = 'neutral') {
+      const btn = document.getElementById('cloudSyncBadge');
+      const span = document.getElementById('cloudSyncText');
+      if (span) span.textContent = text;
+      const tones = {
+        ok: 'bg-emeraldStudio/12 text-emeraldStudio border-emeraldStudio/30',
+        warn: 'bg-gold/12 text-[#F8D97B] border-gold/30',
+        error: 'bg-roseStudio/12 text-roseStudio border-roseStudio/30',
+        neutral: 'bg-white/[0.05] text-inkSecondary border-white/[0.09]'
+      };
+      if (btn) {
+        btn.className = `fold-tight h-8 sm:h-9 px-2 sm:px-3 rounded-lg sm:rounded-xl border hover:opacity-90 active:scale-95 transition text-[11px] font-semibold flex items-center gap-1 whitespace-nowrap ${tones[tone] || tones.neutral}`;
+        btn.title = text;
+      }
+    }
+
+    function renderAuthModalState() {
+      const inBox = document.getElementById('authSignedInBox');
+      const outBox = document.getElementById('authSignedOutBox');
+      const emailEl = document.getElementById('authUserEmail');
+      if (currentUser) {
+        inBox.classList.remove('hidden');
+        outBox.classList.add('hidden');
+        emailEl.textContent = currentUser.email || currentUser.uid;
+      } else {
+        inBox.classList.add('hidden');
+        outBox.classList.remove('hidden');
+      }
+    }
+
+    function detachRoomListener() {
+      if (activeRoomRef && activeRoomHandler) {
+        try { activeRoomRef.off('value', activeRoomHandler); } catch (e) {}
+      }
+      activeRoomRef = null;
+      activeRoomHandler = null;
+    }
+
+    function attachRoomListener() {
+      if (!cloudDb) return;
+      detachRoomListener();
+      const roomRef = cloudDb.ref('studyRoom');
+      const handler = (snap) => {
+        cloudSyncAllowed = true;
+        const data = snap.val();
+        if (data && typeof data === 'object') {
+          if (data.videos) {
+            videos = normalizeVideosList(data.videos);
+          }
+          if (data.savedVocab !== undefined) {
+            savedVocab = normalizeSavedVocab(data.savedVocab);
+            try {
+              localStorage.setItem(STORAGE_VOCAB_KEY, JSON.stringify(savedVocab.map(({ _orderIdx, ...r }) => r)));
+            } catch (e) {}
+          }
+          renderAll();
+        }
+        updateCloudBadge(currentUser ? '실시간 ON' : '동기화 ON', currentUser ? 'ok' : 'warn');
+      };
+      activeRoomRef = roomRef;
+      activeRoomHandler = handler;
+      roomRef.on('value', handler, (err) => {
+        cloudSyncAllowed = false;
+        const denied = err && String(err.code || err.message || '').toUpperCase().includes('PERMISSION_DENIED');
+        updateCloudBadge(denied ? '로그인 필요' : '오프라인', denied ? 'warn' : 'error');
+      });
+    }
+
+    function initFirebase() {
+      if (typeof firebase === 'undefined') {
+        updateCloudBadge('로컬 모드', 'warn');
+        return;
+      }
+      try {
+        if (!firebase.apps.length) firebase.initializeApp(FIREBASE_CONFIG);
+        cloudDb = firebase.database();
+        cloudAuth = typeof firebase.auth === 'function' ? firebase.auth() : null;
+        if (cloudAuth) {
+          cloudAuth.onAuthStateChanged((user) => {
+            currentUser = user || null;
+            renderAuthModalState();
+            attachRoomListener();
+          });
+        } else {
+          attachRoomListener();
+        }
+      } catch (e) {
+        updateCloudBadge('연결 오류', 'error');
+      }
+    }
+
+    // ==================== Events & Boot ====================
+    function initEvents() {
+      document.getElementById('viewTabDecksBtn').addEventListener('click', () => {
+        currentTopView = 'decks';
+        activeDeckKey = null;
+        renderAll();
+      });
+      document.getElementById('viewTabAllBtn').addEventListener('click', () => {
+        currentTopView = 'all';
+        renderAll();
+      });
+      document.getElementById('backToDecksBtn').addEventListener('click', () => {
+        activeDeckKey = null;
+        renderAll();
+      });
+      document.getElementById('hideMeaningToggleBtn').addEventListener('click', () => {
+        hideMeaningsMode = !hideMeaningsMode;
+        renderAll();
+        showToast(hideMeaningsMode ? '🙈 뜻 가리기 ON · 카드를 클릭하면 뜻이 보여요!' : '👁️ 모든 뜻이 다시 표시돼요.');
+      });
+      document.getElementById('exportCsvBtn').addEventListener('click', exportAllVocabCsv);
+
+      // Deck overview controls
+      document.getElementById('deckSearchInput').addEventListener('input', (e) => {
+        deckSearchQuery = e.target.value || '';
+        renderDecksGrid(buildVideoDecks());
+      });
+      document.getElementById('deckSortSelect').addEventListener('change', (e) => {
+        deckSortBy = e.target.value || 'recent';
+        renderDecksGrid(buildVideoDecks());
+      });
+      document.getElementById('hideCompletedDecksToggle').addEventListener('change', (e) => {
+        hideCompletedDecks = Boolean(e.target.checked);
+        renderDecksGrid(buildVideoDecks());
+      });
+
+      // Deck detail controls
+      document.getElementById('deckDetailSearchInput').addEventListener('input', (e) => {
+        deckDetailSearchQuery = e.target.value || '';
+        renderDeckDetail(buildVideoDecks());
+      });
+      document.getElementById('deckDetailSortSelect').addEventListener('change', (e) => {
+        deckDetailSortBy = e.target.value || 'time';
+        renderDeckDetail(buildVideoDecks());
+      });
+
+      // All words controls
+      document.getElementById('allSearchInput').addEventListener('input', (e) => {
+        allSearchQuery = e.target.value || '';
+        renderAllWordsView(buildVideoDecks());
+      });
+      document.getElementById('allVideoFilterSelect').addEventListener('change', (e) => {
+        allVideoFilter = e.target.value || 'all';
+        renderAllWordsView(buildVideoDecks());
+      });
+      document.getElementById('allTypeFilterSelect').addEventListener('change', (e) => {
+        allTypeFilter = e.target.value || 'all';
+        renderAllWordsView(buildVideoDecks());
+      });
+      document.getElementById('allSortSelect').addEventListener('change', (e) => {
+        allSortBy = e.target.value || 'newest';
+        renderAllWordsView(buildVideoDecks());
+      });
+      document.getElementById('allResetFiltersBtn').addEventListener('click', () => {
+        allSearchQuery = '';
+        allVideoFilter = 'all';
+        allTypeFilter = 'all';
+        allStatusFilter = 'all';
+        document.getElementById('allSearchInput').value = '';
+        document.getElementById('allVideoFilterSelect').value = 'all';
+        document.getElementById('allTypeFilterSelect').value = 'all';
+        renderAllWordsView(buildVideoDecks());
+      });
+
+      // Auth modal
+      const authModal = document.getElementById('authModal');
+      const authErr = document.getElementById('authErrorText');
+      const openAuth = () => {
+        authErr.classList.add('hidden');
+        renderAuthModalState();
+        authModal.classList.remove('hidden');
+        authModal.classList.add('flex');
+      };
+      const closeAuth = () => {
+        authModal.classList.add('hidden');
+        authModal.classList.remove('flex');
+      };
+      document.getElementById('cloudSyncBadge').addEventListener('click', openAuth);
+      document.getElementById('closeAuthModalBtn').addEventListener('click', closeAuth);
+      authModal.addEventListener('click', (e) => { if (e.target === authModal) closeAuth(); });
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape' && !authModal.classList.contains('hidden')) closeAuth();
+      });
+
+      document.getElementById('googleSignInBtn').addEventListener('click', async () => {
+        if (!cloudAuth) return;
+        authErr.classList.add('hidden');
+        const provider = new firebase.auth.GoogleAuthProvider();
+        try {
+          await cloudAuth.signInWithPopup(provider);
+          closeAuth();
+          showToast('✅ 로그인되었어요!');
+        } catch (err) {
+          authErr.textContent = (err && err.message) || '로그인 오류';
+          authErr.classList.remove('hidden');
+        }
+      });
+
+      document.getElementById('emailSignInForm').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        if (!cloudAuth) return;
+        authErr.classList.add('hidden');
+        const email = document.getElementById('authEmailInput').value.trim();
+        const pw = document.getElementById('authPasswordInput').value;
+        try {
+          await cloudAuth.signInWithEmailAndPassword(email, pw);
+          document.getElementById('authPasswordInput').value = '';
+          closeAuth();
+          showToast('✅ 로그인되었어요!');
+        } catch (err) {
+          authErr.textContent = (err && err.message) || '로그인 오류';
+          authErr.classList.remove('hidden');
+        }
+      });
+
+      document.getElementById('authSignOutBtn').addEventListener('click', async () => {
+        if (!cloudAuth) return;
+        await cloudAuth.signOut();
+        closeAuth();
+        showToast('로그아웃되었어요.');
+      });
+    }
+
+    document.addEventListener('DOMContentLoaded', () => {
+      videos = normalizeVideosList(videos);
+      initEvents();
+      renderAll();
+      initFirebase();
+
+      if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
+        navigator.serviceWorker.register(`./sw.js?v=${APP_VERSION}`, { updateViaCache: 'none' }).catch(() => {});
+      }
+    });
+  </script>
+</body>
+</html>

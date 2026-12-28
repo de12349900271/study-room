@@ -2,7 +2,7 @@
 <html lang="ko" class="dark">
 <head>
   <!-- PWA App Manifest & Icons -->
-  <link rel="manifest" href="./manifest.json?v=2026.12.23.35" />
+  <link rel="manifest" href="./manifest.json?v=2026.12.23.36" />
   <meta name="theme-color" content="#0B0D11" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black" />
@@ -1070,6 +1070,18 @@
           <span class="hidden lg:inline">목록</span>
         </button>
 
+        <!-- Dedicated Full Vocabulary Page Shortcut -->
+        <a
+          id="headerVocabPageLink"
+          href="./vocab.html"
+          title="전체 단어장 전용 페이지 열기"
+          aria-label="전체 단어장 페이지 열기"
+          class="shrink-0 h-8 lg:h-9 px-2 lg:px-2.5 rounded-lg lg:rounded-xl bg-[#141821] hover:bg-[#1E2432] border border-white/[0.09] text-inkSecondary hover:text-gold flex items-center justify-center gap-1 active:scale-95 transition text-[12px] lg:text-[13px] font-medium"
+        >
+          <span>🗂️</span>
+          <span class="hidden lg:inline">단어장</span>
+        </a>
+
         <!-- 1-Tap Latest Version Force Refresh (bypasses PWA cache without reinstalling) -->
         <button
           id="pwaRefreshBtn"
@@ -1588,25 +1600,41 @@
           <div id="scriptListContainer" class="flex-1 min-h-0 overflow-y-auto lg:max-h-[calc(100vh-208px)] scroll-smooth px-2.5 py-2.5 lg:p-3 space-y-2 lg:space-y-2.5 pb-16 lg:pb-4"></div>
         </div>
 
-        <!-- TAB 2: Persistent Vocabulary Notebook Panel -->
+        <!-- TAB 2: Current-Video Vocabulary Notebook Panel -->
         <div id="vocabPanel" class="hidden flex-1 min-h-0 overflow-y-auto lg:overflow-visible lg-studio-card lg:rounded-2xl p-3 lg:p-5 space-y-4 pb-16 lg:pb-5">
-          <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-white/[0.07]">
-            <div>
-              <h2 class="text-sm lg:text-base font-bold text-inkPrimary">내 단어장</h2>
-              <p class="text-[11px] lg:text-xs text-inkMuted mt-0.5">드래그 추출 및 별표 단어가 자동 저장됩니다.</p>
+          <div class="space-y-2.5 pb-3 border-b border-white/[0.07]">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div class="min-w-0">
+                <h2 class="text-sm lg:text-base font-bold text-inkPrimary flex items-center gap-1.5">
+                  <span>이 영상의 단어장</span>
+                  <span id="currentVideoVocabTotalHint" class="text-[11px] font-mono font-semibold text-gold">(0개)</span>
+                </h2>
+                <p id="currentVideoVocabSubtitle" class="text-[11px] lg:text-xs text-inkMuted mt-0.5 truncate">현재 재생 중인 영상에서 저장한 표현만 표시됩니다.</p>
+              </div>
+              <div class="flex flex-wrap items-center gap-1.5">
+                <button id="exportCsvBtn" type="button" class="px-2.5 py-1.5 rounded-lg bg-emeraldStudio/12 text-emeraldStudio border border-emeraldStudio/25 hover:bg-emeraldStudio/20 text-[11px] font-semibold transition">
+                  CSV
+                </button>
+                <button id="backupJsonBtn" type="button" class="px-2.5 py-1.5 rounded-lg bg-skyStudio/12 text-skyStudio border border-skyStudio/25 hover:bg-skyStudio/20 text-[11px] font-semibold transition">
+                  백업
+                </button>
+                <label for="restoreJsonInput" class="cursor-pointer px-2.5 py-1.5 rounded-lg bg-gold/12 text-[#F8D97B] border border-gold/25 hover:bg-gold/20 text-[11px] font-semibold transition">
+                  복원
+                </label>
+                <input id="restoreJsonInput" type="file" accept=".json" class="hidden" />
+              </div>
             </div>
-            <div class="flex flex-wrap items-center gap-1.5">
-              <button id="exportCsvBtn" type="button" class="px-2.5 py-1.5 rounded-lg bg-emeraldStudio/12 text-emeraldStudio border border-emeraldStudio/25 hover:bg-emeraldStudio/20 text-[11px] font-semibold transition">
-                CSV
-              </button>
-              <button id="backupJsonBtn" type="button" class="px-2.5 py-1.5 rounded-lg bg-skyStudio/12 text-skyStudio border border-skyStudio/25 hover:bg-skyStudio/20 text-[11px] font-semibold transition">
-                백업
-              </button>
-              <label for="restoreJsonInput" class="cursor-pointer px-2.5 py-1.5 rounded-lg bg-gold/12 text-[#F8D97B] border border-gold/25 hover:bg-gold/20 text-[11px] font-semibold transition">
-                복원
-              </label>
-              <input id="restoreJsonInput" type="file" accept=".json" class="hidden" />
-            </div>
+            <a
+              id="openFullVocabPageBtn"
+              href="./vocab.html"
+              class="w-full py-2 px-3 rounded-xl bg-gold/14 hover:bg-gold/22 active:scale-[0.99] border border-gold/30 text-[#F8D97B] text-xs font-bold flex items-center justify-between gap-2 transition"
+            >
+              <span class="inline-flex items-center gap-1.5">
+                <span>🗂️</span>
+                <span>전체 단어장 페이지 열기 ↗</span>
+              </span>
+              <span id="allSavedVocabCountPill" class="px-2 py-0.5 rounded-full bg-obsidian/70 border border-gold/30 text-[10.5px] font-mono text-gold">전체 0개</span>
+            </a>
           </div>
 
           <!-- Inline Direct Add Custom Word Form -->
@@ -4755,6 +4783,8 @@
       updateActiveVideoProgressUI();
       updateBookmarkFilterUI();
       updateLoopButtonsUI();
+      updateSavedVocabBadge();
+      renderSavedVocabList();
       syncPlayerToCurrentVideo({
         autoplay,
         force: forcePlayer || videoChanged || hasExplicitStart,
@@ -5147,9 +5177,37 @@
       };
     }
 
+    function doesVocabBelongToCurrentVideo(item, vidObj) {
+      const targetVid = vidObj || getCurrentVideo();
+      if (!item || !targetVid) return false;
+      const curId = String(targetVid.videoId || '').trim();
+      const curGroup = getVideoGroupKey(targetVid);
+      const itemVidId = String(item.videoId || '').trim();
+      if (itemVidId) {
+        if (itemVidId === curId) return true;
+        const itemGroup = getVideoGroupKey(itemVidId);
+        if (curGroup && itemGroup && itemGroup === curGroup) return true;
+        return false;
+      }
+      // Legacy fallback for older saved items without videoId
+      if (item.videoTitle && targetVid.title) {
+        const cleanItemTitle = stripPartPrefixFromTitle(item.videoTitle);
+        const cleanCurTitle = stripPartPrefixFromTitle(targetVid.title);
+        if (cleanItemTitle && cleanCurTitle && cleanItemTitle === cleanCurTitle) return true;
+      }
+      return false;
+    }
+
+    function getVocabListForCurrentVideo() {
+      const curVid = getCurrentVideo();
+      if (!curVid) return [];
+      return (savedVocab || []).filter(item => doesVocabBelongToCurrentVideo(item, curVid));
+    }
+
     function addOrUpdateCustomVocab(vocabItem, timestampSec) {
       const cleanWord = (vocabItem.word || '').trim();
       if (!cleanWord) return;
+      const now = Date.now();
       const idx = savedVocab.findIndex(item => item.word.toLowerCase() === cleanWord.toLowerCase());
       const src = resolveVocabSourceContext(vocabItem, timestampSec);
       const entry = {
@@ -5159,20 +5217,29 @@
         videoId: src.videoId,
         videoTitle: src.videoTitle,
         time: src.time !== null ? src.time : 0,
-        contextEn: src.contextEn
+        contextEn: src.contextEn,
+        updatedAt: now
       };
       if (idx >= 0) {
         const prev = savedVocab[idx] || {};
         savedVocab[idx] = {
           ...prev,
           ...entry,
+          status: prev.status || 'learning',
+          starred: Boolean(prev.starred),
+          createdAt: prev.createdAt || now,
           videoId: entry.videoId || prev.videoId || '',
           videoTitle: entry.videoTitle || prev.videoTitle || '',
           contextEn: entry.contextEn || prev.contextEn || ''
         };
         showToast(`✨ '${cleanWord}' 단어를 업데이트했어요!`);
       } else {
-        savedVocab.unshift(entry);
+        savedVocab.unshift({
+          ...entry,
+          status: 'learning',
+          starred: false,
+          createdAt: now
+        });
         showToast(`⭐ '${cleanWord}'을(를) 내 단어장에 추가했어요!`);
       }
       persistSavedVocab();
@@ -5189,6 +5256,7 @@
         savedVocab.splice(idx, 1);
         showToast(`'${vocabItem.word}'을(를) 내 단어장에서 뺐어요.`);
       } else {
+        const now = Date.now();
         const src = resolveVocabSourceContext(vocabItem, timestampSec);
         savedVocab.unshift({
           word: vocabItem.word,
@@ -5197,7 +5265,11 @@
           videoId: src.videoId,
           videoTitle: src.videoTitle,
           time: src.time !== null ? src.time : 0,
-          contextEn: src.contextEn
+          contextEn: src.contextEn,
+          status: 'learning',
+          starred: false,
+          createdAt: now,
+          updatedAt: now
         });
         showToast(`⭐ '${vocabItem.word}'을(를) 내 단어장에 저장했어요!`);
       }
@@ -5209,8 +5281,36 @@
       renderSavedVocabList();
     }
 
+    function updateSavedVocabItemStatus(word, patch) {
+      const idx = savedVocab.findIndex(item => item && item.word && item.word.toLowerCase() === String(word || '').toLowerCase());
+      if (idx < 0) return;
+      savedVocab[idx] = {
+        ...savedVocab[idx],
+        ...patch,
+        updatedAt: Date.now()
+      };
+      persistSavedVocab();
+      updateSavedVocabBadge();
+      renderSavedVocabList();
+    }
+
     function updateSavedVocabBadge() {
-      document.getElementById('savedVocabCountBadge').textContent = savedVocab.length;
+      const currentList = getVocabListForCurrentVideo();
+      const totalCount = (savedVocab || []).length;
+      const badgeEl = document.getElementById('savedVocabCountBadge');
+      if (badgeEl) badgeEl.textContent = currentList.length;
+      const hintEl = document.getElementById('currentVideoVocabTotalHint');
+      if (hintEl) hintEl.textContent = `(${currentList.length}개)`;
+      const allPillEl = document.getElementById('allSavedVocabCountPill');
+      if (allPillEl) allPillEl.textContent = `전체 ${totalCount}개`;
+      const subtitleEl = document.getElementById('currentVideoVocabSubtitle');
+      if (subtitleEl) {
+        const curGroup = getPartGroupForVideoId(currentVideoId);
+        const curTitle = curGroup ? curGroup.title : (getCurrentVideo() && getCurrentVideo().title) || '';
+        subtitleEl.textContent = curTitle
+          ? `${curTitle}에서 저장한 표현만 표시됩니다.`
+          : '현재 재생 중인 영상에서 저장한 표현만 표시됩니다.';
+      }
     }
 
     function renderActiveVocabCard() {
@@ -5647,10 +5747,13 @@
 
     function renderSavedVocabList() {
       const container = document.getElementById('savedVocabList');
-      const query = (document.getElementById('vocabSearchInput').value || '').trim().toLowerCase();
+      if (!container) return;
+      const searchEl = document.getElementById('vocabSearchInput');
+      const query = (searchEl && searchEl.value ? searchEl.value : '').trim().toLowerCase();
       container.innerHTML = '';
 
-      const filtered = savedVocab.filter(item => {
+      const scopedList = getVocabListForCurrentVideo();
+      const filtered = scopedList.filter(item => {
         if (!query) return true;
         return (
           (item.word || '').toLowerCase().includes(query) ||
@@ -5662,24 +5765,37 @@
       });
 
       if (filtered.length === 0) {
-        container.innerHTML = `<div class="text-center py-10 px-4 rounded-xl bg-[#0B0D11]/65 border border-dashed border-white/[0.1] space-y-1.5"><div class="text-2xl opacity-75">📝</div><p class="text-sm font-semibold text-inkPrimary">${query ? '검색 결과가 없어요' : '아직 저장한 단어가 없어요'}</p><p class="text-xs text-inkMuted">자막을 드래그하거나 위 입력 칸에서 직접 추가해보세요</p></div>`;
+        const totalAll = (savedVocab || []).length;
+        const emptyHint = query
+          ? '이 영상의 단어장에서 검색 결과를 찾지 못했어요'
+          : (totalAll > 0
+              ? `다른 영상에 저장된 단어가 총 ${totalAll}개 있어요. 상단의 '전체 단어장 페이지 열기 ↗'에서 모아볼 수 있어요.`
+              : '자막을 드래그하거나 위 입력 칸에서 직접 추가해보세요');
+        container.innerHTML = `<div class="text-center py-9 px-4 rounded-xl bg-[#0B0D11]/65 border border-dashed border-white/[0.1] space-y-2"><div class="text-2xl opacity-75">📝</div><p class="text-sm font-semibold text-inkPrimary">${query ? '검색 결과가 없어요' : '이 영상에서 저장한 단어가 없어요'}</p><p class="text-xs text-inkMuted leading-relaxed">${emptyHint}</p>${(!query && totalAll > 0) ? '<a href="./vocab.html" class="inline-flex items-center gap-1.5 mt-1 px-3 py-1.5 rounded-lg bg-gold/15 border border-gold/30 text-[#F8D97B] text-xs font-bold hover:bg-gold/25 transition">🗂️ 전체 단어장 페이지 열기 ↗</a>' : ''}</div>`;
         return;
       }
+
+      const curGroup = getPartGroupForVideoId(currentVideoId);
+      const isMultiPartGroup = Boolean(curGroup && curGroup.isMultiPart);
 
       filtered.forEach(item => {
         const jumpTarget = resolveSavedVocabTarget(item);
         const canJump = Boolean(jumpTarget);
+        const isMastered = item.status === 'mastered';
+        const isStarred = Boolean(item.starred);
+        const partNum = isMultiPartGroup && item.videoId ? getVideoPartNumber({ videoId: item.videoId, title: item.videoTitle }) : 0;
         const el = document.createElement('div');
-        el.className = `rounded-xl border bg-[#0B0D11]/70 p-3.5 flex items-start justify-between gap-3 transition ${
-          canJump
-            ? 'border-white/[0.08] hover:border-gold/35 hover:bg-[#111622] cursor-pointer'
-            : 'border-white/[0.08]'
+        el.className = `rounded-xl border bg-[#0B0D11]/70 p-3.5 flex items-start justify-between gap-2.5 transition ${
+          isMastered
+            ? 'border-emeraldStudio/25 bg-emeraldStudio/[0.04]'
+            : (canJump ? 'border-white/[0.08] hover:border-gold/35 hover:bg-[#111622] cursor-pointer' : 'border-white/[0.08]')
         }`;
         el.innerHTML = `
           <div class="space-y-1.5 min-w-0 flex-1">
-            <div class="flex items-center gap-2 flex-wrap">
+            <div class="flex items-center gap-1.5 flex-wrap">
               <span class="bg-gold/15 border border-gold/25 px-2 py-0.5 rounded-md font-en text-[13.5px] font-bold text-[#F8D97B]">${escapeHtml(item.word)}</span>
-              <span class="text-[13.5px] font-medium text-inkPrimary">${escapeHtml(item.meaning || '')}</span>
+              <span class="text-[13.5px] font-medium ${isMastered ? 'text-inkSecondary' : 'text-inkPrimary'}">${escapeHtml(item.meaning || '')}</span>
+              ${partNum > 0 ? `<span class="text-[10px] font-mono font-bold px-1.5 py-0.5 rounded bg-skyStudio/12 text-skyStudio border border-skyStudio/25">P${partNum}</span>` : ''}
               <button type="button" class="saved-speak-btn text-xs px-1.5 py-0.5 rounded-md bg-white/[0.06] hover:bg-white/[0.14] text-inkSecondary hover:text-inkPrimary transition" title="발음 듣기">🔊</button>
               <a href="${naverDictUrl(item.word)}" target="_blank" rel="noopener noreferrer" class="saved-dict-link text-[11px] font-semibold px-2 py-0.5 rounded-md bg-emeraldStudio/12 text-emeraldStudio border border-emeraldStudio/25 hover:bg-emeraldStudio/20 transition">사전 ↗</a>
               ${canJump
@@ -5689,9 +5805,14 @@
             </div>
             ${item.note ? `<p class="text-xs text-inkSecondary leading-relaxed">${escapeHtml(item.note)}</p>` : ''}
             ${item.contextEn ? `<p class="font-en text-[11.5px] text-inkSecondary/85 italic leading-snug line-clamp-2 border-l-2 border-white/[0.12] pl-2">"${escapeHtml(item.contextEn)}"</p>` : ''}
-            ${item.videoTitle ? `<p class="text-[11px] text-inkMuted truncate">${escapeHtml(item.videoTitle)}</p>` : ''}
           </div>
-          <button type="button" class="delete-vocab-btn shrink-0 px-2.5 py-1 rounded-lg bg-white/[0.04] border border-white/[0.08] text-xs font-medium text-inkMuted hover:text-roseStudio hover:border-roseStudio/30 hover:bg-roseStudio/10 transition">삭제</button>
+          <div class="shrink-0 flex flex-col items-end gap-1.5">
+            <div class="flex items-center gap-1">
+              <button type="button" class="saved-star-toggle-btn w-7 h-7 rounded-lg border text-xs flex items-center justify-center transition ${isStarred ? 'bg-gold/20 border-gold/45 text-gold' : 'bg-white/[0.04] border-white/[0.08] text-inkMuted hover:text-gold'}" title="${isStarred ? '별표 해제' : '중요 별표'}">${isStarred ? '⭐' : '☆'}</button>
+              <button type="button" class="saved-mastered-toggle-btn px-2 h-7 rounded-lg border text-[11px] font-semibold transition whitespace-nowrap ${isMastered ? 'bg-emeraldStudio/20 border-emeraldStudio/40 text-emeraldStudio' : 'bg-white/[0.04] border-white/[0.08] text-inkMuted hover:text-emeraldStudio'}" title="${isMastered ? '학습 중으로 되돌리기' : '외움으로 표시'}">${isMastered ? '✓ 외움' : '외움'}</button>
+            </div>
+            <button type="button" class="delete-vocab-btn px-2 py-0.5 rounded-md bg-white/[0.03] border border-white/[0.07] text-[11px] font-medium text-inkMuted hover:text-roseStudio hover:border-roseStudio/30 hover:bg-roseStudio/10 transition">삭제</button>
+          </div>
         `;
         el.querySelector('.saved-speak-btn').addEventListener('click', (e) => {
           e.stopPropagation();
@@ -5701,6 +5822,14 @@
         if (dictLink) {
           dictLink.addEventListener('click', (e) => e.stopPropagation());
         }
+        el.querySelector('.saved-star-toggle-btn').addEventListener('click', (e) => {
+          e.stopPropagation();
+          updateSavedVocabItemStatus(item.word, { starred: !isStarred });
+        });
+        el.querySelector('.saved-mastered-toggle-btn').addEventListener('click', (e) => {
+          e.stopPropagation();
+          updateSavedVocabItemStatus(item.word, { status: isMastered ? 'learning' : 'mastered' });
+        });
         el.querySelector('.delete-vocab-btn').addEventListener('click', (e) => {
           e.stopPropagation();
           toggleSaveVocab(item, item.time);
@@ -6103,28 +6232,7 @@
       const activeTabCls = 'flex-1 py-1.5 lg:py-2 px-2.5 rounded-lg text-[12px] lg:text-[13px] font-semibold bg-[#1E2432] text-inkPrimary shadow-sm transition flex items-center justify-center gap-1.5 border border-white/[0.08]';
       const inactiveTabCls = 'flex-1 py-1.5 lg:py-2 px-2.5 rounded-lg text-[12px] lg:text-[13px] font-semibold text-inkSecondary hover:text-inkPrimary transition flex items-center justify-center gap-1.5 border border-transparent';
 
-      const switchToScriptTab = () => {
-        tabScriptBtn.className = activeTabCls;
-        tabVocabBtn.className = inactiveTabCls;
-        document.body.classList.remove('mobile-vocab-tab-active');
-        scriptPanel.classList.remove('hidden');
-        scriptControlsBar.classList.remove('hidden');
-        vocabPanel.classList.add('hidden');
-      };
-
-      const switchToVocabTab = () => {
-        tabVocabBtn.className = activeTabCls;
-        tabScriptBtn.className = inactiveTabCls;
-        document.body.classList.add('mobile-vocab-tab-active');
-        vocabPanel.classList.remove('hidden');
-        scriptPanel.classList.add('hidden');
-        scriptControlsBar.classList.add('hidden');
-        renderSavedVocabList();
-      };
-
-      switchToScriptTabFn = switchToScriptTab;
-      tabScriptBtn.addEventListener('click', switchToScriptTab);
-      tabVocabBtn.addEventListener('click', switchToVocabTab);
+      const isMobileTabViewport = () => Boolean(window.matchMedia && window.matchMedia('(max-width: 768px)').matches);
 
       // Mobile-only (<= 768px) Full Script Collapse/Expand Toggle (Default: Collapsed)
       const mobileScriptToggleBtn = document.getElementById('mobileScriptToggleBtn');
@@ -6137,6 +6245,38 @@
         if (mobileScriptToggleText) mobileScriptToggleText.textContent = isCollapsed ? '전체 스크립트 보기' : '전체 스크립트 접기';
         if (mobileScriptToggleArrow) mobileScriptToggleArrow.textContent = isCollapsed ? '▾' : '▴';
       };
+
+      const switchToScriptTab = () => {
+        tabScriptBtn.className = activeTabCls;
+        tabVocabBtn.className = inactiveTabCls;
+        tabVocabBtn.setAttribute('aria-expanded', 'false');
+        document.body.classList.remove('mobile-vocab-tab-active');
+        scriptPanel.classList.remove('hidden');
+        scriptControlsBar.classList.remove('hidden');
+        vocabPanel.classList.add('hidden');
+      };
+
+      const switchToVocabTab = () => {
+        // Mobile-only: re-tapping [내 단어장] while already open collapses/closes the vocab panel
+        if (isMobileTabViewport() && document.body.classList.contains('mobile-vocab-tab-active')) {
+          switchToScriptTab();
+          applyMobileScriptCollapsed(true);
+          return;
+        }
+        tabVocabBtn.className = activeTabCls;
+        tabScriptBtn.className = inactiveTabCls;
+        tabVocabBtn.setAttribute('aria-expanded', 'true');
+        document.body.classList.add('mobile-vocab-tab-active');
+        vocabPanel.classList.remove('hidden');
+        scriptPanel.classList.add('hidden');
+        scriptControlsBar.classList.add('hidden');
+        renderSavedVocabList();
+      };
+
+      switchToScriptTabFn = switchToScriptTab;
+      tabScriptBtn.addEventListener('click', switchToScriptTab);
+      tabVocabBtn.addEventListener('click', switchToVocabTab);
+
       // Default to collapsed on mobile (CSS only applies under @media (max-width: 768px), PC untouched)
       applyMobileScriptCollapsed(true);
       if (mobileScriptToggleBtn) {
@@ -8053,18 +8193,36 @@
           lastRemoteActiveVideoId = data.activeVideoId || null;
 
           if (isFirstRemoteSync) {
-            // Initial load ONLY: select preferred video and cue saved latest lastTime ONCE (no autoplay)
-            const savedLocalId = readSavedLocalVideoId() || initialSavedLocalVideoId;
-            const resolvedTargetId = resolvePreferredVideoId(savedLocalId, data.activeVideoId);
-            applyCurrentVideo(resolvedTargetId, {
-              persistLocal: true,
-              persistCloud: false,
-              resetPlayback: true,
-              autoplay: false,
-              forcePlayer: true,
-              applyResume: true,
-              skipSavePrevious: true
-            });
+            // Deep-link from vocab.html (?videoId=...&t=...) takes priority ONCE on initial load
+            const deepTarget = consumeDeepLinkTargetIfReady(true);
+            if (deepTarget) {
+              applyCurrentVideo(deepTarget.videoId, {
+                persistLocal: true,
+                persistCloud: false,
+                resetPlayback: true,
+                autoplay: true,
+                forcePlayer: true,
+                applyResume: false,
+                skipSavePrevious: true,
+                explicitStartSeconds: deepTarget.jumpTime
+              });
+              if (deepTarget.hasTime) {
+                showToast(`▶ '${deepTarget.videoTitle}' (${formatTime(deepTarget.rawTime)})로 이동했어요!`, 3200);
+              }
+            } else {
+              // Initial load ONLY: select preferred video and cue saved latest lastTime ONCE (no autoplay)
+              const savedLocalId = readSavedLocalVideoId() || initialSavedLocalVideoId;
+              const resolvedTargetId = resolvePreferredVideoId(savedLocalId, data.activeVideoId);
+              applyCurrentVideo(resolvedTargetId, {
+                persistLocal: true,
+                persistCloud: false,
+                resetPlayback: true,
+                autoplay: false,
+                forcePlayer: true,
+                applyResume: true,
+                skipSavePrevious: true
+              });
+            }
           } else {
             // Subsequent real-time updates: refresh dropdown/library/subtitles cleanly WITHOUT interrupting playback
             const currentStillExists = videos.some(v => v.videoId === currentVideoId);
@@ -8285,8 +8443,75 @@
       }
     }
 
+    // ==================== Deep-Link Support (vocab.html -> index.html?videoId=...&t=...) ====================
+    let pendingDeepLinkTarget = (() => {
+      try {
+        const params = new URLSearchParams(window.location.search || '');
+        const vid = String(params.get('videoId') || params.get('v') || '').trim();
+        if (!vid) return null;
+        const rawT = params.get('t');
+        const parsedT = (rawT !== null && rawT !== '') ? Number(rawT) : NaN;
+        const hasTime = Number.isFinite(parsedT) && parsedT >= 0;
+        return {
+          videoId: vid,
+          rawTime: hasTime ? parsedT : 0,
+          jumpTime: hasTime ? Math.max(0, Math.round((parsedT - 0.5) * 10) / 10) : null,
+          hasTime
+        };
+      } catch (e) {
+        return null;
+      }
+    })();
+
+    function cleanupDeepLinkQueryParams() {
+      try {
+        const url = new URL(window.location.href);
+        let changed = false;
+        ['videoId', 'v', 't'].forEach((k) => {
+          if (url.searchParams.has(k)) {
+            url.searchParams.delete(k);
+            changed = true;
+          }
+        });
+        if (changed) {
+          window.history.replaceState({}, document.title, url.pathname + url.search + url.hash);
+        }
+      } catch (e) {}
+    }
+
+    function consumeDeepLinkTargetIfReady(clearAfter = false) {
+      if (!pendingDeepLinkTarget) return null;
+      const reqId = pendingDeepLinkTarget.videoId;
+      let found = (videos || []).find(v => v && v.videoId === reqId) || null;
+      if (!found) {
+        const reqGroup = getVideoGroupKey(reqId);
+        if (reqGroup) {
+          found = (videos || []).find(v => v && getVideoGroupKey(v) === reqGroup) || null;
+        }
+      }
+      if (!found) {
+        if (clearAfter) {
+          pendingDeepLinkTarget = null;
+          cleanupDeepLinkQueryParams();
+        }
+        return null;
+      }
+      const resolved = {
+        videoId: found.videoId,
+        videoTitle: found.title || `YouTube (${found.videoId})`,
+        rawTime: pendingDeepLinkTarget.rawTime,
+        jumpTime: pendingDeepLinkTarget.jumpTime,
+        hasTime: pendingDeepLinkTarget.hasTime
+      };
+      if (clearAfter) {
+        pendingDeepLinkTarget = null;
+        cleanupDeepLinkQueryParams();
+      }
+      return resolved;
+    }
+
     // ==================== PWA Auto-Update & Cache-Bypass Refresh ====================
-    const APP_VERSION = '2026.12.23.35';
+    const APP_VERSION = '2026.12.23.36';
     const STORAGE_APP_VERSION_KEY = 'dual_sub_room_app_version_v1';
     const STORAGE_SESSION_RELOADED_VER_KEY = 'dual_sub_room_session_reloaded_ver_v1';
     let pwaSwRegistration = null;
@@ -8490,15 +8715,29 @@
     }
 
     document.addEventListener('DOMContentLoaded', () => {
-      applyCurrentVideo(currentVideoId, {
-        persistLocal: false,
-        persistCloud: false,
-        resetPlayback: false,
-        autoplay: false,
-        forcePlayer: false,
-        applyResume: true,
-        skipSavePrevious: true
-      });
+      const initialDeepTarget = consumeDeepLinkTargetIfReady(false);
+      if (initialDeepTarget) {
+        applyCurrentVideo(initialDeepTarget.videoId, {
+          persistLocal: true,
+          persistCloud: false,
+          resetPlayback: true,
+          autoplay: true,
+          forcePlayer: false,
+          applyResume: false,
+          skipSavePrevious: true,
+          explicitStartSeconds: initialDeepTarget.jumpTime
+        });
+      } else {
+        applyCurrentVideo(currentVideoId, {
+          persistLocal: false,
+          persistCloud: false,
+          resetPlayback: false,
+          autoplay: false,
+          forcePlayer: false,
+          applyResume: true,
+          skipSavePrevious: true
+        });
+      }
       updateActiveVideoProgressUI();
       updatePlaybackRateUI();
       updateSubtitleMaskUI();

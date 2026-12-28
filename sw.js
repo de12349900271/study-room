@@ -1,5 +1,6 @@
-// Study Room Service Worker — URL-string Network-First (fixes navigate fetch TypeError rollback)
-const SW_CACHE_NAME = 'study-room-shell-v2026-12-23-35';
+// Study Room Service Worker — URL-string Network-First (supports index.html & vocab.html)
+const SW_CACHE_NAME = 'study-room-shell-v2026-12-23-36';
+const SHELL_PAGES = ['./index.html', './vocab.html'];
 
 function buildFreshUrl(relativePath) {
   const u = new URL(relativePath, self.location.href);
@@ -11,11 +12,15 @@ self.addEventListener('install', (event) => {
   event.waitUntil(
     caches.open(SW_CACHE_NAME)
       .then((cache) =>
-        fetch(buildFreshUrl('./index.html'), { cache: 'no-store' })
-          .then((res) => {
-            if (res && res.ok) return cache.put('./index.html', res.clone());
-          })
-          .catch(() => {})
+        Promise.all(
+          SHELL_PAGES.map((page) =>
+            fetch(buildFreshUrl(page), { cache: 'no-store' })
+              .then((res) => {
+                if (res && res.ok) return cache.put(page, res.clone());
+              })
+              .catch(() => {})
+          )
+        )
       )
       .then(() => self.skipWaiting())
   );
@@ -55,30 +60,33 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // HTML / App Shell navigation:
+  // HTML / App Shell navigation (route vocab.html to ./vocab.html, otherwise ./index.html):
   // IMPORTANT: Never pass a navigate Request object with an init dict to fetch(req, { cache }),
   // as Chromium throws TypeError and falls back to stale cache! Always fetch by fresh URL string.
+  const isVocabHtml = url.pathname.endsWith('/vocab.html');
   const isHtmlNav =
     req.mode === 'navigate' ||
     url.pathname.endsWith('/') ||
-    url.pathname.endsWith('/index.html');
+    url.pathname.endsWith('/index.html') ||
+    isVocabHtml;
 
   if (isHtmlNav) {
+    const targetPage = isVocabHtml ? './vocab.html' : './index.html';
     event.respondWith(
-      fetch(buildFreshUrl('./index.html'), { cache: 'no-store' })
+      fetch(buildFreshUrl(targetPage), { cache: 'no-store' })
         .then((res) => {
           if (res && res.ok) {
             const clone = res.clone();
             event.waitUntil(
               caches.open(SW_CACHE_NAME)
-                .then((cache) => cache.put('./index.html', clone))
+                .then((cache) => cache.put(targetPage, clone))
                 .catch(() => {})
             );
           }
           return res;
         })
         .catch(() =>
-          caches.match('./index.html', { ignoreSearch: true })
+          caches.match(targetPage, { ignoreSearch: true })
             .then((cached) => cached || caches.match(req, { ignoreSearch: true }))
         )
     );
