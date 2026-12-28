@@ -2,7 +2,7 @@
 <html lang="ko" class="dark">
 <head>
   <!-- PWA App Manifest & Icons -->
-  <link rel="manifest" href="./manifest.json?v=2026.12.23.38" />
+  <link rel="manifest" href="./manifest.json?v=2026.12.23.39" />
   <meta name="theme-color" content="#0B0D11" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black" />
@@ -3909,9 +3909,9 @@
 
         card.addEventListener('click', () => {
           closeVideoLibraryModal();
-          enterPcPlayerView();
           const targetPart = pickResumePartForGroup(group);
           if (!targetPart) return;
+          enterPcPlayerView({ pushHistory: true, videoId: targetPart.videoId });
           if (targetPart.videoId !== currentVideoId) {
             applyCurrentVideo(targetPart.videoId, {
               persistLocal: true,
@@ -4038,8 +4038,46 @@
       return isPcDesktopViewport() && document.body.classList.contains('pc-home-mode');
     }
 
-    function enterPcHomeView() {
+    function buildPcViewUrl(view, videoId = '') {
+      const url = new URL(window.location.href);
+      if (view === 'player') {
+        url.searchParams.delete('videoId');
+        url.searchParams.delete('v');
+        url.searchParams.delete('t');
+        const vid = String(videoId || currentVideoId || '').trim();
+        url.searchParams.set('watch', vid || '1');
+      } else {
+        url.searchParams.delete('watch');
+      }
+      return url.pathname + url.search + url.hash;
+    }
+
+    function syncPcViewHistoryState(view, options = {}) {
       if (!isPcDesktopViewport()) return;
+      if (window.location.protocol === 'file:') return;
+      const { push = false, videoId = '', fromHome = false } = options;
+      try {
+        const nextUrl = buildPcViewUrl(view, videoId);
+        const stateObj = view === 'player'
+          ? { pcView: 'player', videoId: String(videoId || currentVideoId || '').trim(), fromHome: Boolean(fromHome) }
+          : { pcView: 'home' };
+        if (push) {
+          window.history.pushState(stateObj, document.title, nextUrl);
+        } else {
+          window.history.replaceState(stateObj, document.title, nextUrl);
+        }
+      } catch (e) {}
+    }
+
+    function enterPcHomeView(options = {}) {
+      if (!isPcDesktopViewport()) return;
+      const { fromPopstate = false } = options;
+      if (!fromPopstate && window.history.state && window.history.state.pcView === 'player' && window.history.state.fromHome) {
+        try {
+          window.history.back();
+          return;
+        } catch (e) {}
+      }
       closeCardCategoryPopover();
       try {
         if (isPlayerReady && ytPlayer && typeof ytPlayer.pauseVideo === 'function') {
@@ -4050,12 +4088,25 @@
       saveCurrentWatchProgress({ force: true });
       document.body.classList.add('pc-home-mode');
       renderPcYouTubeHome();
+      if (!fromPopstate) {
+        syncPcViewHistoryState('home', { push: false });
+      }
       window.scrollTo({ top: 0, behavior: 'smooth' });
     }
 
-    function enterPcPlayerView() {
+    function enterPcPlayerView(options = {}) {
+      const { pushHistory = true, videoId = '' } = options;
+      const wasHome = document.body.classList.contains('pc-home-mode');
       closeCardCategoryPopover();
       document.body.classList.remove('pc-home-mode');
+      if (!isPcDesktopViewport()) return;
+      const targetVid = String(videoId || currentVideoId || '').trim();
+      const curState = window.history.state;
+      if (pushHistory && (wasHome || !(curState && curState.pcView === 'player'))) {
+        syncPcViewHistoryState('player', { push: true, videoId: targetVid, fromHome: wasHome });
+      } else if (curState && curState.pcView === 'player' && targetVid && curState.videoId !== targetVid) {
+        syncPcViewHistoryState('player', { push: false, videoId: targetVid, fromHome: Boolean(curState.fromHome) });
+      }
     }
 
     function normalizeCategoryName(raw) {
@@ -4167,7 +4218,7 @@
       if (!group) return;
       const targetPart = pickResumePartForGroup(group);
       if (!targetPart) return;
-      enterPcPlayerView();
+      enterPcPlayerView({ pushHistory: true, videoId: targetPart.videoId });
       applyCurrentVideo(targetPart.videoId, {
         persistLocal: true,
         persistCloud: true,
@@ -4723,7 +4774,7 @@
       }
       if (resumeBtn) {
         resumeBtn.addEventListener('click', () => {
-          enterPcPlayerView();
+          enterPcPlayerView({ pushHistory: true, videoId: currentVideoId });
           window.scrollTo({ top: 0, behavior: 'smooth' });
         });
       }
@@ -4779,6 +4830,38 @@
           if (catModal && catModal.classList.contains('is-open')) {
             closeCategoryManagerModal();
           }
+        }
+      });
+
+      // Stamp initial Home history state on PC so browser Back from Player returns to Home
+      if (isPcDesktopViewport() && isPcHomeViewActive()) {
+        syncPcViewHistoryState('home', { push: false });
+      }
+
+      // Handle browser Back / Forward between PC Home view and Player/Script view
+      window.addEventListener('popstate', (e) => {
+        if (!isPcDesktopViewport()) return;
+        const st = e.state;
+        let urlWatch = null;
+        try {
+          urlWatch = new URLSearchParams(window.location.search || '').get('watch');
+        } catch (err) {}
+        const shouldShowPlayer = Boolean((st && st.pcView === 'player') || urlWatch);
+        if (shouldShowPlayer) {
+          const targetVid = (st && st.videoId) || (urlWatch && urlWatch !== '1' ? urlWatch : '') || currentVideoId;
+          enterPcPlayerView({ pushHistory: false, videoId: targetVid });
+          if (targetVid && targetVid !== currentVideoId && Array.isArray(videos) && videos.some(v => v && v.videoId === targetVid)) {
+            applyCurrentVideo(targetVid, {
+              persistLocal: true,
+              persistCloud: false,
+              resetPlayback: true,
+              autoplay: false,
+              forcePlayer: true,
+              applyResume: true
+            });
+          }
+        } else if (!isPcHomeViewActive()) {
+          enterPcHomeView({ fromPopstate: true });
         }
       });
     }
@@ -6342,6 +6425,14 @@
       }
 
       currentVideoId = resolvedId;
+
+      if (isPcDesktopViewport() && !isPcHomeViewActive() && window.history.state && window.history.state.pcView === 'player' && window.history.state.videoId !== resolvedId) {
+        syncPcViewHistoryState('player', {
+          push: false,
+          videoId: resolvedId,
+          fromHome: Boolean(window.history.state.fromHome)
+        });
+      }
 
       if (persistLocal) {
         persistCurrentVideoId(persistCloud);
@@ -9819,16 +9910,16 @@
             // Deep-link from vocab.html (?videoId=...&t=...) takes priority ONCE on initial load
             const deepTarget = consumeDeepLinkTargetIfReady(true);
             if (deepTarget) {
-              enterPcPlayerView();
+              enterPcPlayerView({ pushHistory: false, videoId: deepTarget.videoId });
               applyCurrentVideo(deepTarget.videoId, {
                 persistLocal: true,
                 persistCloud: false,
                 resetPlayback: true,
-                autoplay: true,
+                autoplay: !deepTarget.isWatchQuery,
                 forcePlayer: true,
-                applyResume: false,
+                applyResume: Boolean(deepTarget.isWatchQuery),
                 skipSavePrevious: true,
-                explicitStartSeconds: deepTarget.jumpTime
+                explicitStartSeconds: deepTarget.isWatchQuery ? null : deepTarget.jumpTime
               });
               if (deepTarget.hasTime) {
                 showToast(`▶ '${deepTarget.videoTitle}' (${formatTime(deepTarget.rawTime)})로 이동했어요!`, 3200);
@@ -10068,21 +10159,34 @@
       }
     }
 
-    // ==================== Deep-Link Support (vocab.html -> index.html?videoId=...&t=...) ====================
+    // ==================== Deep-Link Support (vocab.html -> index.html?videoId=...&t=..., or PC ?watch=...) ====================
     let pendingDeepLinkTarget = (() => {
       try {
         const params = new URLSearchParams(window.location.search || '');
         const vid = String(params.get('videoId') || params.get('v') || '').trim();
-        if (!vid) return null;
-        const rawT = params.get('t');
-        const parsedT = (rawT !== null && rawT !== '') ? Number(rawT) : NaN;
-        const hasTime = Number.isFinite(parsedT) && parsedT >= 0;
-        return {
-          videoId: vid,
-          rawTime: hasTime ? parsedT : 0,
-          jumpTime: hasTime ? Math.max(0, Math.round((parsedT - 0.5) * 10) / 10) : null,
-          hasTime
-        };
+        if (vid) {
+          const rawT = params.get('t');
+          const parsedT = (rawT !== null && rawT !== '') ? Number(rawT) : NaN;
+          const hasTime = Number.isFinite(parsedT) && parsedT >= 0;
+          return {
+            videoId: vid,
+            rawTime: hasTime ? parsedT : 0,
+            jumpTime: hasTime ? Math.max(0, Math.round((parsedT - 0.5) * 10) / 10) : null,
+            hasTime,
+            isWatchQuery: false
+          };
+        }
+        const watchParam = String(params.get('watch') || '').trim();
+        if (watchParam) {
+          return {
+            videoId: watchParam === '1' ? '' : watchParam,
+            rawTime: 0,
+            jumpTime: null,
+            hasTime: false,
+            isWatchQuery: true
+          };
+        }
+        return null;
       } catch (e) {
         return null;
       }
@@ -10099,16 +10203,17 @@
           }
         });
         if (changed) {
-          window.history.replaceState({}, document.title, url.pathname + url.search + url.hash);
+          window.history.replaceState(window.history.state || {}, document.title, url.pathname + url.search + url.hash);
         }
       } catch (e) {}
     }
 
     function consumeDeepLinkTargetIfReady(clearAfter = false) {
       if (!pendingDeepLinkTarget) return null;
-      const reqId = pendingDeepLinkTarget.videoId;
-      let found = (videos || []).find(v => v && v.videoId === reqId) || null;
-      if (!found) {
+      const isWatchQuery = Boolean(pendingDeepLinkTarget.isWatchQuery);
+      const reqId = pendingDeepLinkTarget.videoId || (isWatchQuery ? currentVideoId : '');
+      let found = reqId ? ((videos || []).find(v => v && v.videoId === reqId) || null) : null;
+      if (!found && reqId) {
         const reqGroup = getVideoGroupKey(reqId);
         if (reqGroup) {
           found = (videos || []).find(v => v && getVideoGroupKey(v) === reqGroup) || null;
@@ -10126,7 +10231,8 @@
         videoTitle: found.title || `YouTube (${found.videoId})`,
         rawTime: pendingDeepLinkTarget.rawTime,
         jumpTime: pendingDeepLinkTarget.jumpTime,
-        hasTime: pendingDeepLinkTarget.hasTime
+        hasTime: pendingDeepLinkTarget.hasTime,
+        isWatchQuery
       };
       if (clearAfter) {
         pendingDeepLinkTarget = null;
@@ -10136,7 +10242,7 @@
     }
 
     // ==================== PWA Auto-Update & Cache-Bypass Refresh ====================
-    const APP_VERSION = '2026.12.23.38';
+    const APP_VERSION = '2026.12.23.39';
     const STORAGE_APP_VERSION_KEY = 'dual_sub_room_app_version_v1';
     const STORAGE_SESSION_RELOADED_VER_KEY = 'dual_sub_room_session_reloaded_ver_v1';
     let pwaSwRegistration = null;
@@ -10180,7 +10286,7 @@
         const url = new URL(window.location.href);
         if (url.searchParams.has('_v')) {
           url.searchParams.delete('_v');
-          window.history.replaceState({}, document.title, url.pathname + url.search + url.hash);
+          window.history.replaceState(window.history.state || {}, document.title, url.pathname + url.search + url.hash);
         }
       } catch (e) {}
     }
@@ -10342,18 +10448,21 @@
     document.addEventListener('DOMContentLoaded', () => {
       const initialDeepTarget = consumeDeepLinkTargetIfReady(false);
       if (initialDeepTarget || pendingDeepLinkTarget) {
-        enterPcPlayerView();
+        enterPcPlayerView({
+          pushHistory: false,
+          videoId: (initialDeepTarget && initialDeepTarget.videoId) || (pendingDeepLinkTarget && pendingDeepLinkTarget.videoId) || ''
+        });
       }
       if (initialDeepTarget) {
         applyCurrentVideo(initialDeepTarget.videoId, {
           persistLocal: true,
           persistCloud: false,
           resetPlayback: true,
-          autoplay: true,
+          autoplay: !initialDeepTarget.isWatchQuery,
           forcePlayer: false,
-          applyResume: false,
+          applyResume: Boolean(initialDeepTarget.isWatchQuery),
           skipSavePrevious: true,
-          explicitStartSeconds: initialDeepTarget.jumpTime
+          explicitStartSeconds: initialDeepTarget.isWatchQuery ? null : initialDeepTarget.jumpTime
         });
       } else {
         applyCurrentVideo(currentVideoId, {
