@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ko" class="dark">
 <head>
-  <link rel="manifest" href="./manifest.json?v=2026.12.23.39" />
+  <link rel="manifest" href="./manifest.json?v=2026.12.23.40" />
   <meta name="theme-color" content="#0B0D11" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black" />
@@ -146,6 +146,46 @@
         padding-right: 0.5rem !important;
         font-size: 11px !important;
       }
+    }
+    #vocabDiffPopover {
+      position: fixed;
+      z-index: 95;
+      min-width: 148px;
+      background: #181C26;
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      border-radius: 12px;
+      box-shadow: 0 16px 36px rgba(0, 0, 0, 0.72);
+      padding: 5px;
+      display: none;
+      flex-direction: column;
+      gap: 2px;
+    }
+    #vocabDiffPopover.is-open {
+      display: flex !important;
+    }
+    .vocab-diff-pop-item {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 6px 9px;
+      border-radius: 8px;
+      font-size: 12px;
+      font-weight: 700;
+      color: #D7DFEC;
+      background: transparent;
+      border: none;
+      text-align: left;
+      cursor: pointer;
+      transition: background-color 0.13s ease, color 0.13s ease;
+    }
+    .vocab-diff-pop-item:hover {
+      background: rgba(255, 255, 255, 0.09);
+      color: #FFFFFF;
+    }
+    .vocab-diff-pop-item.is-current {
+      background: rgba(245, 196, 81, 0.14);
     }
   </style>
 </head>
@@ -352,6 +392,22 @@
             </select>
           </div>
         </div>
+
+        <!-- In-Deck 2-Row Cross Filters: Difficulty × Type (AND) -->
+        <div class="pt-2.5 border-t border-white/[0.07] space-y-2">
+          <div class="flex items-center gap-2 flex-wrap">
+            <span class="text-[11px] font-bold text-inkMuted w-11 shrink-0">난이도</span>
+            <div id="deckDetailDiffFilters" class="flex items-center gap-1.5 flex-wrap"></div>
+          </div>
+          <div class="flex items-center gap-2 flex-wrap">
+            <span class="text-[11px] font-bold text-inkMuted w-11 shrink-0">유형</span>
+            <div id="deckDetailTypeFilters" class="flex items-center gap-1.5 flex-wrap"></div>
+          </div>
+          <div class="flex items-center justify-between text-[11.5px] text-inkMuted pt-0.5">
+            <span id="deckDetailResultCountLabel">총 0개 표시 중</span>
+            <button id="deckDetailResetFiltersBtn" type="button" class="hidden text-gold hover:underline font-semibold">필터 초기화</button>
+          </div>
+        </div>
       </div>
 
       <!-- Focused Deck Words List -->
@@ -364,9 +420,9 @@
         <!-- Status Filter Tabs -->
         <div id="allStatusTabs" class="flex items-center gap-1.5 flex-wrap"></div>
 
-        <!-- Search + Video Dropdown + Type + Sort -->
+        <!-- Search + Video Dropdown + Sort -->
         <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-2">
-          <div class="relative lg:col-span-4">
+          <div class="relative lg:col-span-5">
             <span class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-inkMuted text-xs">🔍</span>
             <input
               id="allSearchInput"
@@ -378,19 +434,9 @@
           <select
             id="allVideoFilterSelect"
             aria-label="영상별 필터"
-            class="lg:col-span-4 px-3 py-2 rounded-xl bg-[#0B0D11] border border-white/[0.09] text-xs sm:text-[13px] font-medium text-inkPrimary focus:outline-none focus:ring-2 focus:ring-gold/30"
+            class="lg:col-span-5 px-3 py-2 rounded-xl bg-[#0B0D11] border border-white/[0.09] text-xs sm:text-[13px] font-medium text-inkPrimary focus:outline-none focus:ring-2 focus:ring-gold/30"
           >
             <option value="all">모든 영상 (0)</option>
-          </select>
-          <select
-            id="allTypeFilterSelect"
-            aria-label="유형 필터"
-            class="lg:col-span-2 px-3 py-2 rounded-xl bg-[#0B0D11] border border-white/[0.09] text-xs sm:text-[13px] font-medium text-inkPrimary focus:outline-none focus:ring-2 focus:ring-gold/30"
-          >
-            <option value="all">유형: 전체</option>
-            <option value="word">단어</option>
-            <option value="idiom">숙어</option>
-            <option value="sentence">문장</option>
           </select>
           <select
             id="allSortSelect"
@@ -401,6 +447,18 @@
             <option value="oldest">오래된순</option>
             <option value="alpha">알파벳순 (A-Z)</option>
           </select>
+        </div>
+
+        <!-- 2-Row Cross Filters: Difficulty × Type (AND) -->
+        <div class="pt-2.5 border-t border-white/[0.07] space-y-2">
+          <div class="flex items-center gap-2 flex-wrap">
+            <span class="text-[11px] font-bold text-inkMuted w-11 shrink-0">난이도</span>
+            <div id="allDiffFilters" class="flex items-center gap-1.5 flex-wrap"></div>
+          </div>
+          <div class="flex items-center gap-2 flex-wrap">
+            <span class="text-[11px] font-bold text-inkMuted w-11 shrink-0">유형</span>
+            <div id="allTypeFilters" class="flex items-center gap-1.5 flex-wrap"></div>
+          </div>
         </div>
 
         <div class="flex items-center justify-between text-[11.5px] text-inkMuted pt-0.5">
@@ -444,11 +502,14 @@
     </div>
   </div>
 
+  <!-- Quick Floating Difficulty Editor Popover -->
+  <div id="vocabDiffPopover" role="menu" aria-label="단어 난이도 변경"></div>
+
   <!-- Toast Container -->
   <div id="toastRoot" class="fixed bottom-6 left-1/2 -translate-x-1/2 z-[9999] pointer-events-none"></div>
 
   <script>
-    const APP_VERSION = '2026.12.23.39';
+    const APP_VERSION = '2026.12.23.40';
     const STORAGE_VIDEOS_KEY = 'dual_sub_room_videos_v2';
     const STORAGE_VOCAB_KEY = 'dual_sub_room_saved_vocab_v2';
     const UNLINKED_GROUP_KEY = '__unlinked__';
@@ -477,6 +538,7 @@
     let currentTopView = 'decks'; // 'decks' | 'all'
     let activeDeckKey = null;     // null = overview grid, string = focused deck detail
     let hideMeaningsMode = false;
+    let activeDiffPopoverWord = null;
 
     // Deck overview filters
     let deckSearchQuery = '';
@@ -484,17 +546,20 @@
     let hideCompletedDecks = false;
 
     // Deck detail filters
-    let deckDetailPartFilter = 'all';   // 'all' | part videoId
-    let deckDetailStatusFilter = 'all'; // 'all' | 'learning' | 'starred' | 'mastered'
+    let deckDetailPartFilter = 'all';       // 'all' | part videoId
+    let deckDetailStatusFilter = 'all';     // 'all' | 'learning' | 'starred' | 'mastered'
+    let deckDetailDifficultyFilter = 'all'; // 'all' | 'advanced' | 'intermediate' | 'basic' | 'none'
+    let deckDetailTypeFilter = 'all';       // 'all' | 'word' | 'idiom' | 'sentence'
     let deckDetailSearchQuery = '';
-    let deckDetailSortBy = 'time';      // 'time' | 'newest' | 'oldest' | 'alpha'
+    let deckDetailSortBy = 'time';          // 'time' | 'newest' | 'oldest' | 'alpha'
 
     // All words filters
-    let allStatusFilter = 'all'; // 'all' | 'learning' | 'starred' | 'mastered'
+    let allStatusFilter = 'all';     // 'all' | 'learning' | 'starred' | 'mastered'
+    let allDifficultyFilter = 'all'; // 'all' | 'advanced' | 'intermediate' | 'basic' | 'none'
     let allSearchQuery = '';
     let allVideoFilter = 'all';
-    let allTypeFilter = 'all';   // 'all' | 'word' | 'idiom' | 'sentence'
-    let allSortBy = 'newest';    // 'newest' | 'oldest' | 'alpha'
+    let allTypeFilter = 'all';       // 'all' | 'word' | 'idiom' | 'sentence'
+    let allSortBy = 'newest';        // 'newest' | 'oldest' | 'alpha'
 
     // ==================== Utilities ====================
     function loadLocalJson(key, fallback) {
@@ -592,6 +657,60 @@
       return result;
     }
 
+    function normalizeDifficulty(raw) {
+      const s = String(raw || '').trim().toLowerCase();
+      if (s === 'advanced' || s === 'high' || s === 'hard' || s === '고급') return 'advanced';
+      if (s === 'intermediate' || s === 'medium' || s === 'mid' || s === '중급') return 'intermediate';
+      if (s === 'basic' || s === 'beginner' || s === 'easy' || s === 'low' || s === '하급') return 'basic';
+      return '';
+    }
+
+    function getDifficultyFilterKey(raw) {
+      return normalizeDifficulty(raw) || 'none';
+    }
+
+    function getDifficultyMeta(raw) {
+      const d = normalizeDifficulty(raw);
+      if (d === 'advanced') {
+        return {
+          key: 'advanced',
+          filterKey: 'advanced',
+          label: '고급',
+          dotColor: '#FB7185',
+          badgeCls: 'bg-roseStudio/16 text-[#FDA4AF] border-roseStudio/40 hover:bg-roseStudio/25',
+          activeFilterCls: 'bg-roseStudio/20 text-[#FDA4AF] border-roseStudio/50 font-bold'
+        };
+      }
+      if (d === 'intermediate') {
+        return {
+          key: 'intermediate',
+          filterKey: 'intermediate',
+          label: '중급',
+          dotColor: '#38BDF8',
+          badgeCls: 'bg-skyStudio/16 text-[#7DD3FC] border-skyStudio/40 hover:bg-skyStudio/25',
+          activeFilterCls: 'bg-skyStudio/20 text-[#7DD3FC] border-skyStudio/50 font-bold'
+        };
+      }
+      if (d === 'basic') {
+        return {
+          key: 'basic',
+          filterKey: 'basic',
+          label: '하급',
+          dotColor: '#34D399',
+          badgeCls: 'bg-emeraldStudio/16 text-[#6EE7B7] border-emeraldStudio/40 hover:bg-emeraldStudio/25',
+          activeFilterCls: 'bg-emeraldStudio/20 text-[#6EE7B7] border-emeraldStudio/50 font-bold'
+        };
+      }
+      return {
+        key: '',
+        filterKey: 'none',
+        label: '미지정',
+        dotColor: '#94A3B8',
+        badgeCls: 'bg-white/[0.06] text-inkSecondary border-white/[0.14] hover:bg-white/[0.12] hover:text-inkPrimary',
+        activeFilterCls: 'bg-white/[0.14] text-inkPrimary border-white/[0.3] font-bold'
+      };
+    }
+
     function normalizeSavedVocab(raw) {
       const arr = Array.isArray(raw) ? raw : (raw && typeof raw === 'object' ? Object.values(raw) : []);
       return arr
@@ -601,6 +720,7 @@
           word: String(item.word || '').trim(),
           meaning: String(item.meaning || '').trim(),
           note: String(item.note || '').trim(),
+          difficulty: normalizeDifficulty(item.difficulty),
           videoId: String(item.videoId || '').trim(),
           videoTitle: String(item.videoTitle || '').trim(),
           contextEn: String(item.contextEn || '').trim(),
@@ -900,12 +1020,122 @@
       }).join('');
     }
 
+    function createDifficultyFiltersHtml(itemsForCounts, activeDiff) {
+      const counts = {
+        all: itemsForCounts.length,
+        advanced: itemsForCounts.filter(x => getDifficultyFilterKey(x.difficulty) === 'advanced').length,
+        intermediate: itemsForCounts.filter(x => getDifficultyFilterKey(x.difficulty) === 'intermediate').length,
+        basic: itemsForCounts.filter(x => getDifficultyFilterKey(x.difficulty) === 'basic').length,
+        none: itemsForCounts.filter(x => getDifficultyFilterKey(x.difficulty) === 'none').length
+      };
+      const defs = [
+        { key: 'all', label: '전체', dot: '', activeCls: 'bg-gold/18 text-[#F8D97B] border-gold/40 font-bold' },
+        { key: 'advanced', label: '고급', dot: '#FB7185', activeCls: getDifficultyMeta('advanced').activeFilterCls },
+        { key: 'intermediate', label: '중급', dot: '#38BDF8', activeCls: getDifficultyMeta('intermediate').activeFilterCls },
+        { key: 'basic', label: '하급', dot: '#34D399', activeCls: getDifficultyMeta('basic').activeFilterCls },
+        { key: 'none', label: '미지정', dot: '#94A3B8', activeCls: getDifficultyMeta('').activeFilterCls }
+      ];
+      return defs.map(d => {
+        const isActive = activeDiff === d.key;
+        const cls = isActive
+          ? d.activeCls
+          : 'bg-[#0B0D11] text-inkSecondary hover:text-inkPrimary border-white/[0.08] font-medium';
+        const dotHtml = d.dot
+          ? `<span class="inline-block w-1.5 h-1.5 rounded-full shrink-0" style="background:${d.dot}"></span>`
+          : '';
+        return `<button type="button" data-diff-filter="${d.key}" class="diff-filter-btn px-2.5 py-1 rounded-lg border text-xs flex items-center gap-1.5 transition active:scale-95 whitespace-nowrap ${cls}">${dotHtml}<span>${d.label}</span><span class="font-mono text-[11px] opacity-85">${counts[d.key]}</span></button>`;
+      }).join('');
+    }
+
+    function createTypeFiltersHtml(itemsForCounts, activeType) {
+      const counts = {
+        all: itemsForCounts.length,
+        word: itemsForCounts.filter(x => inferVocabType(x) === 'word').length,
+        idiom: itemsForCounts.filter(x => inferVocabType(x) === 'idiom').length,
+        sentence: itemsForCounts.filter(x => inferVocabType(x) === 'sentence').length
+      };
+      const defs = [
+        { key: 'all', label: '전체' },
+        { key: 'word', label: '단어만 보기' },
+        { key: 'idiom', label: '숙어만 보기' },
+        { key: 'sentence', label: '문장만 보기' }
+      ];
+      return defs.map(d => {
+        const isActive = activeType === d.key;
+        const cls = isActive
+          ? 'bg-purple-400/20 text-purple-200 border-purple-400/45 font-bold'
+          : 'bg-[#0B0D11] text-inkSecondary hover:text-inkPrimary border-white/[0.08] font-medium';
+        return `<button type="button" data-type-filter="${d.key}" class="type-filter-btn px-2.5 py-1 rounded-lg border text-xs flex items-center gap-1.5 transition active:scale-95 whitespace-nowrap ${cls}"><span>${d.label}</span><span class="font-mono text-[11px] opacity-85">${counts[d.key]}</span></button>`;
+      }).join('');
+    }
+
+    function closeVocabDiffPopover() {
+      const pop = document.getElementById('vocabDiffPopover');
+      if (pop) pop.classList.remove('is-open');
+      activeDiffPopoverWord = null;
+    }
+
+    function openVocabDiffPopover(anchorEl, word, currentDiff) {
+      const pop = document.getElementById('vocabDiffPopover');
+      if (!pop || !anchorEl) return;
+
+      const normWord = String(word || '').toLowerCase();
+      if (pop.classList.contains('is-open') && activeDiffPopoverWord === normWord) {
+        closeVocabDiffPopover();
+        return;
+      }
+
+      activeDiffPopoverWord = normWord;
+      const curKey = normalizeDifficulty(currentDiff);
+      const choices = [
+        { key: 'advanced', meta: getDifficultyMeta('advanced') },
+        { key: 'intermediate', meta: getDifficultyMeta('intermediate') },
+        { key: 'basic', meta: getDifficultyMeta('basic') },
+        { key: '', meta: getDifficultyMeta('') }
+      ];
+
+      pop.innerHTML = '';
+      const hdr = document.createElement('div');
+      hdr.style.cssText = 'padding:4px 8px 5px; font-size:10.5px; font-weight:700; color:#8B96AA; border-bottom:1px solid rgba(255,255,255,0.08); margin-bottom:2px;';
+      hdr.textContent = '난이도 선택';
+      pop.appendChild(hdr);
+
+      choices.forEach(({ key, meta }) => {
+        const isCurrent = key === curKey;
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = `vocab-diff-pop-item ${isCurrent ? 'is-current' : ''}`;
+        btn.innerHTML = `<span style="display:inline-flex; align-items:center; gap:7px;"><span style="width:8px; height:8px; border-radius:999px; background:${meta.dotColor}; display:inline-block;"></span><span>${meta.label}</span></span>${isCurrent ? '<span style="color:#F8D97B;">✓</span>' : ''}`;
+        btn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          closeVocabDiffPopover();
+          if (key !== curKey) {
+            updateVocabItem(word, { difficulty: key }, `'${word}' 난이도 → ${meta.label}`);
+          }
+        });
+        pop.appendChild(btn);
+      });
+
+      pop.classList.add('is-open');
+      const rect = anchorEl.getBoundingClientRect();
+      const popW = pop.offsetWidth || 152;
+      const popH = pop.offsetHeight || 168;
+      let left = rect.left;
+      if (left + popW > window.innerWidth - 10) left = window.innerWidth - popW - 10;
+      if (left < 10) left = 10;
+      let top = rect.bottom + 6;
+      if (top + popH > window.innerHeight - 10) top = Math.max(10, rect.top - popH - 6);
+      pop.style.left = `${Math.round(left)}px`;
+      pop.style.top = `${Math.round(top)}px`;
+    }
+
     function createWordCardEl(item, options = {}) {
       const { showVideoMeta = true, deckTitle = '' } = options;
       const isMastered = item.status === 'mastered';
       const isStarred = Boolean(item.starred);
       const type = inferVocabType(item);
       const typeMeta = getTypeMeta(type);
+      const diffMeta = getDifficultyMeta(item.difficulty);
       const partNum = getVideoPartNumber(item.videoId, item.videoTitle);
       const jumpUrl = resolveVocabJumpUrl(item);
       const cleanVideoTitle = deckTitle || stripPartPrefixFromTitle(item.videoTitle) || '';
@@ -916,10 +1146,15 @@
       const maskCls = hideMeaningsMode ? 'meaning-masked' : '';
       card.innerHTML = `
         <div class="space-y-2.5 min-w-0">
-          <!-- Top Row: Word + Type + Quick Tools -->
+          <!-- Top Row: Word + Difficulty Badge + Type + Quick Tools -->
           <div class="flex items-start justify-between gap-2">
             <div class="flex items-center gap-1.5 flex-wrap min-w-0">
               <span class="px-2.5 py-0.5 rounded-lg bg-gold/16 border border-gold/30 font-en text-[15px] sm:text-base font-extrabold text-[#F8D97B] break-words">${escapeHtml(item.word)}</span>
+              <button
+                type="button"
+                class="card-diff-btn inline-flex items-center gap-1 px-2 py-0.5 rounded-md border text-[10.5px] font-bold active:scale-95 transition whitespace-nowrap ${diffMeta.badgeCls}"
+                title="클릭해서 난이도 변경 (고급 / 중급 / 하급 / 미지정)"
+              ><span class="inline-block w-1.5 h-1.5 rounded-full" style="background:${diffMeta.dotColor}"></span><span>${diffMeta.label}</span><span class="opacity-70 text-[9px]">▾</span></button>
               <span class="px-1.5 py-0.5 rounded-md border text-[10px] font-bold ${typeMeta.cls}">${typeMeta.label}</span>
               ${partNum > 0 ? `<span class="px-1.5 py-0.5 rounded-md bg-skyStudio/12 text-skyStudio border border-skyStudio/25 text-[10px] font-mono font-bold">P${partNum}</span>` : ''}
             </div>
@@ -974,6 +1209,13 @@
         </div>
       `;
 
+      const diffBtn = card.querySelector('.card-diff-btn');
+      if (diffBtn) {
+        diffBtn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          openVocabDiffPopover(diffBtn, item.word, item.difficulty);
+        });
+      }
       card.querySelector('.card-speak-btn').addEventListener('click', () => speakEnglish(item.word));
       const maskBox = card.querySelector('.meaning-mask-box');
       if (maskBox) {
@@ -1110,9 +1352,12 @@
           </div>
         `;
         card.addEventListener('click', () => {
+          closeVocabDiffPopover();
           activeDeckKey = deck.key;
           deckDetailPartFilter = 'all';
           deckDetailStatusFilter = 'all';
+          deckDetailDifficultyFilter = 'all';
+          deckDetailTypeFilter = 'all';
           deckDetailSearchQuery = '';
           document.getElementById('deckDetailSearchInput').value = '';
           renderAll();
@@ -1122,7 +1367,25 @@
       });
     }
 
+    function matchesStatusFilter(item, statusFilter) {
+      if (statusFilter === 'learning') return item.status !== 'mastered';
+      if (statusFilter === 'mastered') return item.status === 'mastered';
+      if (statusFilter === 'starred') return Boolean(item.starred);
+      return true;
+    }
+
+    function matchesDifficultyFilter(item, diffFilter) {
+      if (diffFilter === 'all') return true;
+      return getDifficultyFilterKey(item.difficulty) === diffFilter;
+    }
+
+    function matchesTypeFilter(item, typeFilter) {
+      if (typeFilter === 'all') return true;
+      return inferVocabType(item) === typeFilter;
+    }
+
     function renderDeckDetail(decks) {
+      closeVocabDiffPopover();
       const deck = decks.find(d => d.key === activeDeckKey);
       if (!deck) {
         activeDeckKey = null;
@@ -1183,31 +1446,10 @@
         partWrap.classList.add('hidden');
       }
 
-      // Filter by part first for status counts
-      const partScoped = deckDetailPartFilter === 'all'
-        ? deck.items
-        : deck.items.filter(item => item.videoId === deckDetailPartFilter);
-
-      const statusCounts = {
-        all: partScoped.length,
-        learning: partScoped.filter(x => x.status !== 'mastered').length,
-        starred: partScoped.filter(x => x.starred).length,
-        mastered: partScoped.filter(x => x.status === 'mastered').length
-      };
-      const statusTabsEl = document.getElementById('deckDetailStatusTabs');
-      statusTabsEl.innerHTML = createStatusTabsHtml(statusCounts, deckDetailStatusFilter);
-      statusTabsEl.querySelectorAll('.status-tab-btn').forEach(btn => {
-        btn.addEventListener('click', () => {
-          deckDetailStatusFilter = btn.dataset.status || 'all';
-          renderDeckDetail(buildVideoDecks());
-        });
-      });
-
+      // Scope by part + keyword search first
       const q = deckDetailSearchQuery.trim().toLowerCase();
-      let items = partScoped.filter(item => {
-        if (deckDetailStatusFilter === 'learning' && item.status === 'mastered') return false;
-        if (deckDetailStatusFilter === 'mastered' && item.status !== 'mastered') return false;
-        if (deckDetailStatusFilter === 'starred' && !item.starred) return false;
+      const baseScoped = deck.items.filter(item => {
+        if (deckDetailPartFilter !== 'all' && item.videoId !== deckDetailPartFilter) return false;
         if (q) {
           const hit = (item.word || '').toLowerCase().includes(q)
             || (item.meaning || '').toLowerCase().includes(q)
@@ -1218,12 +1460,68 @@
         return true;
       });
 
+      // Status tab counts reflect active Difficulty + Type filters
+      const preStatusItems = baseScoped.filter(
+        item => matchesDifficultyFilter(item, deckDetailDifficultyFilter) && matchesTypeFilter(item, deckDetailTypeFilter)
+      );
+      const statusCounts = {
+        all: preStatusItems.length,
+        learning: preStatusItems.filter(x => x.status !== 'mastered').length,
+        starred: preStatusItems.filter(x => x.starred).length,
+        mastered: preStatusItems.filter(x => x.status === 'mastered').length
+      };
+      const statusTabsEl = document.getElementById('deckDetailStatusTabs');
+      statusTabsEl.innerHTML = createStatusTabsHtml(statusCounts, deckDetailStatusFilter);
+      statusTabsEl.querySelectorAll('.status-tab-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          deckDetailStatusFilter = btn.dataset.status || 'all';
+          renderDeckDetail(buildVideoDecks());
+        });
+      });
+
+      // Difficulty pill counts reflect active Part + Status + Type + Search
+      const statusScoped = baseScoped.filter(item => matchesStatusFilter(item, deckDetailStatusFilter));
+      const forDiffCounts = statusScoped.filter(item => matchesTypeFilter(item, deckDetailTypeFilter));
+      const diffWrap = document.getElementById('deckDetailDiffFilters');
+      diffWrap.innerHTML = createDifficultyFiltersHtml(forDiffCounts, deckDetailDifficultyFilter);
+      diffWrap.querySelectorAll('.diff-filter-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          deckDetailDifficultyFilter = btn.dataset.diffFilter || 'all';
+          renderDeckDetail(buildVideoDecks());
+        });
+      });
+
+      // Type pill counts reflect active Part + Status + Difficulty + Search
+      const forTypeCounts = statusScoped.filter(item => matchesDifficultyFilter(item, deckDetailDifficultyFilter));
+      const typeWrap = document.getElementById('deckDetailTypeFilters');
+      typeWrap.innerHTML = createTypeFiltersHtml(forTypeCounts, deckDetailTypeFilter);
+      typeWrap.querySelectorAll('.type-filter-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          deckDetailTypeFilter = btn.dataset.typeFilter || 'all';
+          renderDeckDetail(buildVideoDecks());
+        });
+      });
+
+      // Final AND intersection: Status AND Difficulty AND Type
+      let items = statusScoped.filter(
+        item => matchesDifficultyFilter(item, deckDetailDifficultyFilter) && matchesTypeFilter(item, deckDetailTypeFilter)
+      );
       items = sortWordItems(items, deckDetailSortBy);
+
+      document.getElementById('deckDetailResultCountLabel').textContent = `총 ${items.length}개 표시 중 (이 영상 ${deck.totalCount}개)`;
+      const hasDeckFilter = Boolean(
+        q ||
+        deckDetailPartFilter !== 'all' ||
+        deckDetailStatusFilter !== 'all' ||
+        deckDetailDifficultyFilter !== 'all' ||
+        deckDetailTypeFilter !== 'all'
+      );
+      document.getElementById('deckDetailResetFiltersBtn').classList.toggle('hidden', !hasDeckFilter);
 
       const listEl = document.getElementById('deckDetailWordsList');
       listEl.innerHTML = '';
       if (items.length === 0) {
-        listEl.innerHTML = `<div class="col-span-full studio-card rounded-2xl py-12 px-5 text-center space-y-1.5"><div class="text-2xl opacity-75">🔎</div><p class="text-sm font-bold text-inkPrimary">표시할 단어가 없어요</p><p class="text-xs text-inkMuted">다른 파트나 상태 탭을 선택해 보세요.</p></div>`;
+        listEl.innerHTML = `<div class="col-span-full studio-card rounded-2xl py-12 px-5 text-center space-y-1.5"><div class="text-2xl opacity-75">🔎</div><p class="text-sm font-bold text-inkPrimary">표시할 단어가 없어요</p><p class="text-xs text-inkMuted">난이도·유형·상태 필터나 검색어를 조정해 보세요.</p></div>`;
         return true;
       }
 
@@ -1234,6 +1532,7 @@
     }
 
     function renderAllWordsView(decks) {
+      closeVocabDiffPopover();
       // Populate video dropdown with counts
       const vidSelect = document.getElementById('allVideoFilterSelect');
       const sortedDecksForDropdown = decks.slice().sort((a, b) => b.totalCount - a.totalCount);
@@ -1251,11 +1550,10 @@
 
       const deckTitleMap = new Map(decks.map(d => [d.key, d.title]));
 
-      // Filter by video + type + search first to compute accurate status tab counts
+      // Base scope: video + keyword search
       const q = allSearchQuery.trim().toLowerCase();
-      const preStatusList = savedVocab.filter(item => {
+      const baseScoped = savedVocab.filter(item => {
         if (allVideoFilter !== 'all' && resolveVocabGroupKey(item) !== allVideoFilter) return false;
-        if (allTypeFilter !== 'all' && inferVocabType(item) !== allTypeFilter) return false;
         if (q) {
           const gTitle = (deckTitleMap.get(resolveVocabGroupKey(item)) || '').toLowerCase();
           const hit = (item.word || '').toLowerCase().includes(q)
@@ -1269,6 +1567,10 @@
         return true;
       });
 
+      // Status tab counts reflect active Video + Difficulty + Type + Search
+      const preStatusList = baseScoped.filter(
+        item => matchesDifficultyFilter(item, allDifficultyFilter) && matchesTypeFilter(item, allTypeFilter)
+      );
       const statusCounts = {
         all: preStatusList.length,
         learning: preStatusList.filter(x => x.status !== 'mastered').length,
@@ -1284,22 +1586,49 @@
         });
       });
 
-      let finalItems = preStatusList.filter(item => {
-        if (allStatusFilter === 'learning' && item.status === 'mastered') return false;
-        if (allStatusFilter === 'mastered' && item.status !== 'mastered') return false;
-        if (allStatusFilter === 'starred' && !item.starred) return false;
-        return true;
+      // Difficulty pill counts reflect active Video + Status + Type + Search
+      const statusScoped = baseScoped.filter(item => matchesStatusFilter(item, allStatusFilter));
+      const forDiffCounts = statusScoped.filter(item => matchesTypeFilter(item, allTypeFilter));
+      const diffWrap = document.getElementById('allDiffFilters');
+      diffWrap.innerHTML = createDifficultyFiltersHtml(forDiffCounts, allDifficultyFilter);
+      diffWrap.querySelectorAll('.diff-filter-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          allDifficultyFilter = btn.dataset.diffFilter || 'all';
+          renderAllWordsView(buildVideoDecks());
+        });
       });
+
+      // Type pill counts reflect active Video + Status + Difficulty + Search
+      const forTypeCounts = statusScoped.filter(item => matchesDifficultyFilter(item, allDifficultyFilter));
+      const typeWrap = document.getElementById('allTypeFilters');
+      typeWrap.innerHTML = createTypeFiltersHtml(forTypeCounts, allTypeFilter);
+      typeWrap.querySelectorAll('.type-filter-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          allTypeFilter = btn.dataset.typeFilter || 'all';
+          renderAllWordsView(buildVideoDecks());
+        });
+      });
+
+      // Final AND intersection: Status AND Difficulty AND Type
+      let finalItems = statusScoped.filter(
+        item => matchesDifficultyFilter(item, allDifficultyFilter) && matchesTypeFilter(item, allTypeFilter)
+      );
       finalItems = sortWordItems(finalItems, allSortBy);
 
       document.getElementById('allResultCountLabel').textContent = `총 ${finalItems.length}개 표시 중 (전체 ${savedVocab.length}개)`;
-      const hasAnyFilter = Boolean(q || allVideoFilter !== 'all' || allTypeFilter !== 'all' || allStatusFilter !== 'all');
+      const hasAnyFilter = Boolean(
+        q ||
+        allVideoFilter !== 'all' ||
+        allDifficultyFilter !== 'all' ||
+        allTypeFilter !== 'all' ||
+        allStatusFilter !== 'all'
+      );
       document.getElementById('allResetFiltersBtn').classList.toggle('hidden', !hasAnyFilter);
 
       const listEl = document.getElementById('allWordsList');
       listEl.innerHTML = '';
       if (finalItems.length === 0) {
-        listEl.innerHTML = `<div class="col-span-full studio-card rounded-2xl py-12 px-5 text-center space-y-2"><div class="text-2xl opacity-75">📚</div><p class="text-sm font-bold text-inkPrimary">${savedVocab.length === 0 ? '아직 저장한 단어가 없어요' : '조건에 맞는 단어가 없어요'}</p><p class="text-xs text-inkMuted">${savedVocab.length === 0 ? '공부방에서 단어나 숙어를 저장하면 여기에 실시간으로 동기화됩니다.' : '필터나 검색어를 초기화해 보세요.'}</p></div>`;
+        listEl.innerHTML = `<div class="col-span-full studio-card rounded-2xl py-12 px-5 text-center space-y-2"><div class="text-2xl opacity-75">📚</div><p class="text-sm font-bold text-inkPrimary">${savedVocab.length === 0 ? '아직 저장한 단어가 없어요' : '조건에 맞는 단어가 없어요'}</p><p class="text-xs text-inkMuted">${savedVocab.length === 0 ? '공부방에서 단어나 숙어를 저장하면 여기에 실시간으로 동기화됩니다.' : '난이도·유형 필터나 검색어를 초기화해 보세요.'}</p></div>`;
         return;
       }
 
@@ -1358,10 +1687,11 @@
         showToast('다운로드할 단어가 없어요.');
         return;
       }
-      const header = ['표현(영어)', '뜻(한국어)', '메모', '상태', '별표', '유형', '타임스탬프', '영상 제목', '예문'];
+      const header = ['표현(영어)', '뜻(한국어)', '난이도', '메모', '상태', '별표', '유형', '타임스탬프', '영상 제목', '예문'];
       const rows = savedVocab.map(item => [
         item.word,
         item.meaning || '',
+        getDifficultyMeta(item.difficulty).label,
         item.note || '',
         item.status === 'mastered' ? '외움' : '학습 중',
         item.starred ? '⭐' : '',
@@ -1520,6 +1850,15 @@
         deckDetailSortBy = e.target.value || 'time';
         renderDeckDetail(buildVideoDecks());
       });
+      document.getElementById('deckDetailResetFiltersBtn').addEventListener('click', () => {
+        deckDetailPartFilter = 'all';
+        deckDetailStatusFilter = 'all';
+        deckDetailDifficultyFilter = 'all';
+        deckDetailTypeFilter = 'all';
+        deckDetailSearchQuery = '';
+        document.getElementById('deckDetailSearchInput').value = '';
+        renderDeckDetail(buildVideoDecks());
+      });
 
       // All words controls
       document.getElementById('allSearchInput').addEventListener('input', (e) => {
@@ -1530,10 +1869,6 @@
         allVideoFilter = e.target.value || 'all';
         renderAllWordsView(buildVideoDecks());
       });
-      document.getElementById('allTypeFilterSelect').addEventListener('change', (e) => {
-        allTypeFilter = e.target.value || 'all';
-        renderAllWordsView(buildVideoDecks());
-      });
       document.getElementById('allSortSelect').addEventListener('change', (e) => {
         allSortBy = e.target.value || 'newest';
         renderAllWordsView(buildVideoDecks());
@@ -1541,13 +1876,22 @@
       document.getElementById('allResetFiltersBtn').addEventListener('click', () => {
         allSearchQuery = '';
         allVideoFilter = 'all';
+        allDifficultyFilter = 'all';
         allTypeFilter = 'all';
         allStatusFilter = 'all';
         document.getElementById('allSearchInput').value = '';
         document.getElementById('allVideoFilterSelect').value = 'all';
-        document.getElementById('allTypeFilterSelect').value = 'all';
         renderAllWordsView(buildVideoDecks());
       });
+
+      // Dismiss floating difficulty editor popover on outside click / scroll / Escape
+      document.addEventListener('click', (e) => {
+        const pop = document.getElementById('vocabDiffPopover');
+        if (pop && pop.classList.contains('is-open') && !pop.contains(e.target)) {
+          closeVocabDiffPopover();
+        }
+      });
+      window.addEventListener('scroll', closeVocabDiffPopover, { passive: true });
 
       // Auth modal
       const authModal = document.getElementById('authModal');
@@ -1566,7 +1910,10 @@
       document.getElementById('closeAuthModalBtn').addEventListener('click', closeAuth);
       authModal.addEventListener('click', (e) => { if (e.target === authModal) closeAuth(); });
       document.addEventListener('keydown', (e) => {
-        if (e.key === 'Escape' && !authModal.classList.contains('hidden')) closeAuth();
+        if (e.key === 'Escape') {
+          closeVocabDiffPopover();
+          if (!authModal.classList.contains('hidden')) closeAuth();
+        }
       });
 
       document.getElementById('googleSignInBtn').addEventListener('click', async () => {

@@ -2,7 +2,7 @@
 <html lang="ko" class="dark">
 <head>
   <!-- PWA App Manifest & Icons -->
-  <link rel="manifest" href="./manifest.json?v=2026.12.23.39" />
+  <link rel="manifest" href="./manifest.json?v=2026.12.23.40" />
   <meta name="theme-color" content="#0B0D11" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black" />
@@ -1119,6 +1119,103 @@
     .pc-cat-pop-item.is-current {
       background: rgba(245, 196, 81, 0.15);
       color: #F8D97B;
+    }
+
+    /* Vocab Difficulty Selector Buttons & Badges */
+    .diff-picker-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    .diff-picker-group {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      flex-wrap: wrap;
+    }
+    .diff-choice-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      padding: 4px 9px;
+      border-radius: 7px;
+      font-size: 11px;
+      font-weight: 700;
+      line-height: 1.2;
+      color: #9BA5B8;
+      background: #141822;
+      border: 1px solid rgba(255, 255, 255, 0.11);
+      cursor: pointer;
+      transition: background-color 0.14s ease, border-color 0.14s ease, color 0.14s ease, transform 0.1s ease;
+      white-space: nowrap;
+    }
+    .diff-choice-btn:hover {
+      background: #1E2433;
+      color: #F3F5F8;
+      border-color: rgba(255, 255, 255, 0.2);
+    }
+    .diff-choice-btn:active {
+      transform: scale(0.96);
+    }
+    .diff-choice-btn.is-active[data-diff="basic"] {
+      background: rgba(52, 211, 153, 0.18);
+      border-color: rgba(52, 211, 153, 0.55);
+      color: #6EE7B7;
+      box-shadow: 0 0 0 1px rgba(52, 211, 153, 0.16);
+    }
+    .diff-choice-btn.is-active[data-diff="intermediate"] {
+      background: rgba(56, 189, 248, 0.18);
+      border-color: rgba(56, 189, 248, 0.55);
+      color: #7DD3FC;
+      box-shadow: 0 0 0 1px rgba(56, 189, 248, 0.16);
+    }
+    .diff-choice-btn.is-active[data-diff="advanced"] {
+      background: rgba(251, 113, 133, 0.18);
+      border-color: rgba(251, 113, 133, 0.55);
+      color: #FDA4AF;
+      box-shadow: 0 0 0 1px rgba(251, 113, 133, 0.16);
+    }
+    .diff-badge-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+      padding: 2px 7px;
+      border-radius: 6px;
+      font-size: 10.5px;
+      font-weight: 700;
+      line-height: 1.25;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: filter 0.14s ease, transform 0.1s ease;
+    }
+    .diff-badge-btn:hover {
+      filter: brightness(1.12);
+    }
+    .diff-badge-btn:active {
+      transform: scale(0.95);
+    }
+    .diff-badge-advanced {
+      background: rgba(251, 113, 133, 0.16);
+      border: 1px solid rgba(251, 113, 133, 0.42);
+      color: #FDA4AF;
+    }
+    .diff-badge-intermediate {
+      background: rgba(56, 189, 248, 0.16);
+      border: 1px solid rgba(56, 189, 248, 0.42);
+      color: #7DD3FC;
+    }
+    .diff-badge-basic {
+      background: rgba(52, 211, 153, 0.16);
+      border: 1px solid rgba(52, 211, 153, 0.42);
+      color: #6EE7B7;
+    }
+    .diff-badge-none {
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      color: #8E99AD;
     }
 
     @media (min-width: 1024px) {
@@ -2392,6 +2489,14 @@
               <input id="inlineWordInput" type="text" placeholder="영단어 또는 숙어 (예: go rogue)" class="px-3 py-2 rounded-lg bg-[#12151C] border border-white/[0.09] text-xs lg:text-sm text-inkPrimary placeholder:text-inkMuted focus:outline-none focus:ring-2 focus:ring-gold/30 focus:border-gold/40" />
               <input id="inlineMeaningInput" type="text" placeholder="한국어 뜻" class="px-3 py-2 rounded-lg bg-[#12151C] border border-white/[0.09] text-xs lg:text-sm text-inkPrimary placeholder:text-inkMuted focus:outline-none focus:ring-2 focus:ring-gold/30 focus:border-gold/40" />
             </div>
+            <div class="diff-picker-row">
+              <span class="text-[11px] font-semibold text-inkMuted">난이도 <span class="font-normal opacity-75">(선택)</span></span>
+              <div id="inlineDiffPicker" class="diff-picker-group" role="group" aria-label="단어 난이도 선택">
+                <button type="button" class="diff-choice-btn" data-diff="basic" aria-pressed="false">하급</button>
+                <button type="button" class="diff-choice-btn" data-diff="intermediate" aria-pressed="false">중급</button>
+                <button type="button" class="diff-choice-btn" data-diff="advanced" aria-pressed="false">고급</button>
+              </div>
+            </div>
             <div class="flex gap-2">
               <input id="inlineNoteInput" type="text" placeholder="메모 / 영영풀이 / 예문 (선택)" class="flex-1 px-3 py-2 rounded-lg bg-[#12151C] border border-white/[0.09] text-xs lg:text-sm text-inkPrimary placeholder:text-inkMuted focus:outline-none focus:ring-2 focus:ring-gold/30 focus:border-gold/40" />
               <button id="inlineAddWordBtn" type="button" class="shrink-0 px-3.5 py-2 rounded-lg bg-gold text-obsidian hover:brightness-105 active:scale-95 transition text-xs font-bold">
@@ -2455,6 +2560,16 @@
           뜻을 불러오는 중...
         </p>
         <p id="selWordNote" class="hidden text-[11.5px] leading-snug break-keep"></p>
+      </div>
+
+      <!-- Difficulty Selector Row (Optional: basic / intermediate / advanced) -->
+      <div class="px-3 py-1.5 border-t border-white/[0.08] diff-picker-row">
+        <span class="text-[10.5px] font-semibold text-inkMuted">난이도</span>
+        <div id="selDiffPicker" class="diff-picker-group" role="group" aria-label="저장 난이도 선택">
+          <button type="button" class="diff-choice-btn" data-diff="basic" aria-pressed="false">하급</button>
+          <button type="button" class="diff-choice-btn" data-diff="intermediate" aria-pressed="false">중급</button>
+          <button type="button" class="diff-choice-btn" data-diff="advanced" aria-pressed="false">고급</button>
+        </div>
       </div>
 
       <!-- Actions Row: Copy + Save to Vocab + Edit + Speak + Naver -->
@@ -2550,6 +2665,15 @@
         <div>
           <label for="cwNoteInput" class="block text-xs font-semibold text-inkSecondary mb-1.5">뉘앙스 메모 / 영영풀이 (선택)</label>
           <textarea id="cwNoteInput" rows="3" placeholder="예문이나 기억할 팁을 적어두면 복습에 좋아요" class="w-full px-3.5 py-2 rounded-xl border border-white/[0.1] bg-[#0B0D11] text-xs text-inkPrimary placeholder:text-inkMuted leading-relaxed focus:outline-none focus:ring-2 focus:ring-gold/35"></textarea>
+        </div>
+
+        <div class="diff-picker-row pt-0.5">
+          <span class="text-xs font-semibold text-inkSecondary">난이도 <span class="text-[11px] font-normal text-inkMuted">(선택 안 하면 미지정)</span></span>
+          <div id="cwDiffPicker" class="diff-picker-group" role="group" aria-label="단어 난이도 선택">
+            <button type="button" class="diff-choice-btn" data-diff="basic" aria-pressed="false">하급</button>
+            <button type="button" class="diff-choice-btn" data-diff="intermediate" aria-pressed="false">중급</button>
+            <button type="button" class="diff-choice-btn" data-diff="advanced" aria-pressed="false">고급</button>
+          </div>
         </div>
       </div>
 
@@ -5613,6 +5737,51 @@
       }, WORD_HOVER_CLOSE_DELAY_MS);
     }
 
+    // Vocab Difficulty Helpers ('advanced' | 'intermediate' | 'basic' | '')
+    let selSelectedDifficulty = '';
+    let cwSelectedDifficulty = '';
+    let inlineSelectedDifficulty = '';
+
+    function normalizeVocabDifficulty(raw) {
+      const s = String(raw || '').trim().toLowerCase();
+      if (s === 'advanced' || s === 'high' || s === 'hard' || s === '고급') return 'advanced';
+      if (s === 'intermediate' || s === 'medium' || s === 'mid' || s === '중급') return 'intermediate';
+      if (s === 'basic' || s === 'beginner' || s === 'easy' || s === 'low' || s === '하급') return 'basic';
+      return '';
+    }
+
+    function getVocabDifficultyMeta(raw) {
+      const d = normalizeVocabDifficulty(raw);
+      if (d === 'advanced') return { key: 'advanced', label: '고급', badgeCls: 'diff-badge-advanced' };
+      if (d === 'intermediate') return { key: 'intermediate', label: '중급', badgeCls: 'diff-badge-intermediate' };
+      if (d === 'basic') return { key: 'basic', label: '하급', badgeCls: 'diff-badge-basic' };
+      return { key: '', label: '미지정', badgeCls: 'diff-badge-none' };
+    }
+
+    function getNextVocabDifficulty(raw) {
+      const order = ['', 'basic', 'intermediate', 'advanced'];
+      const cur = normalizeVocabDifficulty(raw);
+      const idx = order.indexOf(cur);
+      return order[(idx + 1) % order.length];
+    }
+
+    function syncDifficultyPickerEl(containerId, activeDiff) {
+      const wrap = document.getElementById(containerId);
+      if (!wrap) return;
+      const norm = normalizeVocabDifficulty(activeDiff);
+      wrap.querySelectorAll('.diff-choice-btn[data-diff]').forEach((btn) => {
+        const isOn = btn.dataset.diff === norm;
+        btn.classList.toggle('is-active', isOn);
+        btn.setAttribute('aria-pressed', String(isOn));
+      });
+    }
+
+    function findSavedVocabByWord(word) {
+      const target = String(word || '').trim().toLowerCase();
+      if (!target || !Array.isArray(savedVocab)) return null;
+      return savedVocab.find(item => item && item.word && item.word.toLowerCase() === target) || null;
+    }
+
     async function openWordLookupPopover(rawWord, anchorRect, segTime, segIdx, options = {}) {
       const { triggeredByHover = false, phraseRange = null } = options;
       const clean = cleanPhraseEdges(rawWord);
@@ -5637,6 +5806,9 @@
       currentSelectionTime = Number.isFinite(Number(segTime)) ? Number(segTime) : 0;
       currentSelectionResult = { word: clean, meaning: '', note: '', phonetic: '' };
       currentPhraseRange = phraseRange ? { ...phraseRange, anchorRect: anchorRect || phraseRange.anchorRect, segTime: currentSelectionTime } : null;
+      const existingSaved = findSavedVocabByWord(clean);
+      selSelectedDifficulty = existingSaved ? normalizeVocabDifficulty(existingSaved.difficulty) : '';
+      syncDifficultyPickerEl('selDiffPicker', selSelectedDifficulty);
 
       const popup = document.getElementById('selectionPopup');
       const titleEl = document.getElementById('selWordTitle');
@@ -6912,10 +7084,13 @@
       const now = Date.now();
       const idx = savedVocab.findIndex(item => item.word.toLowerCase() === cleanWord.toLowerCase());
       const src = resolveVocabSourceContext(vocabItem, timestampSec);
+      const hasExplicitDifficulty = Object.prototype.hasOwnProperty.call(vocabItem, 'difficulty') && vocabItem.difficulty !== undefined;
+      const normalizedDifficulty = hasExplicitDifficulty ? normalizeVocabDifficulty(vocabItem.difficulty) : '';
       const entry = {
         word: cleanWord,
         meaning: (vocabItem.meaning || '').trim(),
         note: (vocabItem.note || '').trim(),
+        difficulty: normalizedDifficulty,
         videoId: src.videoId,
         videoTitle: src.videoTitle,
         time: src.time !== null ? src.time : 0,
@@ -6927,6 +7102,7 @@
         savedVocab[idx] = {
           ...prev,
           ...entry,
+          difficulty: hasExplicitDifficulty ? normalizedDifficulty : normalizeVocabDifficulty(prev.difficulty),
           status: prev.status || 'learning',
           starred: Boolean(prev.starred),
           createdAt: prev.createdAt || now,
@@ -6964,6 +7140,7 @@
           word: vocabItem.word,
           meaning: vocabItem.meaning || '',
           note: vocabItem.note || '',
+          difficulty: normalizeVocabDifficulty(vocabItem.difficulty),
           videoId: src.videoId,
           videoTitle: src.videoTitle,
           time: src.time !== null ? src.time : 0,
@@ -7485,6 +7662,7 @@
         const canJump = Boolean(jumpTarget);
         const isMastered = item.status === 'mastered';
         const isStarred = Boolean(item.starred);
+        const diffMeta = getVocabDifficultyMeta(item.difficulty);
         const partNum = isMultiPartGroup && item.videoId ? getVideoPartNumber({ videoId: item.videoId, title: item.videoTitle }) : 0;
         const el = document.createElement('div');
         el.className = `rounded-xl border bg-[#0B0D11]/70 p-3.5 flex items-start justify-between gap-2.5 transition ${
@@ -7496,6 +7674,7 @@
           <div class="space-y-1.5 min-w-0 flex-1">
             <div class="flex items-center gap-1.5 flex-wrap">
               <span class="bg-gold/15 border border-gold/25 px-2 py-0.5 rounded-md font-en text-[13.5px] font-bold text-[#F8D97B]">${escapeHtml(item.word)}</span>
+              <button type="button" class="saved-diff-cycle-btn diff-badge-btn ${diffMeta.badgeCls}" title="클릭해서 난이도 변경 (미지정 → 하급 → 중급 → 고급)">${diffMeta.label}</button>
               <span class="text-[13.5px] font-medium ${isMastered ? 'text-inkSecondary' : 'text-inkPrimary'}">${escapeHtml(item.meaning || '')}</span>
               ${partNum > 0 ? `<span class="text-[10px] font-mono font-bold px-1.5 py-0.5 rounded bg-skyStudio/12 text-skyStudio border border-skyStudio/25">P${partNum}</span>` : ''}
               <button type="button" class="saved-speak-btn text-xs px-1.5 py-0.5 rounded-md bg-white/[0.06] hover:bg-white/[0.14] text-inkSecondary hover:text-inkPrimary transition" title="발음 듣기">🔊</button>
@@ -7516,6 +7695,13 @@
             <button type="button" class="delete-vocab-btn px-2 py-0.5 rounded-md bg-white/[0.03] border border-white/[0.07] text-[11px] font-medium text-inkMuted hover:text-roseStudio hover:border-roseStudio/30 hover:bg-roseStudio/10 transition">삭제</button>
           </div>
         `;
+        el.querySelector('.saved-diff-cycle-btn').addEventListener('click', (e) => {
+          e.stopPropagation();
+          const nextDiff = getNextVocabDifficulty(item.difficulty);
+          const nextMeta = getVocabDifficultyMeta(nextDiff);
+          updateSavedVocabItemStatus(item.word, { difficulty: nextDiff });
+          showToast(`'${item.word}' 난이도 → ${nextMeta.label}`, 1600);
+        });
         el.querySelector('.saved-speak-btn').addEventListener('click', (e) => {
           e.stopPropagation();
           speakEnglish(item.word);
@@ -7556,8 +7742,8 @@
     // Export / Backup / Restore
     function exportVocabCsv() {
       if (savedVocab.length === 0) { showToast('다운로드할 단어가 없어요.'); return; }
-      const header = ['표현(영어)', '문맥 뜻(한국어)', '뉘앙스 메모', '타임스탬프', '영상 제목'];
-      const rows = savedVocab.map(item => [item.word, item.meaning || '', item.note || '', typeof item.time === 'number' ? formatTime(item.time) : '', item.videoTitle || '']);
+      const header = ['표현(영어)', '문맥 뜻(한국어)', '난이도', '뉘앙스 메모', '타임스탬프', '영상 제목'];
+      const rows = savedVocab.map(item => [item.word, item.meaning || '', getVocabDifficultyMeta(item.difficulty).label, item.note || '', typeof item.time === 'number' ? formatTime(item.time) : '', item.videoTitle || '']);
       const csv = '\uFEFF' + [header, ...rows].map(row => row.map(c => `"${String(c).replace(/"/g, '""')}"`).join(',')).join('\r\n');
       const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
       const url = URL.createObjectURL(blob);
@@ -7695,7 +7881,7 @@
     }
 
     async function openCustomWordModal(prefillWord = '', timeSec = null, options = {}) {
-      const { segIdx = null, phraseRange = null, prefillMeaning = '', prefillNote = '' } = options || {};
+      const { segIdx = null, phraseRange = null, prefillMeaning = '', prefillNote = '', prefillDifficulty = undefined } = options || {};
       const modal = document.getElementById('customWordModal');
       const wordInput = document.getElementById('cwWordInput');
       const meaningInput = document.getElementById('cwMeaningInput');
@@ -7712,6 +7898,11 @@
       wordInput.value = String(prefillWord || '').trim();
       meaningInput.value = String(prefillMeaning || '').trim();
       noteInput.value = String(prefillNote || '').trim();
+      const existingSaved = wordInput.value ? findSavedVocabByWord(wordInput.value) : null;
+      cwSelectedDifficulty = prefillDifficulty !== undefined
+        ? normalizeVocabDifficulty(prefillDifficulty)
+        : (existingSaved ? normalizeVocabDifficulty(existingSaved.difficulty) : '');
+      syncDifficultyPickerEl('cwDiffPicker', cwSelectedDifficulty);
       phoneticBox.classList.add('hidden');
       naverLink.href = naverDictUrl(wordInput.value);
 
@@ -8782,15 +8973,36 @@
         const note = noteParts.join(' · ');
         const rangeCopy = currentPhraseRange ? { ...currentPhraseRange } : null;
         const segIdx = rangeCopy ? rangeCopy.segIdx : activeIndex;
+        const pickedDiff = selSelectedDifficulty;
         hideSelectionPopup();
         try { window.getSelection()?.removeAllRanges(); } catch (err) {}
         openCustomWordModal(w, t, {
           segIdx,
           phraseRange: rangeCopy,
           prefillMeaning: meaning,
-          prefillNote: note
+          prefillNote: note,
+          prefillDifficulty: pickedDiff
         });
       };
+
+      const selDiffPicker = document.getElementById('selDiffPicker');
+      if (selDiffPicker) {
+        selDiffPicker.addEventListener('click', (e) => {
+          const btn = e.target.closest('.diff-choice-btn[data-diff]');
+          if (!btn) return;
+          e.stopPropagation();
+          popoverOpenedByHover = false;
+          const clicked = normalizeVocabDifficulty(btn.dataset.diff);
+          selSelectedDifficulty = (selSelectedDifficulty === clicked) ? '' : clicked;
+          syncDifficultyPickerEl('selDiffPicker', selSelectedDifficulty);
+          // If this word is already saved, immediately persist updated difficulty too
+          if (currentSelectionText && findSavedVocabByWord(currentSelectionText)) {
+            const meta = getVocabDifficultyMeta(selSelectedDifficulty);
+            updateSavedVocabItemStatus(currentSelectionText, { difficulty: selSelectedDifficulty });
+            showToast(`'${currentSelectionText}' 난이도 → ${meta.label}`, 1600);
+          }
+        });
+      }
 
       const selEditSaveBtn = document.getElementById('selEditSaveBtn');
       if (selEditSaveBtn) {
@@ -8815,6 +9027,7 @@
             word: w,
             meaning,
             note,
+            difficulty: selSelectedDifficulty,
             segIdx: currentPhraseRange ? currentPhraseRange.segIdx : activeIndex
           }, t);
           updatePopoverSaveButtonState(w);
@@ -8826,6 +9039,17 @@
       document.getElementById('selSpeakBtn').addEventListener('click', () => speakEnglish(currentSelectionText));
 
       // Custom Word Modal events
+      const cwDiffPicker = document.getElementById('cwDiffPicker');
+      if (cwDiffPicker) {
+        cwDiffPicker.addEventListener('click', (e) => {
+          const btn = e.target.closest('.diff-choice-btn[data-diff]');
+          if (!btn) return;
+          const clicked = normalizeVocabDifficulty(btn.dataset.diff);
+          cwSelectedDifficulty = (cwSelectedDifficulty === clicked) ? '' : clicked;
+          syncDifficultyPickerEl('cwDiffPicker', cwSelectedDifficulty);
+        });
+      }
+
       const cwExpandPrevBtn = document.getElementById('cwExpandPrevBtn');
       const cwExpandNextBtn = document.getElementById('cwExpandNextBtn');
       const cwExpandResetBtn = document.getElementById('cwExpandResetBtn');
@@ -8882,12 +9106,23 @@
           word,
           meaning: document.getElementById('cwMeaningInput').value,
           note: document.getElementById('cwNoteInput').value,
+          difficulty: cwSelectedDifficulty,
           segIdx: modalPhraseRange ? modalPhraseRange.segIdx : activeIndex
         }, currentSelectionTime);
         closeCwModal();
       });
 
       // Inline Direct Add Form inside Saved Vocab tab
+      const inlineDiffPicker = document.getElementById('inlineDiffPicker');
+      if (inlineDiffPicker) {
+        inlineDiffPicker.addEventListener('click', (e) => {
+          const btn = e.target.closest('.diff-choice-btn[data-diff]');
+          if (!btn) return;
+          const clicked = normalizeVocabDifficulty(btn.dataset.diff);
+          inlineSelectedDifficulty = (inlineSelectedDifficulty === clicked) ? '' : clicked;
+          syncDifficultyPickerEl('inlineDiffPicker', inlineSelectedDifficulty);
+        });
+      }
       const inlineWordEl = document.getElementById('inlineWordInput');
       inlineWordEl.addEventListener('input', (e) => {
         document.getElementById('inlineNaverDictLink').href = naverDictUrl(e.target.value);
@@ -8914,11 +9149,14 @@
         addOrUpdateCustomVocab({
           word,
           meaning: document.getElementById('inlineMeaningInput').value,
-          note: document.getElementById('inlineNoteInput').value
+          note: document.getElementById('inlineNoteInput').value,
+          difficulty: inlineSelectedDifficulty
         });
         inlineWordEl.value = '';
         document.getElementById('inlineMeaningInput').value = '';
         document.getElementById('inlineNoteInput').value = '';
+        inlineSelectedDifficulty = '';
+        syncDifficultyPickerEl('inlineDiffPicker', '');
         document.getElementById('inlineDictStatus').classList.add('hidden');
       });
 
@@ -10242,7 +10480,7 @@
     }
 
     // ==================== PWA Auto-Update & Cache-Bypass Refresh ====================
-    const APP_VERSION = '2026.12.23.39';
+    const APP_VERSION = '2026.12.23.40';
     const STORAGE_APP_VERSION_KEY = 'dual_sub_room_app_version_v1';
     const STORAGE_SESSION_RELOADED_VER_KEY = 'dual_sub_room_session_reloaded_ver_v1';
     let pwaSwRegistration = null;
