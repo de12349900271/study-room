@@ -1,5 +1,5 @@
 {
-  "version": "2026.12.23.34",
-  "updatedAt": "2026-12-27T13:19:00Z",
-  "notes": "manifest.json 화면 방향을 portrait(세로 고정)으로 변경"
+  "version": "2026.12.23.35",
+  "updatedAt": "2026-12-28T00:30:00Z",
+  "notes": "새 영상(add_video.py) 핵심 표현 하이라이트 원문 토큰 정렬 및 매칭 보강"
 }

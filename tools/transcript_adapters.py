@@ -9,6 +9,7 @@
 
 from __future__ import annotations
 
+import html
 import os
 import re
 import sys
@@ -158,7 +159,8 @@ def group_segments_into_subtitles(
     각 하위 세그먼트 경계 시각을 보존해 단어별 words 타이밍까지 정밀하게 생성합니다."""
     cleaned: list[dict[str, Any]] = []
     for seg in raw_segments:
-        raw_text = str(seg.get("text") or "").replace("\n", " ")
+        raw_text = html.unescape(str(seg.get("text") or "")).replace("\n", " ")
+        raw_text = raw_text.replace("\u2018", "'").replace("\u2019", "'")
         text = WHITESPACE_RE.sub(" ", raw_text).strip()
         if not text or SOUND_TAG_RE.match(text):
             continue

@@ -2,7 +2,7 @@
 <html lang="ko" class="dark">
 <head>
   <!-- PWA App Manifest & Icons -->
-  <link rel="manifest" href="./manifest.json?v=2026.12.23.34" />
+  <link rel="manifest" href="./manifest.json?v=2026.12.23.35" />
   <meta name="theme-color" content="#0B0D11" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black" />
@@ -3691,9 +3691,17 @@
         .trim();
     }
 
-    function normalizeMatchToken(raw) {
+    function decodeBasicHtmlEntities(raw) {
       return String(raw || '')
+        .replace(/&#39;|&#x27;|&apos;/gi, "'")
+        .replace(/&quot;/gi, '"')
+        .replace(/&amp;/gi, '&')
         .replace(/[\u2018\u2019]/g, "'")
+        .replace(/[\u201C\u201D]/g, '"');
+    }
+
+    function normalizeMatchToken(raw) {
+      return decodeBasicHtmlEntities(raw)
         .toLowerCase()
         .replace(/^[^a-z0-9]+|[^a-z0-9]+$/g, '')
         .trim();
@@ -3976,21 +3984,34 @@
 
     // Merge segment's curated vocab + user's savedVocab words/idioms that appear in this sentence
     function getMergedVocabForSegment(seg) {
-      const enText = String((seg && seg.en) || '').replace(/[\u2018\u2019]/g, "'");
-      const baseVocab = Array.isArray(seg && seg.vocab) ? seg.vocab : [];
+      const enText = decodeBasicHtmlEntities((seg && seg.en) || '');
+      const rawVocab = seg && (seg.vocab !== undefined ? seg.vocab : (seg.vocabulary || seg.expressions || seg.keywords));
+      const baseVocab = Array.isArray(rawVocab)
+        ? rawVocab
+        : (rawVocab && typeof rawVocab === 'object' ? Object.values(rawVocab) : []);
       const mergedMap = new Map();
 
       baseVocab.forEach(v => {
-        if (v && v.word) {
-          const key = String(v.word).replace(/[\u2018\u2019]/g, "'").trim().replace(/\s+/g, ' ').toLowerCase();
-          if (key) mergedMap.set(key, { ...v, isUserSaved: false });
-        }
+        if (!v || typeof v !== 'object') return;
+        const rawWord = v.word || v.expression || v.term || v.phrase || v.idiom || '';
+        const cleanWord = decodeBasicHtmlEntities(rawWord).trim().replace(/\s+/g, ' ');
+        if (!cleanWord) return;
+        const key = cleanWord.toLowerCase();
+        const meaning = decodeBasicHtmlEntities(v.meaning || v.ko || v.definition || v.korean || v.translation || '').trim();
+        const note = decodeBasicHtmlEntities(v.note || v.explanation || v.usage || v.nuance || v.desc || '').trim();
+        mergedMap.set(key, {
+          ...v,
+          word: cleanWord,
+          meaning,
+          note,
+          isUserSaved: false
+        });
       });
 
       const enLower = enText.toLowerCase();
       (savedVocab || []).forEach(sv => {
         if (!sv || !sv.word) return;
-        const w = String(sv.word).replace(/[\u2018\u2019]/g, "'").trim().replace(/\s+/g, ' ');
+        const w = decodeBasicHtmlEntities(sv.word).trim().replace(/\s+/g, ' ');
         if (!w) return;
         const wLower = w.toLowerCase();
         try {
@@ -4143,6 +4164,37 @@
       return generated;
     }
 
+    function isSafeInflectionPair(base, form) {
+      if (base === form) return true;
+      if (!base || !form || base.length < 3 || form.length < 3) return false;
+      if (form === `${base}'s` || form === `${base}s'`) return true;
+      if (
+        form === `${base}s` || form === `${base}es` || form === `${base}d` ||
+        form === `${base}ed` || form === `${base}ing` || form === `${base}er` || form === `${base}est`
+      ) return true;
+      if (base.endsWith('e') && base.length >= 4) {
+        const stem = base.slice(0, -1);
+        if (form === `${stem}ing` || form === `${stem}ed` || form === `${stem}er` || form === `${stem}est`) return true;
+      }
+      if (base.endsWith('y') && base.length >= 4 && !/[aeiou]/.test(base[base.length - 2])) {
+        const stem = base.slice(0, -1);
+        if (form === `${stem}ies` || form === `${stem}ied` || form === `${stem}ier` || form === `${stem}iest`) return true;
+      }
+      if (base.length >= 3 && /[bdfgklmnprtz]$/.test(base) && /[aeiou]/.test(base[base.length - 2])) {
+        const dbl = base + base[base.length - 1];
+        if (form === `${dbl}ing` || form === `${dbl}ed` || form === `${dbl}er` || form === `${dbl}est`) return true;
+      }
+      return false;
+    }
+
+    function tokensMatchFlexibly(enTok, phraseTok, allowInflection) {
+      if (!enTok || !phraseTok) return false;
+      if (enTok === phraseTok) return true;
+      if (enTok.replace(/-/g, '') === phraseTok.replace(/-/g, '')) return true;
+      if (!allowInflection || enTok.length < 3 || phraseTok.length < 3) return false;
+      return isSafeInflectionPair(phraseTok, enTok) || isSafeInflectionPair(enTok, phraseTok);
+    }
+
     // Match single-word & multi-word vocab/idioms across karaoke word tokens (longest phrase first, non-overlapping)
     function matchVocabRangesInWords(validWords, vocabList) {
       const n = validWords.length;
@@ -4157,13 +4209,12 @@
       const candidates = vocabList
         .filter(v => v && v.word)
         .map(v => {
-          const phraseTokens = String(v.word)
-            .replace(/[\u2018\u2019]/g, "'")
+          const phraseTokens = decodeBasicHtmlEntities(v.word)
             .trim()
             .split(/\s+/)
             .map(normalizeMatchToken)
             .filter(Boolean);
-          return { vocab: v, phraseTokens };
+          return { vocab: v, phraseTokens, matched: false };
         })
         .filter(c => c.phraseTokens.length > 0)
         .sort((a, b) => {
@@ -4174,7 +4225,9 @@
           return (b.vocab.isUserSaved ? 1 : 0) - (a.vocab.isUserSaved ? 1 : 0);
         });
 
-      candidates.forEach(({ vocab, phraseTokens }) => {
+      // Pass 1: exact whole-token match (preserves existing behavior 100%)
+      candidates.forEach((cand) => {
+        const { vocab, phraseTokens } = cand;
         const m = phraseTokens.length;
         if (m > n) return;
         for (let i = 0; i <= n - m; i++) {
@@ -4190,9 +4243,57 @@
             for (let k = 0; k < m; k++) {
               assigned[i + k] = rangeInfo;
             }
+            cand.matched = true;
           }
         }
       });
+
+      // Pass 2: fallback for unmatched items (hyphen/space equivalence + safe inflection for curated seg.vocab)
+      const unmatched = candidates.filter(c => !c.matched);
+      if (unmatched.length > 0) {
+        const flatWords = [];
+        normWords.forEach((tok, origIdx) => {
+          if (!tok) return;
+          tok.split('-').filter(Boolean).forEach(part => flatWords.push({ tok: part, origIdx }));
+        });
+
+        unmatched.forEach((cand) => {
+          const { vocab, phraseTokens } = cand;
+          const allowInflection = !vocab.isUserSaved;
+          const flatPhrase = [];
+          phraseTokens.forEach(pt => pt.split('-').filter(Boolean).forEach(p => flatPhrase.push(p)));
+          const fm = flatPhrase.length;
+          if (fm === 0 || fm > flatWords.length) return;
+
+          for (let i = 0; i <= flatWords.length - fm; i++) {
+            let ok = true;
+            for (let k = 0; k < fm; k++) {
+              if (!tokensMatchFlexibly(flatWords[i + k].tok, flatPhrase[k], allowInflection)) {
+                ok = false;
+                break;
+              }
+            }
+            if (!ok) continue;
+            const startOrig = flatWords[i].origIdx;
+            const endOrig = flatWords[i + fm - 1].origIdx;
+            let blocked = false;
+            for (let idx = startOrig; idx <= endOrig; idx++) {
+              if (assigned[idx] !== null) {
+                blocked = true;
+                break;
+              }
+            }
+            if (!blocked) {
+              const rangeInfo = { vocab, start: startOrig, end: endOrig };
+              for (let idx = startOrig; idx <= endOrig; idx++) {
+                assigned[idx] = rangeInfo;
+              }
+              cand.matched = true;
+              break;
+            }
+          }
+        });
+      }
 
       return assigned;
     }
@@ -8185,7 +8286,7 @@
     }
 
     // ==================== PWA Auto-Update & Cache-Bypass Refresh ====================
-    const APP_VERSION = '2026.12.23.34';
+    const APP_VERSION = '2026.12.23.35';
     const STORAGE_APP_VERSION_KEY = 'dual_sub_room_app_version_v1';
     const STORAGE_SESSION_RELOADED_VER_KEY = 'dual_sub_room_session_reloaded_ver_v1';
     let pwaSwRegistration = null;

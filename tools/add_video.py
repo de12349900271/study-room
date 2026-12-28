@@ -15,9 +15,11 @@
 from __future__ import annotations
 
 import argparse
+import html
 import json
 import math
 import os
+import re
 import sys
 import time
 from pathlib import Path
@@ -52,6 +54,291 @@ DEFAULT_GEMINI_MODEL = "gemini-2.5-flash"
 DEFAULT_SPLIT_MINUTES = 10
 DEFAULT_SPLIT_THRESHOLD_MINUTES = 12
 DEFAULT_CHUNK_SIZE = 45
+
+_WHITESPACE_RE = re.compile(r"\s+")
+_EDGE_NON_ALNUM_RE = re.compile(r"^[^a-zA-Z0-9]+|[^a-zA-Z0-9]+$")
+
+# 불규칙 동사/표현 원형↔변화형 매핑 (구동사·숙어 원문 정확 정렬용)
+_IRREGULAR_GROUPS: tuple[tuple[str, ...], ...] = (
+    ("be", "am", "is", "are", "was", "were", "been", "being"),
+    ("begin", "began", "begun", "beginning"),
+    ("break", "broke", "broken", "breaking"),
+    ("bring", "brought", "bringing"),
+    ("build", "built", "building"),
+    ("buy", "bought", "buying"),
+    ("catch", "caught", "catching"),
+    ("choose", "chose", "chosen", "choosing"),
+    ("come", "came", "coming"),
+    ("cut", "cutting"),
+    ("deal", "dealt", "dealing"),
+    ("do", "does", "did", "done", "doing"),
+    ("draw", "drew", "drawn", "drawing"),
+    ("drive", "drove", "driven", "driving"),
+    ("eat", "ate", "eaten", "eating"),
+    ("fall", "fell", "fallen", "falling"),
+    ("feel", "felt", "feeling"),
+    ("fight", "fought", "fighting"),
+    ("find", "found", "finding"),
+    ("fly", "flew", "flown", "flying"),
+    ("forget", "forgot", "forgotten", "forgetting"),
+    ("freeze", "froze", "frozen", "freezing"),
+    ("get", "got", "gotten", "getting"),
+    ("give", "gave", "given", "giving"),
+    ("go", "goes", "went", "gone", "going"),
+    ("grow", "grew", "grown", "growing"),
+    ("have", "has", "had", "having"),
+    ("hear", "heard", "hearing"),
+    ("hide", "hid", "hidden", "hiding"),
+    ("hold", "held", "holding"),
+    ("keep", "kept", "keeping"),
+    ("know", "knew", "known", "knowing"),
+    ("lay", "laid", "laying"),
+    ("lead", "led", "leading"),
+    ("leave", "left", "leaving"),
+    ("lend", "lent", "lending"),
+    ("let", "letting"),
+    ("lie", "lay", "lain", "lying"),
+    ("lose", "lost", "losing"),
+    ("make", "made", "making"),
+    ("mean", "meant", "meaning"),
+    ("meet", "met", "meeting"),
+    ("pay", "paid", "paying"),
+    ("put", "putting"),
+    ("rise", "rose", "risen", "rising"),
+    ("run", "ran", "running"),
+    ("say", "said", "saying"),
+    ("see", "saw", "seen", "seeing"),
+    ("seek", "sought", "seeking"),
+    ("sell", "sold", "selling"),
+    ("send", "sent", "sending"),
+    ("set", "setting"),
+    ("shake", "shook", "shaken", "shaking"),
+    ("shoot", "shot", "shooting"),
+    ("show", "showed", "shown", "showing"),
+    ("shrink", "shrank", "shrunk", "shrinking"),
+    ("shut", "shutting"),
+    ("sing", "sang", "sung", "singing"),
+    ("sink", "sank", "sunk", "sinking"),
+    ("sit", "sat", "sitting"),
+    ("sleep", "slept", "sleeping"),
+    ("slide", "slid", "sliding"),
+    ("speak", "spoke", "spoken", "speaking"),
+    ("spend", "spent", "spending"),
+    ("stand", "stood", "standing"),
+    ("steal", "stole", "stolen", "stealing"),
+    ("stick", "stuck", "sticking"),
+    ("strike", "struck", "striking"),
+    ("swear", "swore", "sworn", "swearing"),
+    ("sweep", "swept", "sweeping"),
+    ("take", "took", "taken", "taking"),
+    ("teach", "taught", "teaching"),
+    ("tear", "tore", "torn", "tearing"),
+    ("tell", "told", "telling"),
+    ("think", "thought", "thinking"),
+    ("throw", "threw", "thrown", "throwing"),
+    ("understand", "understood", "understanding"),
+    ("wake", "woke", "woken", "waking"),
+    ("wear", "wore", "worn", "wearing"),
+    ("win", "won", "winning"),
+    ("withdraw", "withdrew", "withdrawn", "withdrawing"),
+    ("write", "wrote", "written", "writing"),
+)
+_IRREGULAR_LEMMA_MAP: dict[str, str] = {}
+for _grp in _IRREGULAR_GROUPS:
+    _root = _grp[0]
+    for _form in _grp:
+        _IRREGULAR_LEMMA_MAP[_form] = _root
+
+
+def clean_subtitle_text(raw: Any) -> str:
+    """HTML 엔티티(&#39; 등)와 스마트 따옴표·중복 공백을 표준 ASCII 텍스트로 정리합니다."""
+    s = html.unescape(str(raw or ""))
+    s = s.replace("\u2018", "'").replace("\u2019", "'")
+    s = s.replace("\u201c", '"').replace("\u201d", '"')
+    s = s.replace("\u00a0", " ")
+    return _WHITESPACE_RE.sub(" ", s).strip()
+
+
+def normalize_match_token(raw: Any) -> str:
+    """index.html의 normalizeMatchToken()과 동일한 기준으로 단어 토큰을 정규화합니다."""
+    s = clean_subtitle_text(raw).lower()
+    return _EDGE_NON_ALNUM_RE.sub("", s).strip()
+
+
+def _strip_outer_punct(text: str) -> str:
+    return _EDGE_NON_ALNUM_RE.sub("", clean_subtitle_text(text)).strip()
+
+
+def _is_inflection_pair(base: str, form: str) -> bool:
+    if base == form:
+        return True
+    if len(base) < 3 or len(form) < 3:
+        return False
+    # 소유격('s) 허용
+    if form == f"{base}'s" or form == f"{base}s'":
+        return True
+    # 불규칙 동사군 일치
+    r_base = _IRREGULAR_LEMMA_MAP.get(base)
+    r_form = _IRREGULAR_LEMMA_MAP.get(form)
+    if r_base and r_base == r_form:
+        return True
+    # 규칙 활용 (s, es, d, ed, ing, er, est)
+    if form in (f"{base}s", f"{base}es", f"{base}d", f"{base}ed", f"{base}ing", f"{base}er", f"{base}est"):
+        return True
+    if base.endswith("e") and len(base) >= 4:
+        stem = base[:-1]
+        if form in (f"{stem}ing", f"{stem}ed", f"{stem}er", f"{stem}est"):
+            return True
+    if base.endswith("y") and len(base) >= 4 and base[-2] not in "aeiou":
+        stem = base[:-1]
+        if form in (f"{stem}ies", f"{stem}ied", f"{stem}ier", f"{stem}iest"):
+            return True
+    if len(base) >= 3 and base[-1] in "bdfgklmnprtz" and base[-2] in "aeiou":
+        doubled = base + base[-1]
+        if form in (f"{doubled}ing", f"{doubled}ed", f"{doubled}er", f"{doubled}est"):
+            return True
+    return False
+
+
+def _tokens_match_flexible(en_tok: str, vocab_tok: str) -> bool:
+    if not en_tok or not vocab_tok:
+        return False
+    if en_tok == vocab_tok:
+        return True
+    # 하이픈/아포스트로피 단순화 비교
+    if en_tok.replace("-", "") == vocab_tok.replace("-", ""):
+        return True
+    # 1~2글자 기능어(in, on, up, to 등)는 정확 일치만 허용해 오매칭 방지
+    if len(en_tok) < 3 or len(vocab_tok) < 3:
+        return False
+    return _is_inflection_pair(vocab_tok, en_tok) or _is_inflection_pair(en_tok, vocab_tok)
+
+
+def align_vocab_word_to_en(raw_word: Any, en_text: str) -> str:
+    """vocab.word를 해당 문장(en) 안에 실제 존재하는 정확한 연속 토큰 문자열로 정렬합니다.
+
+    index.html의 matchVocabRangesInWords()는 공백 단위 토큰의 정확 일치를 우선하므로,
+    Gemini가 원형("break down")이나 하이픈 변형("state of the art")을 내더라도
+    문장 원문("breaking down", "state-of-the-art") 그대로 맞춰 저장해야 하이라이트가 100% 표시됩니다.
+    """
+    clean_w = clean_subtitle_text(raw_word)
+    clean_en = clean_subtitle_text(en_text)
+    if not clean_w or not clean_en:
+        return ""
+
+    en_tokens = clean_en.split()
+    en_norms = [normalize_match_token(t) for t in en_tokens]
+    n = len(en_tokens)
+    if n == 0:
+        return ""
+
+    phrase_tokens = [normalize_match_token(t) for t in clean_w.split()]
+    phrase_tokens = [t for t in phrase_tokens if t]
+    if not phrase_tokens:
+        return ""
+    m = len(phrase_tokens)
+
+    # Pass 1: 공백 단위 정확 일치 (index.html과 100% 동일)
+    if m <= n:
+        for i in range(n - m + 1):
+            if en_norms[i : i + m] == phrase_tokens:
+                return _strip_outer_punct(" ".join(en_tokens[i : i + m]))
+
+    # Pass 2: 하이픈↔공백 차이 흡수 (예: "state of the art" <-> "state-of-the-art")
+    flat_en: list[tuple[str, int]] = []
+    for idx, tok in enumerate(en_norms):
+        if not tok:
+            continue
+        subparts = [p for p in tok.split("-") if p]
+        for sp in subparts:
+            flat_en.append((sp, idx))
+    flat_phrase: list[str] = []
+    for pt in phrase_tokens:
+        flat_phrase.extend(p for p in pt.split("-") if p)
+
+    if flat_phrase and len(flat_phrase) <= len(flat_en):
+        fm = len(flat_phrase)
+        for i in range(len(flat_en) - fm + 1):
+            if [flat_en[i + k][0] for k in range(fm)] == flat_phrase:
+                start_orig = flat_en[i][1]
+                end_orig = flat_en[i + fm - 1][1]
+                return _strip_outer_punct(" ".join(en_tokens[start_orig : end_orig + 1]))
+
+    # Pass 3: 안전한 굴절형/불규칙 동사 원형 정렬 (예: "work" -> "working", "break down" -> "broke down")
+    if m <= n:
+        for i in range(n - m + 1):
+            if all(_tokens_match_flexible(en_norms[i + k], phrase_tokens[k]) for k in range(m)):
+                return _strip_outer_punct(" ".join(en_tokens[i : i + m]))
+
+    # Pass 4: 하이픈 분해 + 굴절형 정렬
+    if flat_phrase and len(flat_phrase) <= len(flat_en):
+        fm = len(flat_phrase)
+        for i in range(len(flat_en) - fm + 1):
+            if all(_tokens_match_flexible(flat_en[i + k][0], flat_phrase[k]) for k in range(fm)):
+                start_orig = flat_en[i][1]
+                end_orig = flat_en[i + fm - 1][1]
+                return _strip_outer_punct(" ".join(en_tokens[start_orig : end_orig + 1]))
+
+    return ""
+
+
+def normalize_vocab_entries(raw_vocab: Any, en_text: str, *, max_items: int = 4) -> list[dict[str, str]]:
+    """배열 또는 Firebase 객체 맵 형태의 vocab을 기존 영상과 동일한 [{word, meaning, note}]로 정규화합니다."""
+    if isinstance(raw_vocab, dict):
+        items = [
+            v
+            for _, v in sorted(
+                raw_vocab.items(),
+                key=lambda kv: (0, int(kv[0])) if str(kv[0]).isdigit() else (1, str(kv[0])),
+            )
+        ]
+    elif isinstance(raw_vocab, list):
+        items = raw_vocab
+    else:
+        items = []
+
+    result: list[dict[str, str]] = []
+    seen_keys: set[str] = set()
+    for v in items:
+        if not isinstance(v, dict):
+            continue
+        raw_w = (
+            v.get("word")
+            or v.get("expression")
+            or v.get("term")
+            or v.get("phrase")
+            or v.get("idiom")
+            or ""
+        )
+        raw_m = (
+            v.get("meaning")
+            or v.get("ko")
+            or v.get("definition")
+            or v.get("korean")
+            or v.get("translation")
+            or ""
+        )
+        raw_n = (
+            v.get("note")
+            or v.get("explanation")
+            or v.get("usage")
+            or v.get("nuance")
+            or v.get("desc")
+            or ""
+        )
+        m = clean_subtitle_text(raw_m)
+        n = clean_subtitle_text(raw_n)
+        aligned_w = align_vocab_word_to_en(raw_w, en_text)
+        if not aligned_w or not m:
+            continue
+        dedup_key = aligned_w.lower()
+        if dedup_key in seen_keys:
+            continue
+        seen_keys.add(dedup_key)
+        result.append({"word": aligned_w, "meaning": m, "note": n or m})
+        if len(result) >= max_items:
+            break
+    return result
 
 
 # ==================== 1. 긴 영상 자동 분할 (10분 단위) ====================
@@ -210,14 +497,26 @@ Translate EVERY item in the input JSON array below into natural, context-aware p
 
 Strict output requirements:
 1. Return ONLY a valid JSON array with EXACTLY {len(chunk_items)} objects, matching every input `idx` 1:1 in exact order. Zero omissions, zero merges.
-2. Each object MUST have this exact structure:
-   {{"idx": <int>, "ko": "<natural Korean translation>", "vocab": [{{"word": "<exact substring from that item's en>", "meaning": "<short Korean meaning>", "note": "<1-line Korean nuance/usage note>"}}]}}
+2. Each object MUST use ONLY these exact keys:
+   {{"idx": <int>, "ko": "<natural Korean translation>", "vocab": [{{"word": "<EXACT whole word(s) copied verbatim from that item's en>", "meaning": "<short Korean meaning>", "note": "<1-line Korean nuance/usage note>"}}]}}
 3. Handle spoken sentence splits and minor ASR typos gracefully in the Korean translation so it reads smoothly in context.
-4. Put 1-2 genuinely useful words/idioms in `vocab` on roughly 45-60% of lines; use `[]` on short filler lines. Every `vocab[].word` MUST appear verbatim (case-insensitive) inside that item's `en`.
+4. Put 1-2 genuinely useful words/idioms in `vocab` on roughly 45-60% of lines; use `[]` ONLY on short filler lines.
+5. CRITICAL for inline highlighter matching: `vocab[].word` MUST copy the EXACT inflected whole-word span as written in that item's `en` (e.g., if `en` contains "breaking down" or "working", write "breaking down" or "working" — NEVER lemmatize to "break down" or "work", and NEVER extract partial substrings of a word).
 
 Input items:
 {items_json}
 """
+
+
+def _extract_gemini_rows(raw_resp: Any) -> list[dict[str, Any]]:
+    if isinstance(raw_resp, list):
+        return [r for r in raw_resp if isinstance(r, dict)]
+    if isinstance(raw_resp, dict):
+        for key in ("items", "subtitles", "results", "data"):
+            val = raw_resp.get(key)
+            if isinstance(val, list):
+                return [r for r in val if isinstance(r, dict)]
+    raise ValueError("응답이 JSON 배열이 아닙니다.")
 
 
 def translate_subtitles_with_gemini(
@@ -235,7 +534,30 @@ def translate_subtitles_with_gemini(
             "GEMINI_API_KEY가 설정되어 있지 않습니다. tools/.env 파일에 GEMINI_API_KEY를 입력해 주세요."
         )
 
-    total = len(subtitles)
+    # HTML 엔티티/스마트 따옴표를 사전 정리해 원문과 words 토큰을 통일
+    cleaned_subs: list[dict[str, Any]] = []
+    for sub in subtitles:
+        clean_en = clean_subtitle_text(sub.get("en", ""))
+        item: dict[str, Any] = {
+            "time": round(max(0.0, float(sub.get("time", 0.0))), 2),
+            "en": clean_en,
+        }
+        raw_words = sub.get("words")
+        if isinstance(raw_words, list) and raw_words:
+            clean_words = []
+            for w in raw_words:
+                if not isinstance(w, dict):
+                    continue
+                wt = clean_subtitle_text(w.get("word", w.get("text", w.get("w", ""))))
+                if not wt:
+                    continue
+                t_val = round(max(0.0, float(w.get("time", w.get("t", w.get("start", item["time"]))))), 2)
+                clean_words.append({"word": wt, "time": t_val})
+            if clean_words:
+                item["words"] = clean_words
+        cleaned_subs.append(item)
+
+    total = len(cleaned_subs)
     total_chunks = math.ceil(total / chunk_size)
     translated_all: dict[int, dict[str, Any]] = {}
 
@@ -243,10 +565,10 @@ def translate_subtitles_with_gemini(
         start_i = c_idx * chunk_size
         end_i = min(total, start_i + chunk_size)
         chunk_input = [
-            {"idx": i, "time": subtitles[i]["time"], "en": subtitles[i]["en"]}
+            {"idx": i, "time": cleaned_subs[i]["time"], "en": cleaned_subs[i]["en"]}
             for i in range(start_i, end_i)
         ]
-        prev_context = [subtitles[j]["en"] for j in range(max(0, start_i - 2), start_i)]
+        prev_context = [cleaned_subs[j]["en"] for j in range(max(0, start_i - 2), start_i)]
         prompt = _build_translation_prompt(title, chunk_input, prev_context)
 
         print(f"  [Gemini 번역] 청크 {c_idx + 1}/{total_chunks} ({start_i + 1}~{end_i}/{total}문장)...")
@@ -256,31 +578,38 @@ def translate_subtitles_with_gemini(
         for attempt in range(1, max_retries + 1):
             try:
                 raw_resp = _call_gemini_json(prompt, api_key=api_key, model=model)
-                if not isinstance(raw_resp, list):
-                    raise ValueError("응답이 JSON 배열이 아닙니다.")
+                rows = _extract_gemini_rows(raw_resp)
                 by_idx: dict[int, dict[str, Any]] = {}
-                for row in raw_resp:
-                    if not isinstance(row, dict) or "idx" not in row:
+                for row in rows:
+                    if "idx" not in row:
                         continue
                     r_idx = int(row["idx"])
-                    ko_text = str(row.get("ko") or "").strip()
+                    if not (0 <= r_idx < total):
+                        continue
+                    ko_text = clean_subtitle_text(row.get("ko") or row.get("korean") or row.get("translation") or "")
                     if not ko_text:
                         continue
-                    en_lower = subtitles[r_idx]["en"].lower() if 0 <= r_idx < total else ""
-                    clean_vocab = []
-                    for v in row.get("vocab") or []:
-                        if not isinstance(v, dict):
-                            continue
-                        w = str(v.get("word") or "").strip()
-                        m = str(v.get("meaning") or "").strip()
-                        n = str(v.get("note") or "").strip()
-                        if w and m and w.lower() in en_lower:
-                            clean_vocab.append({"word": w, "meaning": m, "note": n or m})
-                    by_idx[r_idx] = {"ko": ko_text, "vocab": clean_vocab[:2]}
+                    raw_vocab = (
+                        row.get("vocab")
+                        if row.get("vocab") is not None
+                        else (row.get("vocabulary") or row.get("expressions") or row.get("keywords") or [])
+                    )
+                    clean_vocab = normalize_vocab_entries(raw_vocab, cleaned_subs[r_idx]["en"], max_items=2)
+                    by_idx[r_idx] = {"ko": ko_text, "vocab": clean_vocab}
 
                 missing = [i for i in range(start_i, end_i) if i not in by_idx]
                 if missing:
                     raise ValueError(f"누락된 문장 인덱스 {len(missing)}개: {missing[:5]}")
+
+                chunk_vocab_count = sum(len(by_idx[i]["vocab"]) for i in range(start_i, end_i))
+                chunk_len = end_i - start_i
+                if chunk_len >= 10 and chunk_vocab_count == 0 and attempt < max_retries:
+                    raise ValueError(
+                        f"청크({chunk_len}문장)에서 유효한 핵심 표현(vocab)이 0개 생성되어 재시도합니다."
+                    )
+                if chunk_len >= 10 and chunk_vocab_count == 0:
+                    print(f"    ⚠️ 경고: 청크 {c_idx + 1}의 유효 vocab이 0개입니다.", file=sys.stderr)
+
                 parsed = [by_idx[i] for i in range(start_i, end_i)]
                 for i in range(start_i, end_i):
                     translated_all[i] = by_idx[i]
@@ -294,9 +623,9 @@ def translate_subtitles_with_gemini(
             raise RuntimeError(f"청크 {c_idx + 1} Gemini 번역 실패: {last_err}")
 
     merged: list[dict[str, Any]] = []
-    for i, sub in enumerate(subtitles):
+    for i, sub in enumerate(cleaned_subs):
         tr = translated_all[i]
-        out_sub = {
+        out_sub: dict[str, Any] = {
             "time": sub["time"],
             "en": sub["en"],
             "ko": tr["ko"],

@@ -12,5 +12,6 @@ worker/.dev.vars
 *service-account*.json
 *firebase-adminsdk*.json
 tools/_dry_run_output/
+tools/_backup_*.json
 .venv/
 tools/.venv/
