@@ -2,7 +2,7 @@
 <html lang="ko" class="dark">
 <head>
   <!-- PWA App Manifest & Icons -->
-  <link rel="manifest" href="./manifest.json?v=2026.12.23.41" />
+  <link rel="manifest" href="./manifest.json?v=2026.12.23.42" />
   <meta name="theme-color" content="#0B0D11" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black" />
@@ -1218,7 +1218,26 @@
       color: #8E99AD;
     }
 
+    /* Strict Right-Panel Tab Exclusivity (prevents lg:block from overriding .hidden on PC >= 1024px) */
+    #scriptPanel.hidden,
+    #scriptPanel[hidden],
+    #scriptControlsBar.hidden,
+    #scriptControlsBar[hidden],
+    #vocabPanel.hidden,
+    #vocabPanel[hidden],
+    body.vocab-tab-active #scriptPanel,
+    body.vocab-tab-active #scriptControlsBar,
+    body:not(.vocab-tab-active) #vocabPanel {
+      display: none !important;
+    }
+    body.vocab-tab-active #vocabPanel {
+      display: block !important;
+    }
+
     @media (min-width: 1024px) {
+      body:not(.vocab-tab-active) #scriptPanel:not(.hidden):not([hidden]) {
+        display: block;
+      }
       #headerPcHomeBtn {
         display: inline-flex !important;
       }
@@ -2334,10 +2353,13 @@
 
         <!-- Tabs & Subtitle Display Controls -->
         <div class="shrink-0 lg-studio-card lg:rounded-2xl px-2.5 py-2 lg:p-3.5 bg-[#0E1117] lg:bg-transparent border-b border-white/[0.07] lg:border-b-0 space-y-2 lg:space-y-3">
-          <div class="flex items-center gap-1.5 p-1 rounded-xl bg-[#0B0D11] border border-white/[0.06]">
+          <div class="flex items-center gap-1.5 p-1 rounded-xl bg-[#0B0D11] border border-white/[0.06]" role="tablist" aria-label="스크립트 및 내 단어장 탭">
             <button
               id="tabScriptBtn"
               type="button"
+              role="tab"
+              aria-selected="true"
+              aria-controls="scriptPanel"
               class="flex-1 py-1.5 lg:py-2 px-2.5 rounded-lg text-[12px] lg:text-[13px] font-semibold bg-[#1E2432] text-inkPrimary shadow-sm transition flex items-center justify-center gap-1.5 border border-white/[0.08]"
             >
               <span>스크립트</span>
@@ -2346,6 +2368,9 @@
             <button
               id="tabVocabBtn"
               type="button"
+              role="tab"
+              aria-selected="false"
+              aria-controls="vocabPanel"
               class="flex-1 py-1.5 lg:py-2 px-2.5 rounded-lg text-[12px] lg:text-[13px] font-semibold text-inkSecondary hover:text-inkPrimary transition flex items-center justify-center gap-1.5 border border-transparent"
             >
               <span>내 단어장</span>
@@ -2428,12 +2453,12 @@
         </div>
 
         <!-- TAB 1: Dual-Subtitle Script Panel -->
-        <div id="scriptPanel" class="flex-1 min-h-0 flex flex-col lg:block lg-studio-card lg:rounded-2xl overflow-hidden">
+        <div id="scriptPanel" class="flex-1 min-h-0 flex flex-col lg-studio-card lg:rounded-2xl overflow-hidden">
           <div id="scriptListContainer" class="flex-1 min-h-0 overflow-y-auto lg:max-h-[calc(100vh-208px)] scroll-smooth px-2.5 py-2.5 lg:p-3 space-y-2 lg:space-y-2.5 pb-16 lg:pb-4"></div>
         </div>
 
         <!-- TAB 2: Current-Video Vocabulary Notebook Panel -->
-        <div id="vocabPanel" class="hidden flex-1 min-h-0 overflow-y-auto lg:overflow-visible lg-studio-card lg:rounded-2xl p-3 lg:p-5 space-y-4 pb-16 lg:pb-5">
+        <div id="vocabPanel" hidden class="hidden flex-1 min-h-0 overflow-y-auto lg:overflow-visible lg-studio-card lg:rounded-2xl p-3 lg:p-5 space-y-4 pb-16 lg:pb-5">
           <div class="space-y-2.5 pb-3 border-b border-white/[0.07]">
             <div class="flex flex-wrap items-center justify-between gap-2">
               <div class="min-w-0">
@@ -3059,6 +3084,8 @@
     const lastAppliedRemoteUpdatedAt = {};
 
     let activeIndex = 0;
+    let activeTab = 'script';
+    let scriptRenderDeferred = false;
     let selectedVocabOverride = null;
     let subtitleMaskMode = 'all';
     let autoScroll = true;
@@ -4393,6 +4420,9 @@
       if (!group) return;
       const targetPart = pickResumePartForGroup(group);
       if (!targetPart) return;
+      if (activeTab !== 'script' && typeof switchToScriptTabFn === 'function') {
+        switchToScriptTabFn();
+      }
       enterPcPlayerView({ pushHistory: true, videoId: targetPart.videoId });
       applyCurrentVideo(targetPart.videoId, {
         persistLocal: true,
@@ -6389,6 +6419,7 @@
     }
 
     function clearKaraokeHighlightsInRow(rowIndex) {
+      if (activeTab !== 'script') return;
       const row = document.querySelector(`.script-row[data-seg-idx="${rowIndex}"]`);
       if (!row) return;
       row.querySelectorAll('.karaoke-word.word-active, .karaoke-word.word-passed').forEach(el => {
@@ -6436,8 +6467,10 @@
       if (!forceUpdate && activeWordIdx === lastActiveWordIndex) return;
       lastActiveWordIndex = activeWordIdx;
 
-      const activeRow = document.querySelector(`.script-row[data-seg-idx="${activeIndex}"]`);
-      applyKaraokeClassesToContainer(activeRow, activeWordIdx);
+      if (activeTab === 'script') {
+        const activeRow = document.querySelector(`.script-row[data-seg-idx="${activeIndex}"]`);
+        applyKaraokeClassesToContainer(activeRow, activeWordIdx);
+      }
       applyKaraokeClassesToContainer(document.getElementById('pinnedEn'), activeWordIdx);
     }
 
@@ -6966,6 +6999,9 @@
     }
 
     function highlightActiveRow(shouldScroll = false) {
+      if (activeTab !== 'script') return;
+      const scriptPanelEl = document.getElementById('scriptPanel');
+      if (!scriptPanelEl || scriptPanelEl.hidden || scriptPanelEl.classList.contains('hidden')) return;
       const listBox = document.getElementById('scriptListContainer');
       document.querySelectorAll('.script-row').forEach((row) => {
         const segIdx = Number(row.dataset.segIdx);
@@ -7523,6 +7559,11 @@
       const mobileToggleCount = document.getElementById('mobileScriptToggleCount');
       if (mobileToggleCount) mobileToggleCount.textContent = `(${subs.length}문장)`;
       updateBookmarkFilterUI();
+      if (activeTab !== 'script') {
+        scriptRenderDeferred = true;
+        return;
+      }
+      scriptRenderDeferred = false;
       const container = document.getElementById('scriptListContainer');
       container.innerHTML = '';
 
@@ -8267,29 +8308,46 @@
       };
 
       const switchToScriptTab = () => {
+        activeTab = 'script';
         tabScriptBtn.className = activeTabCls;
         tabVocabBtn.className = inactiveTabCls;
+        tabScriptBtn.setAttribute('aria-selected', 'true');
+        tabVocabBtn.setAttribute('aria-selected', 'false');
         tabVocabBtn.setAttribute('aria-expanded', 'false');
-        document.body.classList.remove('mobile-vocab-tab-active');
-        scriptPanel.classList.remove('hidden');
-        scriptControlsBar.classList.remove('hidden');
+        document.body.classList.remove('vocab-tab-active', 'mobile-vocab-tab-active');
         vocabPanel.classList.add('hidden');
+        vocabPanel.hidden = true;
+        scriptPanel.classList.remove('hidden');
+        scriptPanel.hidden = false;
+        scriptControlsBar.classList.remove('hidden');
+        scriptControlsBar.hidden = false;
+        if (scriptRenderDeferred) {
+          renderScriptList();
+        }
+        highlightActiveRow(false);
+        updateKaraokeWords(Math.max(0, lastKnownRawTime + syncOffset), true);
       };
 
       const switchToVocabTab = () => {
         // Mobile-only: re-tapping [내 단어장] while already open collapses/closes the vocab panel
-        if (isMobileTabViewport() && document.body.classList.contains('mobile-vocab-tab-active')) {
+        if (isMobileTabViewport() && activeTab === 'vocab') {
           switchToScriptTab();
           applyMobileScriptCollapsed(true);
           return;
         }
+        activeTab = 'vocab';
         tabVocabBtn.className = activeTabCls;
         tabScriptBtn.className = inactiveTabCls;
+        tabVocabBtn.setAttribute('aria-selected', 'true');
+        tabScriptBtn.setAttribute('aria-selected', 'false');
         tabVocabBtn.setAttribute('aria-expanded', 'true');
-        document.body.classList.add('mobile-vocab-tab-active');
-        vocabPanel.classList.remove('hidden');
+        document.body.classList.add('vocab-tab-active', 'mobile-vocab-tab-active');
         scriptPanel.classList.add('hidden');
+        scriptPanel.hidden = true;
         scriptControlsBar.classList.add('hidden');
+        scriptControlsBar.hidden = true;
+        vocabPanel.classList.remove('hidden');
+        vocabPanel.hidden = false;
         updateSavedVocabBadge();
         renderSavedVocabList();
       };
@@ -10628,7 +10686,7 @@
     }
 
     // ==================== PWA Auto-Update & Cache-Bypass Refresh ====================
-    const APP_VERSION = '2026.12.23.41';
+    const APP_VERSION = '2026.12.23.42';
     const STORAGE_APP_VERSION_KEY = 'dual_sub_room_app_version_v1';
     const STORAGE_SESSION_RELOADED_VER_KEY = 'dual_sub_room_session_reloaded_ver_v1';
     let pwaSwRegistration = null;
