@@ -2,7 +2,7 @@
 <html lang="ko" class="dark">
 <head>
   <!-- PWA App Manifest & Icons -->
-  <link rel="manifest" href="./manifest.json?v=2026.12.23.37" />
+  <link rel="manifest" href="./manifest.json?v=2026.12.23.38" />
   <meta name="theme-color" content="#0B0D11" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black" />
@@ -982,12 +982,157 @@
       display: none !important;
     }
 
+    /* Category Manager Modal & Card Popover (explicit semantic CSS independent of purged utilities) */
+    #categoryManagerModal {
+      position: fixed;
+      inset: 0;
+      z-index: 95;
+      background: rgba(0, 0, 0, 0.76);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      padding: 16px;
+      align-items: center;
+      justify-content: center;
+    }
+    #categoryManagerModal.is-open {
+      display: flex !important;
+    }
+    .cat-modal-box {
+      width: 100%;
+      max-width: 480px;
+      max-height: 86vh;
+      display: flex;
+      flex-direction: column;
+      background: #141822;
+      border: 1px solid rgba(255, 255, 255, 0.13);
+      border-radius: 18px;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.78);
+      overflow: hidden;
+    }
+    .cat-modal-header {
+      padding: 16px 20px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      background: #181D29;
+    }
+    .cat-modal-body {
+      padding: 16px 20px 20px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+    .cat-icon-picker {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+    .cat-icon-opt {
+      width: 32px;
+      height: 32px;
+      border-radius: 8px;
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      background: #0D1017;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 15px;
+      cursor: pointer;
+      transition: all 0.14s ease;
+    }
+    .cat-icon-opt:hover {
+      border-color: rgba(245, 196, 81, 0.45);
+      background: #1B2130;
+    }
+    .cat-icon-opt.is-selected {
+      border-color: #F5C451;
+      background: rgba(245, 196, 81, 0.18);
+      box-shadow: 0 0 0 1px rgba(245, 196, 81, 0.3);
+    }
+    .cat-row-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 8px 10px;
+      border-radius: 11px;
+      background: #0D1017;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+    }
+    .cat-row-input {
+      flex: 1 1 auto;
+      min-width: 0;
+      padding: 5px 9px;
+      border-radius: 7px;
+      background: #161B26;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      color: #F3F5F8;
+      font-size: 13px;
+      font-weight: 600;
+      outline: none;
+    }
+    .cat-row-input:focus {
+      border-color: rgba(245, 196, 81, 0.6);
+    }
+
+    #pcCardCategoryPopover {
+      position: fixed;
+      z-index: 98;
+      min-width: 196px;
+      max-width: 240px;
+      background: #181C26;
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      border-radius: 12px;
+      box-shadow: 0 16px 38px rgba(0, 0, 0, 0.72);
+      padding: 6px;
+      display: none;
+      flex-direction: column;
+      gap: 2px;
+    }
+    #pcCardCategoryPopover.is-open {
+      display: flex !important;
+    }
+    .pc-cat-pop-item {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 7px 10px;
+      border-radius: 8px;
+      font-size: 12.5px;
+      font-weight: 600;
+      color: #D7DFEC;
+      background: transparent;
+      border: none;
+      text-align: left;
+      cursor: pointer;
+      transition: background-color 0.13s ease, color 0.13s ease;
+    }
+    .pc-cat-pop-item:hover {
+      background: rgba(255, 255, 255, 0.09);
+      color: #FFFFFF;
+    }
+    .pc-cat-pop-item.is-current {
+      background: rgba(245, 196, 81, 0.15);
+      color: #F8D97B;
+    }
+
     @media (min-width: 1024px) {
       #headerPcHomeBtn {
         display: inline-flex !important;
       }
       body.pc-home-mode #pcYouTubeHomeShell {
         display: flex !important;
+        flex-direction: row !important;
+        align-items: flex-start !important;
+        width: 100% !important;
+        max-width: 1760px !important;
+        margin: 0 auto !important;
+        min-height: calc(100vh - 62px);
       }
       body.pc-home-mode #studyWorkspaceMain,
       body.pc-home-mode #floatingOpenScriptBtn,
@@ -999,54 +1144,176 @@
         border-color: rgba(245, 196, 81, 0.42);
         color: #F8D97B;
       }
+
+      /* Left Fixed Sidebar (236px, never compressed/clipped) */
       #pcHomeSidebar {
-        width: 232px;
-        flex: 0 0 232px;
-        position: sticky;
-        top: 62px;
-        height: calc(100vh - 62px);
-        overflow-y: auto;
-        border-right: 1px solid rgba(255, 255, 255, 0.07);
-        background: rgba(11, 13, 17, 0.88);
+        width: 236px !important;
+        min-width: 236px !important;
+        max-width: 236px !important;
+        flex: 0 0 236px !important;
+        position: sticky !important;
+        top: 62px !important;
+        height: calc(100vh - 62px) !important;
+        overflow-y: auto !important;
+        overflow-x: hidden !important;
+        padding: 14px 12px 24px 12px !important;
+        border-right: 1px solid rgba(255, 255, 255, 0.075);
+        background: rgba(11, 13, 17, 0.92);
+        display: flex !important;
+        flex-direction: column !important;
+        gap: 14px !important;
+        box-sizing: border-box !important;
       }
-      .pc-sidebar-item {
-        width: 100%;
+      .pc-sidebar-nav {
+        display: flex;
+        flex-direction: column;
+        gap: 3px;
+      }
+      .pc-sidebar-divider {
+        height: 1px;
+        background: rgba(255, 255, 255, 0.075);
+        margin: 2px 4px;
+      }
+      .pc-sidebar-cat-header {
         display: flex;
         align-items: center;
         justify-content: space-between;
-        gap: 10px;
-        padding: 9px 12px;
-        border-radius: 11px;
-        font-size: 13px;
-        font-weight: 600;
-        color: #A4AEC0;
+        gap: 6px;
+        padding: 0 6px 4px 10px;
+      }
+      .pc-sidebar-manage-btn {
+        padding: 3px 8px;
+        border-radius: 7px;
+        background: rgba(245, 196, 81, 0.12);
+        border: 1px solid rgba(245, 196, 81, 0.3);
+        color: #F8D97B;
+        font-size: 11px;
+        font-weight: 700;
+        white-space: nowrap;
+        cursor: pointer;
+        transition: background-color 0.14s ease;
+      }
+      .pc-sidebar-manage-btn:hover {
+        background: rgba(245, 196, 81, 0.24);
+      }
+      .pc-sidebar-item {
+        width: 100% !important;
+        display: flex !important;
+        align-items: center !important;
+        justify-content: space-between !important;
+        gap: 8px !important;
+        padding: 8px 11px !important;
+        border-radius: 10px !important;
+        font-size: 13px !important;
+        font-weight: 600 !important;
+        color: #B2BDD0;
         transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
         border: 1px solid transparent;
         text-align: left;
+        white-space: nowrap;
+        box-sizing: border-box;
       }
       .pc-sidebar-item:hover {
-        background: rgba(255, 255, 255, 0.06);
+        background: rgba(255, 255, 255, 0.065);
         color: #F3F5F8;
       }
       .pc-sidebar-item.is-active {
         background: rgba(245, 196, 81, 0.14);
-        border-color: rgba(245, 196, 81, 0.3);
+        border-color: rgba(245, 196, 81, 0.32);
         color: #F8D97B;
+      }
+      .pc-sidebar-label {
+        display: inline-flex;
+        align-items: center;
+        gap: 9px;
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      .pc-sidebar-badge {
+        flex-shrink: 0;
+        font-family: 'JetBrains Mono', ui-monospace, monospace;
+        font-size: 11px;
+        font-weight: 600;
+        padding: 1px 7px;
+        border-radius: 999px;
+        background: rgba(255, 255, 255, 0.06);
+        color: #8D99AE;
+      }
+      .pc-sidebar-item.is-active .pc-sidebar-badge {
+        background: rgba(245, 196, 81, 0.18);
+        color: #F8D97B;
+      }
+
+      /* Right Main YouTube Feed Area */
+      #pcHomeFeedMain {
+        flex: 1 1 0% !important;
+        min-width: 0 !important;
+        padding: 0 28px 44px 28px !important;
+        display: flex !important;
+        flex-direction: column !important;
+        gap: 22px !important;
+        box-sizing: border-box !important;
+      }
+      #pcHomeTopBar {
+        position: sticky;
+        top: 62px;
+        z-index: 20;
+        margin: 0 -28px;
+        padding: 11px 28px;
+        background: rgba(11, 13, 17, 0.94);
+        backdrop-filter: blur(18px);
+        -webkit-backdrop-filter: blur(18px);
+        border-bottom: 1px solid rgba(255, 255, 255, 0.065);
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 16px;
+      }
+      #pcHomeChipBar {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        overflow-x: auto;
+        flex: 1 1 auto;
+        min-width: 0;
+        padding-bottom: 2px;
+      }
+      #pcHomeSearchWrap {
+        position: relative;
+        width: 248px;
+        flex: 0 0 248px;
+      }
+      #pcHomeSearchInput {
+        width: 100%;
+        padding: 7px 12px 7px 32px;
+        border-radius: 10px;
+        background: #141821;
+        border: 1px solid rgba(255, 255, 255, 0.11);
+        color: #F3F5F8;
+        font-size: 12.5px;
+        outline: none;
+      }
+      #pcHomeSearchInput:focus {
+        border-color: rgba(245, 196, 81, 0.5);
+        box-shadow: 0 0 0 2px rgba(245, 196, 81, 0.16);
       }
       .pc-chip-btn {
         flex-shrink: 0;
-        padding: 6px 14px;
-        border-radius: 10px;
+        padding: 6px 13px;
+        border-radius: 9px;
         font-size: 12.5px;
         font-weight: 600;
-        background: rgba(255, 255, 255, 0.06);
-        border: 1px solid rgba(255, 255, 255, 0.08);
+        background: rgba(255, 255, 255, 0.065);
+        border: 1px solid rgba(255, 255, 255, 0.085);
         color: #C7D0E0;
         transition: all 0.15s ease;
         white-space: nowrap;
+        cursor: pointer;
       }
       .pc-chip-btn:hover {
-        background: rgba(255, 255, 255, 0.12);
+        background: rgba(255, 255, 255, 0.13);
         color: #FFFFFF;
       }
       .pc-chip-btn.is-active {
@@ -1055,25 +1322,217 @@
         color: #0B0D11;
         font-weight: 800;
       }
+
+      /* Section Headers */
+      .pc-feed-section {
+        display: flex;
+        flex-direction: column;
+        gap: 14px;
+      }
+      .pc-feed-section.hidden {
+        display: none !important;
+      }
+      .pc-feed-section-header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+      }
+      .pc-feed-section-title-group {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+      }
+      .pc-feed-section-icon {
+        width: 32px;
+        height: 32px;
+        border-radius: 10px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 15px;
+        flex-shrink: 0;
+      }
+
+      /* SECTION 1: Regular Videos Multi-Column Grid (3~4 columns on PC, never full-width!) */
+      #pcHomeVideosGrid {
+        display: grid !important;
+        grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)) !important;
+        gap: 18px !important;
+        width: 100% !important;
+      }
+      @media (min-width: 1500px) {
+        #pcHomeVideosGrid {
+          grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+        }
+      }
       .pc-yt-card {
-        background: linear-gradient(180deg, rgba(24, 29, 39, 0.92) 0%, rgba(16, 19, 26, 0.96) 100%);
-        border: 1px solid rgba(255, 255, 255, 0.075);
+        display: flex !important;
+        flex-direction: column !important;
+        min-width: 0 !important;
+        width: 100% !important;
+        border-radius: 14px;
+        overflow: hidden;
+        cursor: pointer;
+        background: linear-gradient(180deg, rgba(24, 29, 39, 0.94) 0%, rgba(15, 18, 25, 0.98) 100%);
+        border: 1px solid rgba(255, 255, 255, 0.08);
         transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.18s ease, box-shadow 0.18s ease;
       }
       .pc-yt-card:hover {
         transform: translateY(-3px);
-        border-color: rgba(245, 196, 81, 0.38);
-        box-shadow: 0 18px 34px -18px rgba(0, 0, 0, 0.92), 0 0 0 1px rgba(245, 196, 81, 0.12);
+        border-color: rgba(245, 196, 81, 0.42);
+        box-shadow: 0 16px 32px -18px rgba(0, 0, 0, 0.92), 0 0 0 1px rgba(245, 196, 81, 0.12);
+      }
+      .pc-yt-thumb-wrap {
+        position: relative;
+        width: 100%;
+        aspect-ratio: 16 / 9;
+        overflow: hidden;
+        background: #000000;
+        flex-shrink: 0;
+      }
+      .pc-yt-thumb-img {
+        width: 100% !important;
+        height: 100% !important;
+        object-fit: cover !important;
+        display: block !important;
+        transition: transform 0.3s ease;
+      }
+      .pc-yt-card:hover .pc-yt-thumb-img {
+        transform: scale(1.04);
+      }
+      .pc-yt-thumb-grad {
+        position: absolute;
+        inset: 0;
+        background: linear-gradient(180deg, rgba(0,0,0,0.22) 0%, rgba(0,0,0,0) 45%, rgba(0,0,0,0.72) 100%);
+        pointer-events: none;
+      }
+      .pc-yt-card-body {
+        padding: 11px 13px 12px;
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+        gap: 9px;
+        flex: 1 1 auto;
+        min-width: 0;
+      }
+      .pc-yt-card-title {
+        font-size: 13.5px;
+        font-weight: 700;
+        line-height: 1.38;
+        color: #F3F5F8;
+        overflow: hidden;
+        display: -webkit-box;
+        -webkit-box-orient: vertical;
+        -webkit-line-clamp: 2;
+        transition: color 0.15s ease;
+      }
+      .pc-yt-card:hover .pc-yt-card-title {
+        color: #F8D97B;
+      }
+      .pc-card-cat-btn {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        padding: 2px 8px;
+        border-radius: 6px;
+        font-size: 11px;
+        font-weight: 700;
+        border: 1px solid rgba(255, 255, 255, 0.13);
+        background: rgba(255, 255, 255, 0.06);
+        color: #D7DFEC;
+        cursor: pointer;
+        transition: all 0.14s ease;
+        white-space: nowrap;
+      }
+      .pc-card-cat-btn:hover {
+        border-color: rgba(245, 196, 81, 0.5);
+        color: #F8D97B;
+        background: rgba(245, 196, 81, 0.14);
+      }
+      .pc-card-menu-btn {
+        width: 24px;
+        height: 24px;
+        border-radius: 6px;
+        border: 1px solid rgba(255, 255, 255, 0.08);
+        background: rgba(255, 255, 255, 0.04);
+        color: #94A0B4;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 13px;
+        font-weight: 700;
+        cursor: pointer;
+        flex-shrink: 0;
+        transition: all 0.14s ease;
+      }
+      .pc-card-menu-btn:hover {
+        background: rgba(255, 255, 255, 0.12);
+        color: #F8D97B;
+        border-color: rgba(245, 196, 81, 0.35);
+      }
+
+      /* SECTION 2: Shorts Vertical 9:16 Row (5~6 cards across on PC!) */
+      #pcHomeShortsSection {
+        padding-top: 16px;
+        border-top: 1px solid rgba(255, 255, 255, 0.075);
+      }
+      #pcHomeShortsSection.no-top-border {
+        padding-top: 0;
+        border-top: none;
+      }
+      #pcHomeShortsRail.is-rail {
+        display: grid !important;
+        grid-auto-flow: column !important;
+        grid-auto-columns: minmax(172px, 194px) !important;
+        gap: 14px !important;
+        overflow-x: auto !important;
+        padding-bottom: 10px !important;
+      }
+      #pcHomeShortsRail.is-grid {
+        display: grid !important;
+        grid-template-columns: repeat(auto-fill, minmax(178px, 1fr)) !important;
+        gap: 16px !important;
+        padding-bottom: 16px !important;
       }
       .pc-short-card {
+        display: flex !important;
+        flex-direction: column !important;
+        min-width: 0 !important;
+        border-radius: 14px;
+        overflow: hidden;
+        cursor: pointer;
         background: #121620;
-        border: 1px solid rgba(255, 255, 255, 0.085);
+        border: 1px solid rgba(255, 255, 255, 0.09);
         transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.18s ease, box-shadow 0.18s ease;
       }
       .pc-short-card:hover {
         transform: translateY(-3px);
         border-color: rgba(245, 196, 81, 0.45);
-        box-shadow: 0 18px 32px -16px rgba(0, 0, 0, 0.95);
+        box-shadow: 0 16px 30px -16px rgba(0, 0, 0, 0.95);
+      }
+      .pc-short-thumb-wrap {
+        position: relative;
+        width: 100%;
+        aspect-ratio: 9 / 16;
+        overflow: hidden;
+        background: #000000;
+      }
+      .pc-short-thumb-img {
+        width: 100% !important;
+        height: 100% !important;
+        object-fit: cover !important;
+        display: block !important;
+        transition: transform 0.3s ease;
+      }
+      .pc-short-card:hover .pc-short-thumb-img {
+        transform: scale(1.05);
+      }
+      .pc-short-overlay {
+        position: absolute;
+        inset: 0;
+        background: linear-gradient(180deg, rgba(0,0,0,0.34) 0%, rgba(0,0,0,0.08) 42%, rgba(0,0,0,0.92) 100%);
+        pointer-events: none;
       }
       #pcHomeShortsRail::-webkit-scrollbar {
         height: 7px;
@@ -1083,11 +1542,11 @@
         border-radius: 999px;
       }
       #pcHomeShortsRail::-webkit-scrollbar-thumb {
-        background: rgba(255, 255, 255, 0.16);
+        background: rgba(255, 255, 255, 0.18);
         border-radius: 999px;
       }
       #pcHomeShortsRail::-webkit-scrollbar-thumb:hover {
-        background: rgba(245, 196, 81, 0.45);
+        background: rgba(245, 196, 81, 0.5);
       }
     }
   </style>
@@ -1340,113 +1799,144 @@
   </button>
 
   <!-- ==================== PC-ONLY (>= 1024px) YouTube Desktop Home Shell ==================== -->
-  <div id="pcYouTubeHomeShell" class="flex-1 w-full max-w-[1720px] mx-auto">
-    <!-- Left Fixed Sidebar -->
-    <aside id="pcHomeSidebar" class="p-3.5 space-y-5 shrink-0">
+  <div id="pcYouTubeHomeShell">
+    <!-- Left Fixed Sidebar (236px) -->
+    <aside id="pcHomeSidebar">
       <!-- Primary Navigation -->
-      <nav aria-label="메인 탐색" class="space-y-1">
+      <nav aria-label="메인 탐색" class="pc-sidebar-nav">
         <button type="button" data-pc-nav="home" class="pc-sidebar-item is-active">
-          <span class="inline-flex items-center gap-2.5"><span>🏠</span><span>홈</span></span>
+          <span class="pc-sidebar-label"><span>🏠</span><span>홈</span></span>
         </button>
         <button type="button" data-pc-nav="shorts" class="pc-sidebar-item">
-          <span class="inline-flex items-center gap-2.5"><span>⚡</span><span>쇼츠</span></span>
-          <span id="pcSidebarShortsCount" class="text-[11px] font-mono text-inkMuted">0</span>
+          <span class="pc-sidebar-label"><span>⚡</span><span>쇼츠</span></span>
+          <span id="pcSidebarShortsCount" class="pc-sidebar-badge">0</span>
         </button>
         <button type="button" data-pc-nav="videos" class="pc-sidebar-item">
-          <span class="inline-flex items-center gap-2.5"><span>🎬</span><span>영상</span></span>
-          <span id="pcSidebarVideosCount" class="text-[11px] font-mono text-inkMuted">0</span>
+          <span class="pc-sidebar-label"><span>🎬</span><span>영상</span></span>
+          <span id="pcSidebarVideosCount" class="pc-sidebar-badge">0</span>
         </button>
         <a href="./vocab.html" class="pc-sidebar-item">
-          <span class="inline-flex items-center gap-2.5"><span>🗂️</span><span>단어장</span></span>
-          <span id="pcSidebarVocabCount" class="text-[11px] font-mono px-1.5 py-0.5 rounded-full bg-gold/15 text-[#F8D97B]">0</span>
+          <span class="pc-sidebar-label"><span>🗂️</span><span>단어장</span></span>
+          <span id="pcSidebarVocabCount" class="pc-sidebar-badge" style="background: rgba(245,196,81,0.16); color: #F8D97B;">0</span>
         </a>
       </nav>
 
-      <!-- Divider -->
-      <div class="border-t border-white/[0.07]"></div>
+      <div class="pc-sidebar-divider"></div>
 
-      <!-- Category Subscriptions List -->
-      <div class="space-y-1.5">
-        <div class="px-3 flex items-center justify-between">
-          <span class="text-[11px] font-bold uppercase tracking-wider text-inkMuted">분류</span>
-          <span id="pcSidebarTotalVideosHint" class="text-[10.5px] font-mono text-inkMuted">0편</span>
+      <!-- Category List (with + 분류 관리 button) -->
+      <div class="pc-sidebar-nav">
+        <div class="pc-sidebar-cat-header">
+          <span style="font-size: 11px; font-weight: 800; letter-spacing: 0.05em; color: #7C879C;">분류</span>
+          <button id="openCategoryManagerBtn" type="button" class="pc-sidebar-manage-btn" title="분류 추가·수정·삭제">+ 분류 관리</button>
         </div>
-        <div id="pcSidebarCategoryList" class="space-y-1"></div>
+        <div id="pcSidebarCategoryList" class="pc-sidebar-nav"></div>
       </div>
 
-      <!-- Divider & Resume Last Video Shortcut -->
-      <div class="border-t border-white/[0.07] pt-3 space-y-2">
-        <button
-          id="pcSidebarResumeBtn"
-          type="button"
-          class="w-full px-3 py-2.5 rounded-xl bg-white/[0.05] hover:bg-white/[0.1] border border-white/[0.09] text-left space-y-0.5 transition group"
-        >
-          <div class="text-[11px] font-bold text-gold flex items-center justify-between">
-            <span>▶ 이어서 공부하기</span>
-            <span class="text-inkMuted group-hover:text-gold transition">→</span>
-          </div>
-          <p id="pcSidebarResumeTitle" class="text-[11.5px] text-inkSecondary truncate">현재 선택된 영상 열기</p>
-        </button>
-      </div>
+      <div class="pc-sidebar-divider"></div>
+
+      <!-- Resume Last Video Shortcut -->
+      <button
+        id="pcSidebarResumeBtn"
+        type="button"
+        style="width:100%; padding:10px 12px; border-radius:11px; background:rgba(255,255,255,0.045); border:1px solid rgba(255,255,255,0.09); text-align:left; cursor:pointer; display:flex; flex-direction:column; gap:3px;"
+      >
+        <div style="display:flex; align-items:center; justify-content:space-between; font-size:11.5px; font-weight:700; color:#F5C451;">
+          <span>▶ 이어서 공부하기</span>
+          <span style="color:#8D99AE;">→</span>
+        </div>
+        <p id="pcSidebarResumeTitle" style="font-size:11.5px; color:#A4AEC0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">현재 선택된 영상 열기</p>
+      </button>
     </aside>
 
     <!-- Right Main YouTube Feed Area -->
-    <div id="pcHomeFeedMain" class="flex-1 min-w-0 px-7 py-5 space-y-7">
-      <!-- Top Filter Chip Bar + Search -->
-      <div class="sticky top-[62px] z-20 -mx-7 px-7 py-3 bg-[#0B0D11]/92 backdrop-blur-xl border-b border-white/[0.06] flex items-center justify-between gap-4">
-        <div id="pcHomeChipBar" class="flex items-center gap-2 overflow-x-auto pb-0.5"></div>
-        <div class="relative w-64 shrink-0">
-          <span class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-inkMuted text-xs">🔍</span>
-          <input
-            id="pcHomeSearchInput"
-            type="text"
-            placeholder="영상 제목 검색..."
-            class="w-full pl-8 pr-3 py-1.5 rounded-xl bg-[#141821] border border-white/[0.1] text-xs text-inkPrimary placeholder:text-inkMuted focus:outline-none focus:ring-2 focus:ring-gold/30 focus:border-gold/45"
-          />
+    <div id="pcHomeFeedMain">
+      <!-- Top Sticky Filter Chip Bar + Search -->
+      <div id="pcHomeTopBar">
+        <div id="pcHomeChipBar"></div>
+        <div id="pcHomeSearchWrap">
+          <span style="pointer-events:none; position:absolute; left:10px; top:50%; transform:translateY(-50%); font-size:12px; color:#687387;">🔍</span>
+          <input id="pcHomeSearchInput" type="text" placeholder="영상 제목 검색..." />
         </div>
       </div>
 
-      <!-- SECTION 1 (TOP): Regular Videos (16:9 Grid, Newest First) -->
-      <section id="pcHomeVideosSection" class="space-y-4">
-        <div class="flex items-center justify-between gap-3">
-          <div class="flex items-center gap-2.5">
-            <span class="w-8 h-8 rounded-xl bg-gold/15 border border-gold/30 flex items-center justify-center text-sm">🎬</span>
+      <!-- SECTION 1 (TOP): Regular Videos (16:9 Multi-Column Grid, Newest First) -->
+      <section id="pcHomeVideosSection" class="pc-feed-section">
+        <div class="pc-feed-section-header">
+          <div class="pc-feed-section-title-group">
+            <span class="pc-feed-section-icon" style="background:rgba(245,196,81,0.15); border:1px solid rgba(245,196,81,0.3);">🎬</span>
             <div>
-              <h2 id="pcHomeVideosHeading" class="text-base font-extrabold tracking-tight text-inkPrimary flex items-center gap-2">
+              <h2 id="pcHomeVideosHeading" style="font-size:16px; font-weight:800; color:#F3F5F8; display:flex; align-items:center; gap:8px;">
                 <span>영상</span>
-                <span id="pcHomeVideosCountBadge" class="text-xs font-mono font-bold px-2 py-0.5 rounded-full bg-white/[0.06] text-gold border border-white/[0.08]">0</span>
+                <span id="pcHomeVideosCountBadge" style="font-family:'JetBrains Mono',monospace; font-size:11.5px; font-weight:700; padding:1px 8px; border-radius:999px; background:rgba(255,255,255,0.07); color:#F5C451; border:1px solid rgba(255,255,255,0.09);">0</span>
               </h2>
-              <p class="text-[11.5px] text-inkMuted">최근 추가한 순서 · 분할 파트는 1개 카드로 통합 표시</p>
+              <p style="font-size:11.5px; color:#7C879C; margin-top:1px;">최근 추가순 · 분할 파트 1장 통합 · 카드 배지나 ⋮로 분류 변경 가능</p>
             </div>
           </div>
-          <span id="pcHomeActiveFilterTag" class="hidden px-2.5 py-1 rounded-lg bg-gold/12 border border-gold/25 text-[11.5px] font-bold text-[#F8D97B]"></span>
+          <span id="pcHomeActiveFilterTag" class="hidden" style="padding:4px 10px; border-radius:8px; background:rgba(245,196,81,0.13); border:1px solid rgba(245,196,81,0.3); font-size:11.5px; font-weight:700; color:#F8D97B;"></span>
         </div>
-        <div id="pcHomeVideosGrid" class="grid grid-cols-3 2xl:grid-cols-4 gap-5"></div>
+        <div id="pcHomeVideosGrid"></div>
       </section>
 
-      <!-- SECTION 2 (BELOW VIDEOS): Shorts (9:16 Vertical Cards, Newest First) -->
-      <section id="pcHomeShortsSection" class="space-y-4 pt-3 border-t border-white/[0.07]">
-        <div class="flex items-center justify-between gap-3">
-          <div class="flex items-center gap-2.5">
-            <span class="w-8 h-8 rounded-xl bg-roseStudio/15 border border-roseStudio/30 flex items-center justify-center text-sm">⚡</span>
+      <!-- SECTION 2 (BELOW VIDEOS): Shorts (9:16 Vertical Cards, 5~6 across, Newest First) -->
+      <section id="pcHomeShortsSection" class="pc-feed-section">
+        <div class="pc-feed-section-header">
+          <div class="pc-feed-section-title-group">
+            <span class="pc-feed-section-icon" style="background:rgba(251,113,133,0.15); border:1px solid rgba(251,113,133,0.3);">⚡</span>
             <div>
-              <h2 class="text-base font-extrabold tracking-tight text-inkPrimary flex items-center gap-2">
+              <h2 style="font-size:16px; font-weight:800; color:#F3F5F8; display:flex; align-items:center; gap:8px;">
                 <span>Shorts</span>
-                <span id="pcHomeShortsCountBadge" class="text-xs font-mono font-bold px-2 py-0.5 rounded-full bg-white/[0.06] text-roseStudio border border-white/[0.08]">0</span>
+                <span id="pcHomeShortsCountBadge" style="font-family:'JetBrains Mono',monospace; font-size:11.5px; font-weight:700; padding:1px 8px; border-radius:999px; background:rgba(255,255,255,0.07); color:#FB7185; border:1px solid rgba(255,255,255,0.09);">0</span>
               </h2>
-              <p class="text-[11.5px] text-inkMuted">짧은 영어 클립 · 최근 추가순</p>
+              <p style="font-size:11.5px; color:#7C879C; margin-top:1px;">짧은 영어 클립 (70초 이하 · Shorts URL) · 최근 추가순</p>
             </div>
           </div>
           <button
             id="pcHomeShortsViewAllBtn"
             type="button"
-            class="px-3 py-1.5 rounded-lg bg-white/[0.05] hover:bg-white/[0.1] border border-white/[0.08] text-xs font-semibold text-inkSecondary hover:text-inkPrimary transition"
+            style="padding:6px 12px; border-radius:8px; background:rgba(255,255,255,0.06); border:1px solid rgba(255,255,255,0.1); font-size:12px; font-weight:600; color:#C7D0E0; cursor:pointer;"
           >
             쇼츠만 모아보기 →
           </button>
         </div>
-        <div id="pcHomeShortsRail" class="flex gap-4 overflow-x-auto pb-3"></div>
+        <div id="pcHomeShortsRail" class="is-rail"></div>
       </section>
+    </div>
+  </div>
+
+  <!-- Quick Floating Popover for Changing a Video Card's Category (⋮ / Category Badge) -->
+  <div id="pcCardCategoryPopover" role="menu" aria-label="영상 분류 변경"></div>
+
+  <!-- Custom Category Manager Modal (+ 분류 관리, synced to Firebase studyRoom/categories) -->
+  <div id="categoryManagerModal" class="hidden" role="dialog" aria-modal="true" aria-labelledby="catModalTitle">
+    <div class="cat-modal-box">
+      <div class="cat-modal-header">
+        <div>
+          <h3 id="catModalTitle" style="font-size:15px; font-weight:800; color:#F3F5F8;">🏷️ 분류(카테고리) 관리</h3>
+          <p style="font-size:11.5px; color:#8D99AE; margin-top:2px;">새 분류 추가·수정·삭제 시 Firebase에 자동 동기화됩니다.</p>
+        </div>
+        <button id="closeCategoryManagerBtn" type="button" style="width:30px; height:30px; border-radius:8px; background:rgba(255,255,255,0.07); color:#C7D0E0; font-size:14px; font-weight:700; cursor:pointer;">✕</button>
+      </div>
+      <div class="cat-modal-body">
+        <!-- Add New Category Form -->
+        <div style="padding:12px; border-radius:12px; background:#0D1017; border:1px solid rgba(255,255,255,0.09); display:flex; flex-direction:column; gap:10px;">
+          <span style="font-size:12px; font-weight:700; color:#F8D97B;">+ 새 분류 추가</span>
+          <div id="catNewIconPicker" class="cat-icon-picker"></div>
+          <div style="display:flex; gap:8px; align-items:center;">
+            <input id="catNewIconInput" type="text" value="🏷️" maxlength="4" aria-label="분류 아이콘" style="width:46px; text-align:center; padding:7px 4px; border-radius:9px; background:#161B26; border:1px solid rgba(255,255,255,0.12); color:#F3F5F8; font-size:15px; outline:none;" />
+            <input id="catNewNameInput" type="text" maxlength="20" placeholder="분류 이름 (예: 의학, 심리학, 인터뷰)" style="flex:1 1 auto; min-width:0; padding:7px 11px; border-radius:9px; background:#161B26; border:1px solid rgba(255,255,255,0.12); color:#F3F5F8; font-size:13px; outline:none;" />
+            <button id="catAddSubmitBtn" type="button" style="flex-shrink:0; padding:7px 14px; border-radius:9px; background:#F5C451; color:#0B0D11; font-size:12.5px; font-weight:800; cursor:pointer;">추가</button>
+          </div>
+        </div>
+
+        <!-- Existing Categories List -->
+        <div style="display:flex; flex-direction:column; gap:8px;">
+          <div style="display:flex; align-items:center; justify-content:space-between;">
+            <span style="font-size:12px; font-weight:700; color:#A4AEC0;">현재 분류 목록</span>
+            <span style="font-size:11px; color:#687387;">이름 수정 후 '저장' 클릭</span>
+          </div>
+          <div id="catManagerList" style="display:flex; flex-direction:column; gap:7px;"></div>
+        </div>
+      </div>
     </div>
   </div>
 
@@ -3444,16 +3934,16 @@
       });
     }
 
-    // ==================== PC-ONLY (>= 1024px) YouTube Desktop Home Controller ====================
-    const VIDEO_CATEGORIES = ['AI', '과학', '생물학', '연예가십', '기타'];
-    const VIDEO_CATEGORY_META = {
-      '전체': { icon: '🌐', badgeCls: 'bg-white/[0.08] text-inkPrimary border-white/[0.14]' },
-      'AI': { icon: '🤖', badgeCls: 'bg-skyStudio/14 text-skyStudio border-skyStudio/30' },
-      '과학': { icon: '🔬', badgeCls: 'bg-indigo-400/14 text-indigo-300 border-indigo-400/30' },
-      '생물학': { icon: '🧬', badgeCls: 'bg-emeraldStudio/14 text-emeraldStudio border-emeraldStudio/30' },
-      '연예가십': { icon: '🎬', badgeCls: 'bg-roseStudio/14 text-roseStudio border-roseStudio/30' },
-      '기타': { icon: '📌', badgeCls: 'bg-white/[0.07] text-inkSecondary border-white/[0.12]' }
-    };
+    // ==================== PC-ONLY (>= 1024px) YouTube Desktop Home & Custom Categories ====================
+    const STORAGE_CATEGORIES_KEY = 'dual_sub_room_categories_v1';
+    const DEFAULT_VIDEO_CATEGORIES = [
+      { id: 'cat_ai', name: 'AI', icon: '🤖' },
+      { id: 'cat_science', name: '과학', icon: '🔬' },
+      { id: 'cat_biology', name: '생물학', icon: '🧬' },
+      { id: 'cat_gossip', name: '연예가십', icon: '🎬' },
+      { id: 'cat_etc', name: '기타', icon: '📌' }
+    ];
+    const CATEGORY_ICON_PRESETS = ['🤖', '🔬', '🧬', '🎬', '🩺', '🧠', '🎙️', '💼', '📈', '🌍', '📚', '🎵', '⚖️', '💻', '🏋️', '📌'];
 
     const CATEGORY_KEYWORD_RULES = [
       {
@@ -3474,9 +3964,67 @@
       }
     ];
 
+    function normalizeCategoriesList(raw) {
+      const arr = Array.isArray(raw) ? raw : (raw && typeof raw === 'object' ? Object.values(raw) : []);
+      const seen = new Set();
+      const out = [];
+      arr.forEach((item, idx) => {
+        if (!item) return;
+        const name = typeof item === 'string' ? item.trim() : String(item.name || '').trim();
+        if (!name || name === '전체' || seen.has(name.toLowerCase())) return;
+        seen.add(name.toLowerCase());
+        const defMatch = DEFAULT_VIDEO_CATEGORIES.find(d => d.name === name);
+        const icon = (typeof item === 'object' && item.icon && String(item.icon).trim())
+          ? String(item.icon).trim()
+          : (defMatch ? defMatch.icon : '🏷️');
+        const id = (typeof item === 'object' && item.id && String(item.id).trim())
+          ? String(item.id).trim()
+          : (defMatch ? defMatch.id : `cat_${Date.now()}_${idx}`);
+        out.push({ id, name, icon });
+      });
+      if (out.length === 0) {
+        return DEFAULT_VIDEO_CATEGORIES.map(c => ({ ...c }));
+      }
+      if (!out.some(c => c.name === '기타')) {
+        out.push({ id: 'cat_etc', name: '기타', icon: '📌' });
+      }
+      return out;
+    }
+
+    function loadVideoCategories() {
+      try {
+        const raw = localStorage.getItem(STORAGE_CATEGORIES_KEY);
+        if (raw) return normalizeCategoriesList(JSON.parse(raw));
+      } catch (e) {}
+      return DEFAULT_VIDEO_CATEGORIES.map(c => ({ ...c }));
+    }
+
+    let videoCategories = loadVideoCategories();
+
+    function persistVideoCategories({ syncCloud = true } = {}) {
+      videoCategories = normalizeCategoriesList(videoCategories);
+      try {
+        localStorage.setItem(STORAGE_CATEGORIES_KEY, JSON.stringify(videoCategories));
+      } catch (e) {}
+      if (syncCloud) {
+        syncSubpathToCloud('categories', videoCategories, { notifyOnError: true });
+      }
+    }
+
+    function getCategoryIcon(catName) {
+      if (catName === '전체') return '🌐';
+      const found = videoCategories.find(c => c.name === catName);
+      return found ? found.icon : '🏷️';
+    }
+
+    function getCategoryNamesList() {
+      return videoCategories.map(c => c.name);
+    }
+
     let pcHomeNavMode = 'home'; // 'home' | 'shorts' | 'videos'
-    let pcHomeCategoryFilter = '전체'; // '전체' | 'AI' | '과학' | '생물학' | '연예가십' | '기타'
+    let pcHomeCategoryFilter = '전체';
     let pcHomeSearchQuery = '';
+    let activeCardPopoverGroupKey = null;
 
     function isPcDesktopViewport() {
       try {
@@ -3492,7 +4040,7 @@
 
     function enterPcHomeView() {
       if (!isPcDesktopViewport()) return;
-      // Pause active YouTube playback when stepping back to Home so audio never plays in background
+      closeCardCategoryPopover();
       try {
         if (isPlayerReady && ytPlayer && typeof ytPlayer.pauseVideo === 'function') {
           ytPlayer.pauseVideo();
@@ -3506,18 +4054,23 @@
     }
 
     function enterPcPlayerView() {
+      closeCardCategoryPopover();
       document.body.classList.remove('pc-home-mode');
     }
 
     function normalizeCategoryName(raw) {
       const s = String(raw || '').trim();
-      if (VIDEO_CATEGORIES.includes(s)) return s;
+      if (!s) return '';
+      const exact = videoCategories.find(c => c.name === s);
+      if (exact) return exact.name;
       const low = s.toLowerCase();
+      const ci = videoCategories.find(c => c.name.toLowerCase() === low);
+      if (ci) return ci.name;
       if (low === 'ai' || low === 'tech' || low === '인공지능') return 'AI';
       if (low === 'science' || low === 'physics' || low === '과학') return '과학';
       if (low === 'biology' || low === 'bio' || low === '생물' || low === '생물학') return '생물학';
       if (low === 'gossip' || low === 'entertainment' || low === 'celebrity' || low === '연예' || low === '연예가십') return '연예가십';
-      return '';
+      return s; // preserve any custom category name synced from another device
     }
 
     function getResolvedGroupCategory(group) {
@@ -3542,7 +4095,7 @@
       let best = '기타';
       let bestScore = 0;
       ['AI', '과학', '생물학', '연예가십'].forEach((cat) => {
-        if (scores[cat] > bestScore) {
+        if (scores[cat] > bestScore && videoCategories.some(c => c.name === cat)) {
           bestScore = scores[cat];
           best = cat;
         }
@@ -3577,8 +4130,10 @@
       if (!Number.isFinite(ts) || ts <= 0) return '';
       const d = new Date(ts);
       if (Number.isNaN(d.getTime())) return '';
-      const now = new Date();
-      const diffDays = Math.floor((now.setHours(0, 0, 0, 0) - new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime()) / 86400000);
+      const today = new Date();
+      today.setHours(0, 0, 0, 0);
+      const target = new Date(d.getFullYear(), d.getMonth(), d.getDate());
+      const diffDays = Math.floor((today.getTime() - target.getTime()) / 86400000);
       if (diffDays === 0) return '오늘 추가';
       if (diffDays === 1) return '어제 추가';
       return `${d.getMonth() + 1}월 ${d.getDate()}일`;
@@ -3589,7 +4144,6 @@
         const aTs = Number(a.addedAt) || 0;
         const bTs = Number(b.addedAt) || 0;
         if (aTs > 0 && bTs > 0 && aTs !== bTs) return bTs - aTs;
-        // Firebase array stores newly added videos at the front (lower index = newer)
         return (a.firstOriginalIdx ?? 999999) - (b.firstOriginalIdx ?? 999999);
       });
     }
@@ -3606,7 +4160,7 @@
       if (!changed) return;
       persistVideos({ notifyOnError: true });
       renderPcYouTubeHome();
-      showToast(`🏷️ 분류를 [${cleanCat}]으로 변경했어요!`, 2200);
+      showToast(`${getCategoryIcon(cleanCat)} 분류를 [${cleanCat}]으로 옮겼어요!`, 2200);
     }
 
     function openGroupFromPcHome(group) {
@@ -3625,26 +4179,226 @@
       window.scrollTo({ top: 0, behavior: 'smooth' });
     }
 
-    function createPcCategoryInlineSelect(group, resolvedCat) {
-      const sel = document.createElement('select');
-      sel.ariaLabel = '영상 카테고리 변경';
-      sel.title = '클릭해 영상 분류 수동 변경';
-      const meta = VIDEO_CATEGORY_META[resolvedCat] || VIDEO_CATEGORY_META['기타'];
-      sel.className = `px-2 py-0.5 rounded-md border text-[10.5px] font-bold cursor-pointer focus:outline-none focus:ring-1 focus:ring-gold/50 transition ${meta.badgeCls}`;
-      VIDEO_CATEGORIES.forEach((cat) => {
-        const opt = document.createElement('option');
-        opt.value = cat;
-        opt.textContent = `${(VIDEO_CATEGORY_META[cat] || {}).icon || ''} ${cat}`;
-        opt.className = 'bg-[#151923] text-inkPrimary';
-        if (cat === resolvedCat) opt.selected = true;
-        sel.appendChild(opt);
+    // Quick Card Category Popover (⋮ or Category Badge click)
+    function closeCardCategoryPopover() {
+      const pop = document.getElementById('pcCardCategoryPopover');
+      if (pop) pop.classList.remove('is-open');
+      activeCardPopoverGroupKey = null;
+    }
+
+    function openCardCategoryPopover(anchorEl, groupKey, currentCat) {
+      const pop = document.getElementById('pcCardCategoryPopover');
+      if (!pop || !anchorEl) return;
+
+      if (pop.classList.contains('is-open') && activeCardPopoverGroupKey === groupKey) {
+        closeCardCategoryPopover();
+        return;
+      }
+
+      activeCardPopoverGroupKey = groupKey;
+      pop.innerHTML = '';
+
+      const header = document.createElement('div');
+      header.style.cssText = 'padding:5px 10px 6px; font-size:11px; font-weight:700; color:#8D99AE; border-bottom:1px solid rgba(255,255,255,0.08); margin-bottom:3px;';
+      header.textContent = '이 영상의 분류 선택';
+      pop.appendChild(header);
+
+      videoCategories.forEach((catObj) => {
+        const isCur = catObj.name === currentCat;
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = `pc-cat-pop-item ${isCur ? 'is-current' : ''}`;
+        btn.innerHTML = `<span style="display:inline-flex;align-items:center;gap:7px;"><span>${escapeHtml(catObj.icon)}</span><span>${escapeHtml(catObj.name)}</span></span>${isCur ? '<span style="font-size:11px;color:#F5C451;">✓</span>' : ''}`;
+        btn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          closeCardCategoryPopover();
+          setVideoGroupCategory(groupKey, catObj.name);
+        });
+        pop.appendChild(btn);
       });
-      sel.addEventListener('click', (e) => e.stopPropagation());
-      sel.addEventListener('change', (e) => {
+
+      const sep = document.createElement('div');
+      sep.style.cssText = 'height:1px; background:rgba(255,255,255,0.08); margin:4px 4px;';
+      pop.appendChild(sep);
+
+      const manageBtn = document.createElement('button');
+      manageBtn.type = 'button';
+      manageBtn.className = 'pc-cat-pop-item';
+      manageBtn.style.color = '#F8D97B';
+      manageBtn.innerHTML = '<span>+ 새 분류 만들기 / 관리...</span>';
+      manageBtn.addEventListener('click', (e) => {
         e.stopPropagation();
-        setVideoGroupCategory(group.key, sel.value);
+        closeCardCategoryPopover();
+        openCategoryManagerModal();
       });
-      return sel;
+      pop.appendChild(manageBtn);
+
+      pop.classList.add('is-open');
+      const rect = anchorEl.getBoundingClientRect();
+      const popW = pop.offsetWidth || 210;
+      const popH = pop.offsetHeight || 220;
+      let left = Math.min(rect.left, window.innerWidth - popW - 12);
+      left = Math.max(12, left);
+      let top = rect.bottom + 6;
+      if (top + popH > window.innerHeight - 12) {
+        top = Math.max(12, rect.top - popH - 6);
+      }
+      pop.style.left = `${left}px`;
+      pop.style.top = `${top}px`;
+    }
+
+    // Category Manager Modal (+ 분류 관리: Add / Rename / Icon / Delete + Firebase Sync)
+    function renderCategoryManagerModal() {
+      const iconPicker = document.getElementById('catNewIconPicker');
+      const iconInput = document.getElementById('catNewIconInput');
+      const listEl = document.getElementById('catManagerList');
+      if (!listEl) return;
+
+      if (iconPicker && iconPicker.childElementCount === 0) {
+        CATEGORY_ICON_PRESETS.forEach((emoji) => {
+          const b = document.createElement('button');
+          b.type = 'button';
+          b.className = 'cat-icon-opt';
+          b.textContent = emoji;
+          b.addEventListener('click', () => {
+            if (iconInput) iconInput.value = emoji;
+            iconPicker.querySelectorAll('.cat-icon-opt').forEach(x => x.classList.toggle('is-selected', x === b));
+          });
+          iconPicker.appendChild(b);
+        });
+      }
+
+      // Compute video counts per category
+      const allGroups = buildGroupedVideoList(videos);
+      const countMap = {};
+      allGroups.forEach((g) => {
+        const c = getResolvedGroupCategory(g);
+        countMap[c] = (countMap[c] || 0) + 1;
+      });
+
+      listEl.innerHTML = '';
+      videoCategories.forEach((catObj, idx) => {
+        const isFallback = catObj.name === '기타';
+        const cnt = countMap[catObj.name] || 0;
+        const row = document.createElement('div');
+        row.className = 'cat-row-item';
+        row.innerHTML = `
+          <input type="text" class="cat-edit-icon" value="${escapeHtml(catObj.icon)}" maxlength="4" aria-label="아이콘" style="width:38px; text-align:center; padding:5px 2px; border-radius:7px; background:#161B26; border:1px solid rgba(255,255,255,0.12); color:#F3F5F8; font-size:14px; outline:none;" />
+          <input type="text" class="cat-row-input cat-edit-name" value="${escapeHtml(catObj.name)}" maxlength="20" ${isFallback ? 'disabled title="기타 분류는 기본 폴백으로 유지됩니다"' : ''} />
+          <span style="font-family:'JetBrains Mono',monospace; font-size:11px; color:#8D99AE; flex-shrink:0; min-width:30px; text-align:right;">${cnt}편</span>
+          <button type="button" class="cat-save-row-btn" style="padding:5px 9px; border-radius:7px; background:rgba(52,211,153,0.14); border:1px solid rgba(52,211,153,0.3); color:#34D399; font-size:11.5px; font-weight:700; cursor:pointer; flex-shrink:0;">저장</button>
+          ${isFallback
+            ? '<span style="font-size:10.5px; color:#687387; padding:0 4px; flex-shrink:0;">기본</span>'
+            : '<button type="button" class="cat-del-row-btn" style="padding:5px 8px; border-radius:7px; background:rgba(251,113,133,0.12); border:1px solid rgba(251,113,133,0.3); color:#FB7185; font-size:11.5px; font-weight:700; cursor:pointer; flex-shrink:0;">삭제</button>'
+          }
+        `;
+
+        const saveBtn = row.querySelector('.cat-save-row-btn');
+        const iconEl = row.querySelector('.cat-edit-icon');
+        const nameEl = row.querySelector('.cat-edit-name');
+
+        saveBtn.addEventListener('click', () => {
+          const nextIcon = (iconEl.value || '').trim() || '🏷️';
+          const nextName = isFallback ? '기타' : (nameEl.value || '').trim();
+          if (!nextName || nextName === '전체') {
+            showToast('분류 이름을 입력해 주세요 (전체 제외).');
+            return;
+          }
+          const dup = videoCategories.some((c, i) => i !== idx && c.name.toLowerCase() === nextName.toLowerCase());
+          if (dup) {
+            showToast(`'${nextName}' 분류가 이미 있어요.`);
+            return;
+          }
+          const oldName = catObj.name;
+          videoCategories[idx] = { ...catObj, name: nextName, icon: nextIcon };
+          let videosMoved = false;
+          if (oldName !== nextName) {
+            videos.forEach((v) => {
+              if (v && v.category === oldName) {
+                v.category = nextName;
+                videosMoved = true;
+              }
+            });
+            if (pcHomeCategoryFilter === oldName) pcHomeCategoryFilter = nextName;
+          }
+          persistVideoCategories({ syncCloud: true });
+          if (videosMoved) persistVideos({ notifyOnError: true });
+          renderCategoryManagerModal();
+          renderPcYouTubeHome();
+          showToast(`✅ [${nextIcon} ${nextName}] 분류를 저장했어요!`);
+        });
+
+        const delBtn = row.querySelector('.cat-del-row-btn');
+        if (delBtn) {
+          delBtn.addEventListener('click', () => {
+            const msg = cnt > 0
+              ? `'${catObj.name}' 분류를 삭제할까요?\n이 분류에 속한 영상 ${cnt}편은 [기타]로 안전하게 이동됩니다.`
+              : `'${catObj.name}' 분류를 삭제할까요?`;
+            if (!confirm(msg)) return;
+            const removedName = catObj.name;
+            videoCategories = videoCategories.filter((_, i) => i !== idx);
+            let videosMoved = false;
+            videos.forEach((v) => {
+              if (v && v.category === removedName) {
+                v.category = '기타';
+                videosMoved = true;
+              }
+            });
+            if (pcHomeCategoryFilter === removedName) pcHomeCategoryFilter = '전체';
+            persistVideoCategories({ syncCloud: true });
+            if (videosMoved) persistVideos({ notifyOnError: true });
+            renderCategoryManagerModal();
+            renderPcYouTubeHome();
+            showToast(`🗑️ '${removedName}' 분류를 삭제했어요.`);
+          });
+        }
+
+        listEl.appendChild(row);
+      });
+    }
+
+    function openCategoryManagerModal() {
+      const modal = document.getElementById('categoryManagerModal');
+      if (!modal) return;
+      renderCategoryManagerModal();
+      modal.classList.remove('hidden');
+      modal.classList.add('is-open');
+      const nameInput = document.getElementById('catNewNameInput');
+      if (nameInput) setTimeout(() => nameInput.focus(), 60);
+    }
+
+    function closeCategoryManagerModal() {
+      const modal = document.getElementById('categoryManagerModal');
+      if (!modal) return;
+      modal.classList.add('hidden');
+      modal.classList.remove('is-open');
+    }
+
+    function handleAddCustomCategory() {
+      const nameEl = document.getElementById('catNewNameInput');
+      const iconEl = document.getElementById('catNewIconInput');
+      if (!nameEl) return;
+      const name = (nameEl.value || '').trim();
+      const icon = (iconEl && iconEl.value ? iconEl.value.trim() : '') || '🏷️';
+      if (!name || name === '전체') {
+        showToast('새 분류 이름을 입력해 주세요.');
+        return;
+      }
+      if (videoCategories.some(c => c.name.toLowerCase() === name.toLowerCase())) {
+        showToast(`'${name}' 분류가 이미 존재해요.`);
+        return;
+      }
+      // Insert right before '기타' so '기타' always stays neatly at the bottom
+      const etcIdx = videoCategories.findIndex(c => c.name === '기타');
+      const newObj = { id: `cat_${Date.now()}`, name, icon };
+      if (etcIdx >= 0) videoCategories.splice(etcIdx, 0, newObj);
+      else videoCategories.push(newObj);
+
+      nameEl.value = '';
+      persistVideoCategories({ syncCloud: true });
+      renderCategoryManagerModal();
+      renderPcYouTubeHome();
+      showToast(`✨ [${icon} ${name}] 새 분류를 추가했어요!`);
     }
 
     function renderPcYouTubeHome() {
@@ -3658,18 +4412,26 @@
         savedVocabCount: getSavedVocabCountForGroup(g.key, g.title)
       }));
 
+      // Auto-register any unknown category string coming from videos so it appears in filters
+      allGroups.forEach((g) => {
+        if (g.resolvedCategory && !videoCategories.some(c => c.name === g.resolvedCategory)) {
+          const etcIdx = videoCategories.findIndex(c => c.name === '기타');
+          const entry = { id: `cat_auto_${g.resolvedCategory}`, name: g.resolvedCategory, icon: '🏷️' };
+          if (etcIdx >= 0) videoCategories.splice(etcIdx, 0, entry);
+          else videoCategories.push(entry);
+        }
+      });
+
       const regularAll = allGroups.filter(g => !g.isShortGroup);
       const shortsAll = allGroups.filter(g => g.isShortGroup);
 
-      // 1) Update Sidebar Nav Counts & Active State
+      // 1) Sidebar nav counts & active state
       const sbShorts = document.getElementById('pcSidebarShortsCount');
       const sbVideos = document.getElementById('pcSidebarVideosCount');
       const sbVocab = document.getElementById('pcSidebarVocabCount');
-      const sbTotal = document.getElementById('pcSidebarTotalVideosHint');
       if (sbShorts) sbShorts.textContent = String(shortsAll.length);
       if (sbVideos) sbVideos.textContent = String(regularAll.length);
       if (sbVocab) sbVocab.textContent = String((savedVocab || []).length);
-      if (sbTotal) sbTotal.textContent = `${allGroups.length}편`;
 
       shell.querySelectorAll('[data-pc-nav]').forEach((btn) => {
         btn.classList.toggle('is-active', btn.dataset.pcNav === pcHomeNavMode);
@@ -3681,36 +4443,38 @@
         resumeTitleEl.textContent = curGroup ? curGroup.title : (allGroups[0] ? allGroups[0].title : '선택된 영상 없음');
       }
 
-      // 2) Category Counts (computed across nav scope: all / shorts / videos)
+      // 2) Category counts across current nav scope
       const scopeForCounts = pcHomeNavMode === 'shorts'
         ? shortsAll
         : (pcHomeNavMode === 'videos' ? regularAll : allGroups);
       const catCounts = { '전체': scopeForCounts.length };
-      VIDEO_CATEGORIES.forEach(c => { catCounts[c] = 0; });
+      videoCategories.forEach(c => { catCounts[c.name] = 0; });
       scopeForCounts.forEach(g => {
         catCounts[g.resolvedCategory] = (catCounts[g.resolvedCategory] || 0) + 1;
       });
 
-      const allCatList = ['전체', ...VIDEO_CATEGORIES];
+      const allCatEntries = [{ name: '전체', icon: '🌐' }, ...videoCategories];
+      if (pcHomeCategoryFilter !== '전체' && !videoCategories.some(c => c.name === pcHomeCategoryFilter)) {
+        pcHomeCategoryFilter = '전체';
+      }
 
       // Sidebar Category List
       const sbCatEl = document.getElementById('pcSidebarCategoryList');
       if (sbCatEl) {
         sbCatEl.innerHTML = '';
-        allCatList.forEach((cat) => {
-          const meta = VIDEO_CATEGORY_META[cat] || VIDEO_CATEGORY_META['기타'];
+        allCatEntries.forEach((cat) => {
           const btn = document.createElement('button');
           btn.type = 'button';
-          btn.className = `pc-sidebar-item ${pcHomeCategoryFilter === cat ? 'is-active' : ''}`;
+          btn.className = `pc-sidebar-item ${pcHomeCategoryFilter === cat.name ? 'is-active' : ''}`;
           btn.innerHTML = `
-            <span class="inline-flex items-center gap-2.5 truncate">
-              <span>${meta.icon}</span>
-              <span class="truncate">${cat}</span>
+            <span class="pc-sidebar-label">
+              <span>${escapeHtml(cat.icon)}</span>
+              <span style="overflow:hidden;text-overflow:ellipsis;">${escapeHtml(cat.name)}</span>
             </span>
-            <span class="text-[11px] font-mono ${pcHomeCategoryFilter === cat ? 'text-gold font-bold' : 'text-inkMuted'}">${catCounts[cat] || 0}</span>
+            <span class="pc-sidebar-badge">${catCounts[cat.name] || 0}</span>
           `;
           btn.addEventListener('click', () => {
-            pcHomeCategoryFilter = cat;
+            pcHomeCategoryFilter = cat.name;
             renderPcYouTubeHome();
           });
           sbCatEl.appendChild(btn);
@@ -3721,14 +4485,14 @@
       const chipBarEl = document.getElementById('pcHomeChipBar');
       if (chipBarEl) {
         chipBarEl.innerHTML = '';
-        allCatList.forEach((cat) => {
-          const meta = VIDEO_CATEGORY_META[cat] || VIDEO_CATEGORY_META['기타'];
+        allCatEntries.forEach((cat) => {
           const btn = document.createElement('button');
           btn.type = 'button';
-          btn.className = `pc-chip-btn ${pcHomeCategoryFilter === cat ? 'is-active' : ''}`;
-          btn.textContent = `${meta.icon} ${cat}${cat !== '전체' && catCounts[cat] > 0 ? ` (${catCounts[cat]})` : ''}`;
+          btn.className = `pc-chip-btn ${pcHomeCategoryFilter === cat.name ? 'is-active' : ''}`;
+          const cnt = catCounts[cat.name] || 0;
+          btn.textContent = `${cat.icon} ${cat.name}${cat.name !== '전체' && cnt > 0 ? ` (${cnt})` : ''}`;
           btn.addEventListener('click', () => {
-            pcHomeCategoryFilter = cat;
+            pcHomeCategoryFilter = cat.name;
             renderPcYouTubeHome();
           });
           chipBarEl.appendChild(btn);
@@ -3757,7 +4521,7 @@
 
       if (filterTag) {
         if (pcHomeCategoryFilter !== '전체') {
-          filterTag.textContent = `${(VIDEO_CATEGORY_META[pcHomeCategoryFilter] || {}).icon || ''} ${pcHomeCategoryFilter} 필터 적용 중`;
+          filterTag.textContent = `${getCategoryIcon(pcHomeCategoryFilter)} ${pcHomeCategoryFilter} 분류 보기`;
           filterTag.classList.remove('hidden');
         } else {
           filterTag.classList.add('hidden');
@@ -3765,120 +4529,159 @@
       }
 
       const showVideosSection = pcHomeNavMode === 'home' || pcHomeNavMode === 'videos';
+      // In home mode, always show Shorts section if there are Shorts (or show slim empty note when 0 so user clearly knows Shorts status)
       const showShortsSection = pcHomeNavMode === 'home' || pcHomeNavMode === 'shorts';
       videosSection.classList.toggle('hidden', !showVideosSection);
       shortsSection.classList.toggle('hidden', !showShortsSection);
-      shortsSection.classList.toggle('border-t', showVideosSection);
-      shortsSection.classList.toggle('pt-3', showVideosSection);
+      shortsSection.classList.toggle('no-top-border', !showVideosSection);
       if (shortsViewAllBtn) {
-        shortsViewAllBtn.classList.toggle('hidden', pcHomeNavMode === 'shorts' || filteredShorts.length === 0);
+        shortsViewAllBtn.style.display = (pcHomeNavMode === 'shorts' || filteredShorts.length === 0) ? 'none' : 'inline-flex';
       }
 
-      // 4) Render SECTION 1 (TOP): Regular Videos 16:9 Grid
+      // 4) Render SECTION 1 (TOP): Regular Videos 16:9 Multi-Column Grid
       if (videosCountBadge) videosCountBadge.textContent = String(filteredVideos.length);
       if (showVideosSection && videosGrid) {
         videosGrid.innerHTML = '';
         if (filteredVideos.length === 0) {
           videosGrid.innerHTML = `
-            <div class="col-span-full rounded-2xl bg-[#12151C] border border-dashed border-white/[0.1] py-14 px-6 text-center space-y-2">
-              <div class="text-3xl opacity-75">🎬</div>
-              <p class="text-sm font-bold text-inkPrimary">표시할 영상이 없어요</p>
-              <p class="text-xs text-inkMuted">다른 분류를 선택하거나 우측 상단 '+ 새 영상 / 이어붙이기'로 영상을 추가해 보세요.</p>
+            <div style="grid-column: 1 / -1; border-radius:16px; background:#12151C; border:1px dashed rgba(255,255,255,0.12); padding:44px 20px; text-align:center;">
+              <div style="font-size:28px; opacity:0.75; margin-bottom:6px;">🎬</div>
+              <p style="font-size:14px; font-weight:700; color:#F3F5F8;">표시할 영상이 없어요</p>
+              <p style="font-size:12px; color:#8D99AE; margin-top:4px;">다른 분류를 선택하거나 카드의 ⋮ 버튼으로 영상을 이 분류로 옮겨 보세요.</p>
             </div>
           `;
         } else {
           filteredVideos.forEach((group) => {
             const card = document.createElement('article');
-            card.className = 'pc-yt-card group rounded-2xl overflow-hidden cursor-pointer flex flex-col';
+            card.className = 'pc-yt-card';
             const thumbUrl = `https://i.ytimg.com/vi/${encodeURIComponent(group.youtubeId)}/hqdefault.jpg`;
             const durStr = group.totalDuration > 0 ? formatTime(group.totalDuration) : '--:--';
             const addedStr = formatAddedDateLabel(group.addedAt);
             const metaLine = addedStr ? `${addedStr} · ${durStr}` : `${durStr} · ${group.totalSubtitles}문장`;
+            const catIcon = getCategoryIcon(group.resolvedCategory);
+
+            const statusBg = group.status === 'done'
+              ? 'background:rgba(52,211,153,0.18); color:#34D399; border-color:rgba(52,211,153,0.35);'
+              : (group.status === 'watching'
+                  ? 'background:rgba(245,196,81,0.18); color:#F8D97B; border-color:rgba(245,196,81,0.35);'
+                  : 'background:rgba(11,13,17,0.72); color:#C7D0E0; border-color:rgba(255,255,255,0.16);');
+            const barColor = group.status === 'done' ? '#34D399' : '#F5C451';
 
             card.innerHTML = `
-              <div class="relative aspect-video bg-black overflow-hidden shrink-0">
-                <img src="${thumbUrl}" alt="${escapeHtml(group.title)}" loading="lazy" class="w-full h-full object-cover group-hover:scale-[1.04] transition-transform duration-300" />
-                <div class="absolute inset-0 bg-gradient-to-t from-black/70 via-transparent to-black/15"></div>
-                <span class="absolute top-2.5 left-2.5 px-2 py-0.5 rounded-md text-[10.5px] font-bold border backdrop-blur-sm ${group.badgeClass}">${group.label}</span>
-                ${group.isMultiPart ? `<span class="absolute bottom-2.5 left-2.5 px-2 py-0.5 rounded-md bg-black/80 text-[#F8D97B] border border-gold/40 text-[10.5px] font-bold backdrop-blur-sm">${group.parts.length}파트 통합</span>` : ''}
-                <span class="absolute bottom-2.5 right-2.5 px-1.5 py-0.5 rounded bg-black/85 text-[11px] font-mono font-semibold text-white tabular-nums">${durStr}</span>
-                <div class="absolute bottom-0 left-0 right-0 h-[3px] bg-white/[0.12]">
-                  <div class="h-full ${group.barClass}" style="width: ${group.percent}%;"></div>
+              <div class="pc-yt-thumb-wrap">
+                <img src="${thumbUrl}" alt="${escapeHtml(group.title)}" loading="lazy" class="pc-yt-thumb-img" />
+                <div class="pc-yt-thumb-grad"></div>
+                <span style="position:absolute; top:8px; left:8px; padding:2px 7px; border-radius:6px; font-size:10.5px; font-weight:700; border:1px solid; backdrop-filter:blur(4px); ${statusBg}">${group.label}</span>
+                ${group.isMultiPart ? `<span style="position:absolute; bottom:8px; left:8px; padding:2px 7px; border-radius:6px; background:rgba(0,0,0,0.82); color:#F8D97B; border:1px solid rgba(245,196,81,0.4); font-size:10.5px; font-weight:700;">${group.parts.length}파트 통합</span>` : ''}
+                <span style="position:absolute; bottom:8px; right:8px; padding:2px 6px; border-radius:5px; background:rgba(0,0,0,0.85); color:#FFFFFF; font-family:'JetBrains Mono',monospace; font-size:11px; font-weight:600;">${durStr}</span>
+                <div style="position:absolute; bottom:0; left:0; right:0; height:3px; background:rgba(255,255,255,0.14);">
+                  <div style="height:100%; width:${group.percent}%; background:${barColor};"></div>
                 </div>
               </div>
-              <div class="p-3.5 flex-1 flex flex-col justify-between gap-3">
-                <h3 class="text-[14px] font-bold text-inkPrimary group-hover:text-gold leading-snug line-clamp-2 transition-colors">${escapeHtml(group.title)}</h3>
-                <div class="space-y-2">
-                  <div class="pc-card-meta-row flex items-center justify-between gap-2 flex-wrap">
-                    <div class="pc-card-cat-slot flex items-center gap-1.5"></div>
-                    <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10.5px] font-mono font-bold ${group.savedVocabCount > 0 ? 'bg-gold/14 text-[#F8D97B] border border-gold/30' : 'bg-white/[0.04] text-inkMuted border border-white/[0.07]'}">
+              <div class="pc-yt-card-body">
+                <div style="display:flex; align-items:flex-start; justify-content:space-between; gap:8px;">
+                  <h3 class="pc-yt-card-title" style="flex:1 1 auto;">${escapeHtml(group.title)}</h3>
+                  <button type="button" class="pc-card-menu-btn" title="영상 분류 변경">⋮</button>
+                </div>
+                <div style="display:flex; flex-direction:column; gap:7px;">
+                  <div style="display:flex; align-items:center; justify-content:space-between; gap:6px; flex-wrap:wrap;">
+                    <button type="button" class="pc-card-cat-btn" title="클릭해서 다른 분류로 이동">
+                      <span>${escapeHtml(catIcon)}</span>
+                      <span>${escapeHtml(group.resolvedCategory)}</span>
+                      <span style="font-size:9px; opacity:0.75;">▾</span>
+                    </button>
+                    <span style="display:inline-flex; align-items:center; gap:4px; padding:2px 7px; border-radius:6px; font-family:'JetBrains Mono',monospace; font-size:10.5px; font-weight:700; ${group.savedVocabCount > 0 ? 'background:rgba(245,196,81,0.14); color:#F8D97B; border:1px solid rgba(245,196,81,0.3);' : 'background:rgba(255,255,255,0.04); color:#7C879C; border:1px solid rgba(255,255,255,0.08);'}">
                       <span>📝</span><span>단어 ${group.savedVocabCount}개</span>
                     </span>
                   </div>
-                  <div class="flex items-center justify-between text-[11px] text-inkMuted font-mono pt-1 border-t border-white/[0.06]">
+                  <div style="display:flex; align-items:center; justify-content:space-between; font-size:11px; color:#7C879C; font-family:'JetBrains Mono',monospace; padding-top:6px; border-top:1px solid rgba(255,255,255,0.06);">
                     <span>${escapeHtml(metaLine)}</span>
                     <span>${group.percent > 0 ? `${group.percent}% 시청` : '새 영상'}</span>
                   </div>
                 </div>
               </div>
             `;
-            const catSlot = card.querySelector('.pc-card-cat-slot');
-            if (catSlot) catSlot.appendChild(createPcCategoryInlineSelect(group, group.resolvedCategory));
+
+            const catBtn = card.querySelector('.pc-card-cat-btn');
+            const menuBtn = card.querySelector('.pc-card-menu-btn');
+            [catBtn, menuBtn].forEach((trigger) => {
+              if (!trigger) return;
+              trigger.addEventListener('click', (e) => {
+                e.stopPropagation();
+                openCardCategoryPopover(trigger, group.key, group.resolvedCategory);
+              });
+            });
+
             card.addEventListener('click', () => openGroupFromPcHome(group));
             videosGrid.appendChild(card);
           });
         }
       }
 
-      // 5) Render SECTION 2 (BELOW VIDEOS): Shorts 9:16 Horizontal Rail (or Grid in Shorts-only view)
+      // 5) Render SECTION 2 (BELOW VIDEOS): Shorts Vertical 9:16 Row (5~6 cards across)
       if (shortsCountBadge) shortsCountBadge.textContent = String(filteredShorts.length);
       if (showShortsSection && shortsRail) {
         shortsRail.innerHTML = '';
-        if (pcHomeNavMode === 'shorts') {
-          shortsRail.className = 'grid grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6 gap-4 pb-4';
-        } else {
-          shortsRail.className = 'flex gap-4 overflow-x-auto pb-3';
-        }
+        shortsRail.className = pcHomeNavMode === 'shorts' ? 'is-grid' : 'is-rail';
 
         if (filteredShorts.length === 0) {
+          shortsRail.className = '';
           shortsRail.innerHTML = `
-            <div class="w-full col-span-full rounded-2xl bg-[#12151C]/80 border border-dashed border-white/[0.09] py-8 px-5 text-center space-y-1">
-              <p class="text-xs font-semibold text-inkSecondary">⚡ 현재 분류에 등록된 Shorts(1분 이하 짧은 영상)가 없어요.</p>
-              <p class="text-[11px] text-inkMuted">유튜브 Shorts 링크를 추가하면 여기에 세로형 카드로 자동 표시됩니다.</p>
+            <div style="width:100%; border-radius:14px; background:rgba(18,21,28,0.8); border:1px dashed rgba(255,255,255,0.1); padding:20px 18px; display:flex; align-items:center; justify-content:space-between; gap:12px;">
+              <div>
+                <p style="font-size:13px; font-weight:700; color:#C7D0E0;">⚡ 현재 분류에 등록된 Shorts(70초 이하 짧은 클립)가 없어요.</p>
+                <p style="font-size:11.5px; color:#7C879C; margin-top:2px;">유튜브 Shorts 링크나 1분 이내 짧은 영상을 추가하면 여기에 9:16 세로형 카드로 자동 표시됩니다.</p>
+              </div>
             </div>
           `;
         } else {
           filteredShorts.forEach((group) => {
             const card = document.createElement('article');
-            const sizeCls = pcHomeNavMode === 'shorts' ? 'w-full' : 'w-[210px] shrink-0';
-            card.className = `pc-short-card group ${sizeCls} rounded-2xl overflow-hidden cursor-pointer flex flex-col`;
+            card.className = 'pc-short-card';
             const thumbUrl = `https://i.ytimg.com/vi/${encodeURIComponent(group.youtubeId)}/hqdefault.jpg`;
             const durStr = group.totalDuration > 0 ? formatTime(group.totalDuration) : '0:60';
             const addedStr = formatAddedDateLabel(group.addedAt);
+            const catIcon = getCategoryIcon(group.resolvedCategory);
+            const barColor = group.status === 'done' ? '#34D399' : '#F5C451';
 
             card.innerHTML = `
-              <div class="relative aspect-[9/16] bg-black overflow-hidden">
-                <img src="${thumbUrl}" alt="${escapeHtml(group.title)}" loading="lazy" class="w-full h-full object-cover group-hover:scale-[1.05] transition-transform duration-300" />
-                <div class="absolute inset-0 bg-gradient-to-t from-black/90 via-black/20 to-black/25"></div>
-                <div class="absolute top-2.5 left-2.5 right-2.5 flex items-center justify-between gap-1">
-                  <span class="px-2 py-0.5 rounded-md bg-roseStudio/90 text-white text-[10px] font-extrabold shadow">⚡ Shorts</span>
-                  <span class="px-1.5 py-0.5 rounded bg-black/80 text-[10.5px] font-mono text-white tabular-nums">${durStr}</span>
-                </div>
-                <div class="absolute bottom-0 left-0 right-0 p-3 space-y-2">
-                  <h3 class="text-[13px] font-bold text-white leading-snug line-clamp-2 drop-shadow">${escapeHtml(group.title)}</h3>
-                  <div class="flex items-center justify-between gap-1.5 flex-wrap">
-                    <div class="pc-short-cat-slot"></div>
-                    <span class="px-1.5 py-0.5 rounded bg-black/75 border border-gold/35 text-[10px] font-mono font-bold text-[#F8D97B]">📝 ${group.savedVocabCount}</span>
+              <div class="pc-short-thumb-wrap">
+                <img src="${thumbUrl}" alt="${escapeHtml(group.title)}" loading="lazy" class="pc-short-thumb-img" />
+                <div class="pc-short-overlay"></div>
+                <div style="position:absolute; top:8px; left:8px; right:8px; display:flex; align-items:center; justify-content:space-between; gap:4px;">
+                  <span style="padding:2px 7px; border-radius:6px; background:rgba(251,113,133,0.92); color:#FFFFFF; font-size:10px; font-weight:800;">⚡ Shorts</span>
+                  <div style="display:flex; align-items:center; gap:4px;">
+                    <span style="padding:2px 6px; border-radius:5px; background:rgba(0,0,0,0.8); color:#FFFFFF; font-family:'JetBrains Mono',monospace; font-size:10.5px;">${durStr}</span>
+                    <button type="button" class="pc-card-menu-btn" style="width:22px; height:22px; background:rgba(0,0,0,0.72); color:#FFFFFF;" title="분류 변경">⋮</button>
                   </div>
-                  ${addedStr ? `<p class="text-[10px] text-white/65 font-mono">${escapeHtml(addedStr)}</p>` : ''}
                 </div>
-                <div class="absolute bottom-0 left-0 right-0 h-[3px] bg-white/[0.15]">
-                  <div class="h-full ${group.barClass}" style="width: ${group.percent}%;"></div>
+                <div style="position:absolute; bottom:0; left:0; right:0; padding:10px 10px 11px; display:flex; flex-direction:column; gap:7px;">
+                  <h3 style="font-size:12.5px; font-weight:700; color:#FFFFFF; line-height:1.35; overflow:hidden; display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; text-shadow:0 1px 4px rgba(0,0,0,0.9);">${escapeHtml(group.title)}</h3>
+                  <div style="display:flex; align-items:center; justify-content:space-between; gap:4px; flex-wrap:wrap;">
+                    <button type="button" class="pc-card-cat-btn" style="background:rgba(0,0,0,0.72); border-color:rgba(255,255,255,0.2); color:#FFFFFF; font-size:10px; padding:2px 6px;" title="클릭해서 분류 변경">
+                      <span>${escapeHtml(catIcon)}</span>
+                      <span>${escapeHtml(group.resolvedCategory)}</span>
+                    </button>
+                    <span style="padding:2px 6px; border-radius:5px; background:rgba(0,0,0,0.75); border:1px solid rgba(245,196,81,0.35); font-family:'JetBrains Mono',monospace; font-size:10px; font-weight:700; color:#F8D97B;">📝 ${group.savedVocabCount}</span>
+                  </div>
+                  ${addedStr ? `<p style="font-size:10px; color:rgba(255,255,255,0.68); font-family:'JetBrains Mono',monospace;">${escapeHtml(addedStr)}</p>` : ''}
+                </div>
+                <div style="position:absolute; bottom:0; left:0; right:0; height:3px; background:rgba(255,255,255,0.16);">
+                  <div style="height:100%; width:${group.percent}%; background:${barColor};"></div>
                 </div>
               </div>
             `;
-            const catSlot = card.querySelector('.pc-short-cat-slot');
-            if (catSlot) catSlot.appendChild(createPcCategoryInlineSelect(group, group.resolvedCategory));
+
+            const catBtn = card.querySelector('.pc-card-cat-btn');
+            const menuBtn = card.querySelector('.pc-card-menu-btn');
+            [catBtn, menuBtn].forEach((trigger) => {
+              if (!trigger) return;
+              trigger.addEventListener('click', (e) => {
+                e.stopPropagation();
+                openCardCategoryPopover(trigger, group.key, group.resolvedCategory);
+              });
+            });
+
             card.addEventListener('click', () => openGroupFromPcHome(group));
             shortsRail.appendChild(card);
           });
@@ -3892,6 +4695,11 @@
       const resumeBtn = document.getElementById('pcSidebarResumeBtn');
       const searchInput = document.getElementById('pcHomeSearchInput');
       const shortsViewAllBtn = document.getElementById('pcHomeShortsViewAllBtn');
+      const openCatBtn = document.getElementById('openCategoryManagerBtn');
+      const closeCatBtn = document.getElementById('closeCategoryManagerBtn');
+      const catModal = document.getElementById('categoryManagerModal');
+      const catAddBtn = document.getElementById('catAddSubmitBtn');
+      const catNewNameInput = document.getElementById('catNewNameInput');
 
       if (brandBtn) {
         brandBtn.addEventListener('click', () => {
@@ -3939,6 +4747,40 @@
           renderPcYouTubeHome();
         });
       }
+
+      if (openCatBtn) openCatBtn.addEventListener('click', openCategoryManagerModal);
+      if (closeCatBtn) closeCatBtn.addEventListener('click', closeCategoryManagerModal);
+      if (catModal) {
+        catModal.addEventListener('click', (e) => {
+          if (e.target === catModal) closeCategoryManagerModal();
+        });
+      }
+      if (catAddBtn) catAddBtn.addEventListener('click', handleAddCustomCategory);
+      if (catNewNameInput) {
+        catNewNameInput.addEventListener('keydown', (e) => {
+          if (e.key === 'Enter') {
+            e.preventDefault();
+            handleAddCustomCategory();
+          }
+        });
+      }
+
+      // Close card category popover on outside click, scroll, or Escape
+      document.addEventListener('click', (e) => {
+        const pop = document.getElementById('pcCardCategoryPopover');
+        if (pop && pop.classList.contains('is-open') && !pop.contains(e.target)) {
+          closeCardCategoryPopover();
+        }
+      });
+      window.addEventListener('scroll', closeCardCategoryPopover, { passive: true });
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') {
+          closeCardCategoryPopover();
+          if (catModal && catModal.classList.contains('is-open')) {
+            closeCategoryManagerModal();
+          }
+        }
+      });
     }
 
     function loadPlaybackRate() {
@@ -8959,6 +9801,14 @@
             syncOffset = getSavedSyncOffsetForVideo(currentVideoId);
             updateSyncOffsetBadge();
           }
+          if (data.categories) {
+            videoCategories = normalizeCategoriesList(data.categories);
+            try { localStorage.setItem(STORAGE_CATEGORIES_KEY, JSON.stringify(videoCategories)); } catch (e) {}
+            const catModal = document.getElementById('categoryManagerModal');
+            if (catModal && catModal.classList.contains('is-open')) {
+              renderCategoryManagerModal();
+            }
+          }
           hasLoadedRemoteWatchProgress = true;
 
           const isFirstRemoteSync = !hasCompletedInitialRemoteSync;
@@ -9286,7 +10136,7 @@
     }
 
     // ==================== PWA Auto-Update & Cache-Bypass Refresh ====================
-    const APP_VERSION = '2026.12.23.37';
+    const APP_VERSION = '2026.12.23.38';
     const STORAGE_APP_VERSION_KEY = 'dual_sub_room_app_version_v1';
     const STORAGE_SESSION_RELOADED_VER_KEY = 'dual_sub_room_session_reloaded_ver_v1';
     let pwaSwRegistration = null;
