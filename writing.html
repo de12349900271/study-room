@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ko" class="dark">
 <head>
-  <link rel="manifest" href="./manifest.json?v=2026.12.23.44" />
+  <link rel="manifest" href="./manifest.json?v=2026.12.23.45" />
   <meta name="theme-color" content="#0B0D11" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black" />
@@ -259,9 +259,18 @@
         <button id="closeAuthModalBtn" type="button" class="w-8 h-8 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] text-inkSecondary hover:text-inkPrimary flex items-center justify-center">✕</button>
       </div>
       <div id="authSignedInBox" class="hidden space-y-3">
-        <div class="rounded-xl bg-emeraldStudio/10 border border-emeraldStudio/25 p-3.5 text-xs space-y-1">
-          <p class="font-bold text-emeraldStudio">✅ 실시간 동기화 연결됨</p>
+        <div class="rounded-xl bg-white/[0.04] border border-white/[0.1] p-3.5 text-xs space-y-1">
+          <p id="authSyncStatus" class="font-bold text-inkSecondary">☁️ 로그인됨 · 연결 확인 중...</p>
           <p id="authUserEmail" class="text-inkPrimary font-mono truncate"></p>
+        </div>
+        <div id="authRulesBox" class="hidden rounded-xl bg-gold/10 border border-gold/25 p-3.5 text-xs text-inkSecondary leading-relaxed space-y-2">
+          <p>로그인은 정상이지만, Firebase DB 보안 규칙이 작문실 저장 공간(<b class="font-mono">writingLogs</b>)을 막고 있어요.</p>
+          <p>① 규칙 복사 → ② <b>Firebase Console → Realtime Database → 규칙</b>에 붙여넣고 게시 → ③ 다시 연결</p>
+          <p class="text-inkMuted">붙여넣으면 기존 규칙 전체가 바뀌어요. 직접 추가한 규칙이 있다면 writingLogs 부분만 더해 주세요.</p>
+          <div class="flex gap-2">
+            <button id="copyRulesBtn" type="button" class="flex-1 py-2 rounded-xl bg-skyStudio text-obsidian text-xs font-bold hover:brightness-105 transition">📋 규칙 복사</button>
+            <button id="retrySyncBtn" type="button" class="flex-1 py-2 rounded-xl bg-white/[0.06] hover:bg-white/[0.12] border border-white/[0.1] text-inkPrimary text-xs font-bold transition">🔄 다시 연결</button>
+          </div>
         </div>
         <button id="authSignOutBtn" type="button" class="w-full py-2 rounded-xl bg-roseStudio/12 hover:bg-roseStudio/20 border border-roseStudio/30 text-roseStudio text-xs font-bold transition">로그아웃</button>
       </div>
@@ -281,7 +290,7 @@
   <div id="toastRoot" class="fixed bottom-6 left-1/2 -translate-x-1/2 z-[9999] pointer-events-none"></div>
 
   <script>
-    const APP_VERSION = '2026.12.23.44';
+    const APP_VERSION = '2026.12.23.45';
     const STORAGE_WRITINGS_KEY = 'study_room_writing_logs_v1';
     const STORAGE_DRAFT_KEY = 'study_room_writing_draft_v1';
     const CLOUD_WRITINGS_PATH = 'writingLogs';
@@ -343,6 +352,7 @@
     let cloudAuth = null;
     let currentUser = null;
     let cloudReady = false;
+    let cloudStatus = 'connecting'; // 'connecting' | 'ready' | 'denied' | 'offline'
     let activeLogsRef = null;
     let activeLogsHandler = null;
     let draftTimer = null;
@@ -564,7 +574,7 @@
         try {
           await cloudDb.ref(`${CLOUD_WRITINGS_PATH}/${id}`).remove();
         } catch (e) {
-          showToast('⚠️ 클라우드 삭제 실패 · 로그인 상태를 확인해 주세요.');
+          showToast(currentUser ? '⚠️ 클라우드 삭제 실패 · 상단 ☁️ 버튼에서 연결 상태를 확인해 주세요.' : '⚠️ 클라우드 삭제 실패 · 로그인 상태를 확인해 주세요.');
           return;
         }
       }
@@ -625,7 +635,7 @@
         showToast('✅ 클라우드에 저장했어요!');
       } catch (e) {
         writings[generateLocalId()] = { ...entry, synced: false };
-        showToast('💾 이 기기에 저장했어요 (로그인하면 클라우드로 자동 업로드)', 2800);
+        showToast(currentUser ? '💾 이 기기에 저장했어요 (클라우드가 연결되면 자동 업로드)' : '💾 이 기기에 저장했어요 (로그인하면 클라우드로 자동 업로드)', 2800);
       } finally {
         btn.disabled = false;
         btn.classList.remove('opacity-60');
@@ -683,6 +693,28 @@
       }
     }
 
+    // 로그인 여부(currentUser)와 DB 연결 상태(cloudStatus)를 함께 보고 상단 버튼과 계정 창을 갱신
+    function setCloudStatus(status) {
+      cloudStatus = status;
+      cloudReady = status === 'ready';
+      if (status === 'ready') updateCloudBadge(currentUser ? '실시간 ON' : '동기화 ON', currentUser ? 'ok' : 'warn');
+      else if (status === 'denied') updateCloudBadge(currentUser ? 'DB 권한 필요' : '로그인 필요', 'warn');
+      else if (status === 'offline') updateCloudBadge('오프라인', 'error');
+      else updateCloudBadge('연결 중...', 'neutral');
+      renderAuthModalState();
+    }
+
+    // index.html의 buildOwnerRulesJson과 같은 내용을 유지해야 함
+    function buildOwnerRulesJson(uid) {
+      const ownerOnly = `auth != null && auth.uid === '${uid}'`;
+      return JSON.stringify({
+        rules: {
+          studyRoom: { '.read': ownerOnly, '.write': ownerOnly },
+          [CLOUD_WRITINGS_PATH]: { '.read': ownerOnly, '.write': ownerOnly }
+        }
+      }, null, 2);
+    }
+
     function renderAuthModalState() {
       const inBox = document.getElementById('authSignedInBox');
       const outBox = document.getElementById('authSignedOutBox');
@@ -691,6 +723,15 @@
         inBox.classList.remove('hidden');
         outBox.classList.add('hidden');
         emailEl.textContent = currentUser.email || currentUser.uid;
+        const [statusText, statusTone] = {
+          ready: ['✅ 로그인됨 · 실시간 동기화 연결됨', 'text-emeraldStudio'],
+          denied: ['🔒 로그인됨 · DB 권한 설정 필요', 'text-[#F8D97B]'],
+          offline: ['⚠️ 로그인됨 · 클라우드 연결 안 됨', 'text-roseStudio']
+        }[cloudStatus] || ['☁️ 로그인됨 · 연결 확인 중...', 'text-inkSecondary'];
+        const statusEl = document.getElementById('authSyncStatus');
+        statusEl.textContent = statusText;
+        statusEl.className = `font-bold ${statusTone}`;
+        document.getElementById('authRulesBox').classList.toggle('hidden', cloudStatus !== 'denied');
       } else {
         inBox.classList.add('hidden');
         outBox.classList.remove('hidden');
@@ -708,9 +749,9 @@
     function attachLogsListener() {
       if (!cloudDb) return;
       detachLogsListener();
+      setCloudStatus('connecting');
       const logsRef = cloudDb.ref(CLOUD_WRITINGS_PATH);
       const handler = (snap) => {
-        cloudReady = true;
         const data = snap.val() || {};
         const next = {};
         Object.entries(writings).forEach(([id, entry]) => {
@@ -722,15 +763,15 @@
         writings = next;
         persistLocalWritings();
         renderArchive();
-        updateCloudBadge(currentUser ? '실시간 ON' : '동기화 ON', currentUser ? 'ok' : 'warn');
+        setCloudStatus('ready');
         flushUnsyncedWritings();
       };
       activeLogsRef = logsRef;
       activeLogsHandler = handler;
       logsRef.on('value', handler, (err) => {
-        cloudReady = false;
-        const denied = err && String(err.code || err.message || '').toUpperCase().includes('PERMISSION_DENIED');
-        updateCloudBadge(denied ? '로그인 필요' : '오프라인', denied ? 'warn' : 'error');
+        if (activeLogsHandler !== handler) return; // 로그인 전 연결에서 늦게 온 오류는 무시
+        const denied = err && `${err.code || ''} ${err.message || ''}`.toUpperCase().includes('PERMISSION_DENIED');
+        setCloudStatus(denied ? 'denied' : 'offline');
       });
     }
 
@@ -746,7 +787,6 @@
         if (cloudAuth) {
           cloudAuth.onAuthStateChanged((user) => {
             currentUser = user || null;
-            renderAuthModalState();
             attachLogsListener();
           });
         } else {
@@ -850,6 +890,17 @@
           authErr.classList.remove('hidden');
         }
       });
+      document.getElementById('copyRulesBtn').addEventListener('click', async () => {
+        if (!currentUser) return;
+        const rules = buildOwnerRulesJson(currentUser.uid);
+        try {
+          await navigator.clipboard.writeText(rules);
+          showToast('📋 DB 보안 규칙을 복사했어요!');
+        } catch (e) {
+          window.prompt('아래 규칙을 복사해 주세요.', rules);
+        }
+      });
+      document.getElementById('retrySyncBtn').addEventListener('click', attachLogsListener);
       document.getElementById('authSignOutBtn').addEventListener('click', async () => {
         if (!cloudAuth) return;
         await cloudAuth.signOut();

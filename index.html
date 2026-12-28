@@ -2,7 +2,7 @@
 <html lang="ko" class="dark">
 <head>
   <!-- PWA App Manifest & Icons -->
-  <link rel="manifest" href="./manifest.json?v=2026.12.23.44" />
+  <link rel="manifest" href="./manifest.json?v=2026.12.23.45" />
   <meta name="theme-color" content="#0B0D11" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black" />
@@ -9590,13 +9590,13 @@
       }
     }
 
+    // writing.html의 buildOwnerRulesJson과 같은 내용을 유지해야 함
     function buildOwnerRulesJson(uid) {
+      const ownerOnly = `auth != null && auth.uid === '${uid}'`;
       return JSON.stringify({
         rules: {
-          studyRoom: {
-            '.read': `auth != null && auth.uid === '${uid}'`,
-            '.write': `auth != null && auth.uid === '${uid}'`
-          }
+          studyRoom: { '.read': ownerOnly, '.write': ownerOnly },
+          writingLogs: { '.read': ownerOnly, '.write': ownerOnly }
         }
       }, null, 2);
     }
@@ -10701,7 +10701,7 @@
     }
 
     // ==================== PWA Auto-Update & Cache-Bypass Refresh ====================
-    const APP_VERSION = '2026.12.23.44';
+    const APP_VERSION = '2026.12.23.45';
     const STORAGE_APP_VERSION_KEY = 'dual_sub_room_app_version_v1';
     const STORAGE_SESSION_RELOADED_VER_KEY = 'dual_sub_room_session_reloaded_ver_v1';
     let pwaSwRegistration = null;
