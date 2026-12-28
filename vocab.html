@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ko" class="dark">
 <head>
-  <link rel="manifest" href="./manifest.json?v=2026.12.23.40" />
+  <link rel="manifest" href="./manifest.json?v=2026.12.23.41" />
   <meta name="theme-color" content="#0B0D11" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black" />
@@ -118,7 +118,7 @@
       opacity: 0.32;
       user-select: none;
       -webkit-user-select: none;
-      transition: filter 0.18s ease, opacity 0.18s ease;
+      transition: filter 0.22s ease, opacity 0.22s ease;
     }
     .meaning-masked.is-revealed .meaning-mask-content {
       filter: none;
@@ -130,6 +130,28 @@
       display: none;
     }
     .meaning-masked:not(.is-revealed) .meaning-mask-hint {
+      display: inline-flex;
+    }
+    .word-card.english-masked {
+      cursor: pointer;
+    }
+    .word-card.english-masked .english-mask-content {
+      filter: blur(8px);
+      opacity: 0.24;
+      user-select: none;
+      -webkit-user-select: none;
+      transition: filter 0.22s ease, opacity 0.22s ease;
+    }
+    .word-card.english-masked.is-revealed .english-mask-content {
+      filter: none;
+      opacity: 1;
+      user-select: text;
+      -webkit-user-select: text;
+    }
+    .english-mask-hint {
+      display: none;
+    }
+    .word-card.english-masked:not(.is-revealed) .english-mask-hint {
       display: inline-flex;
     }
     .custom-scroll::-webkit-scrollbar { width: 6px; height: 6px; }
@@ -212,18 +234,6 @@
       </div>
 
       <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
-        <!-- Review Mode: Hide Meanings Toggle -->
-        <button
-          id="hideMeaningToggleBtn"
-          type="button"
-          aria-pressed="false"
-          title="복습용 뜻 가리기 (켜면 각 단어 뜻을 클릭해서 확인)"
-          class="fold-tight h-8 sm:h-9 px-2.5 sm:px-3 rounded-lg sm:rounded-xl bg-[#141821] hover:bg-[#1E2432] border border-white/[0.1] text-inkSecondary hover:text-inkPrimary flex items-center gap-1.5 text-xs font-semibold active:scale-95 transition whitespace-nowrap"
-        >
-          <span id="hideMeaningIcon">👁️</span>
-          <span id="hideMeaningLabel">뜻 가리기</span>
-        </button>
-
         <!-- CSV Export -->
         <button
           id="exportCsvBtn"
@@ -248,35 +258,75 @@
       </div>
     </div>
 
-    <!-- Primary 2-Tab View Switcher Bar -->
+    <!-- Primary 2-Tab View Switcher + Review Mask Mode Bar -->
     <div class="max-w-[1400px] mx-auto px-3 sm:px-5 lg:px-7 pb-2.5 sm:pb-3 flex flex-wrap items-center justify-between gap-2">
-      <div class="inline-flex p-1 rounded-xl bg-[#0B0D11] border border-white/[0.08] w-full sm:w-auto" role="tablist" aria-label="단어장 보기 전환">
-        <button
-          id="viewTabDecksBtn"
-          type="button"
-          role="tab"
-          aria-selected="true"
-          class="flex-1 sm:flex-initial px-4 py-1.5 sm:py-2 rounded-lg text-xs sm:text-[13px] font-bold bg-[#1E2432] text-inkPrimary border border-white/[0.09] shadow-sm transition flex items-center justify-center gap-1.5 whitespace-nowrap"
+      <div class="flex flex-wrap items-center gap-2 w-full lg:w-auto">
+        <div class="inline-flex p-1 rounded-xl bg-[#0B0D11] border border-white/[0.08] w-full sm:w-auto" role="tablist" aria-label="단어장 보기 전환">
+          <button
+            id="viewTabDecksBtn"
+            type="button"
+            role="tab"
+            aria-selected="true"
+            class="flex-1 sm:flex-initial px-4 py-1.5 sm:py-2 rounded-lg text-xs sm:text-[13px] font-bold bg-[#1E2432] text-inkPrimary border border-white/[0.09] shadow-sm transition flex items-center justify-center gap-1.5 whitespace-nowrap"
+          >
+            <span>🎬</span>
+            <span>영상별 덱</span>
+            <span id="deckCountTabBadge" class="text-[11px] font-mono text-gold">0</span>
+          </button>
+          <button
+            id="viewTabAllBtn"
+            type="button"
+            role="tab"
+            aria-selected="false"
+            class="flex-1 sm:flex-initial px-4 py-1.5 sm:py-2 rounded-lg text-xs sm:text-[13px] font-semibold text-inkSecondary hover:text-inkPrimary border border-transparent transition flex items-center justify-center gap-1.5 whitespace-nowrap"
+          >
+            <span>📚</span>
+            <span>전체 단어</span>
+            <span id="allCountTabBadge" class="text-[11px] font-mono text-inkMuted">0</span>
+          </button>
+        </div>
+
+        <!-- Mutually-Exclusive Review Mask Mode Switcher -->
+        <div
+          id="reviewMaskSwitcher"
+          class="inline-flex p-1 rounded-xl bg-[#0B0D11] border border-white/[0.08] w-full sm:w-auto"
+          role="group"
+          aria-label="복습 가리기 모드"
         >
-          <span>🎬</span>
-          <span>영상별 덱</span>
-          <span id="deckCountTabBadge" class="text-[11px] font-mono text-gold">0</span>
-        </button>
-        <button
-          id="viewTabAllBtn"
-          type="button"
-          role="tab"
-          aria-selected="false"
-          class="flex-1 sm:flex-initial px-4 py-1.5 sm:py-2 rounded-lg text-xs sm:text-[13px] font-semibold text-inkSecondary hover:text-inkPrimary border border-transparent transition flex items-center justify-center gap-1.5 whitespace-nowrap"
-        >
-          <span>📚</span>
-          <span>전체 단어</span>
-          <span id="allCountTabBadge" class="text-[11px] font-mono text-inkMuted">0</span>
-        </button>
+          <button
+            id="maskModeNoneBtn"
+            type="button"
+            data-mask-mode="none"
+            aria-pressed="true"
+            class="flex-1 sm:flex-initial px-2.5 sm:px-3 py-1.5 rounded-lg text-[11.5px] sm:text-xs font-bold bg-[#1E2432] text-inkPrimary border border-white/[0.09] transition whitespace-nowrap"
+          >
+            👁️ 모두 보기
+          </button>
+          <button
+            id="maskModeMeaningBtn"
+            type="button"
+            data-mask-mode="meaning"
+            aria-pressed="false"
+            title="한국어 뜻을 가리고 카드를 클릭해 확인"
+            class="flex-1 sm:flex-initial px-2.5 sm:px-3 py-1.5 rounded-lg text-[11.5px] sm:text-xs font-semibold text-inkSecondary hover:text-inkPrimary border border-transparent transition whitespace-nowrap"
+          >
+            🙈 뜻 가리기
+          </button>
+          <button
+            id="maskModeEnglishBtn"
+            type="button"
+            data-mask-mode="english"
+            aria-pressed="false"
+            title="영어 단어·숙어·예문을 가리고 한국어 뜻을 보며 복습"
+            class="flex-1 sm:flex-initial px-2.5 sm:px-3 py-1.5 rounded-lg text-[11.5px] sm:text-xs font-semibold text-inkSecondary hover:text-inkPrimary border border-transparent transition whitespace-nowrap"
+          >
+            🙈 영어 가리기
+          </button>
+        </div>
       </div>
 
       <!-- Compact Overall Mastery Pill -->
-      <div id="overallStatsPill" class="hidden md:flex items-center gap-3 px-3.5 py-1.5 rounded-xl bg-[#12151C] border border-white/[0.07] text-xs">
+      <div id="overallStatsPill" class="hidden xl:flex items-center gap-3 px-3.5 py-1.5 rounded-xl bg-[#12151C] border border-white/[0.07] text-xs">
         <span class="text-inkSecondary">학습 중 <b id="statLearningCount" class="font-mono text-[#F8D97B]">0</b></span>
         <span class="text-white/15">|</span>
         <span class="text-inkSecondary">별표 <b id="statStarredCount" class="font-mono text-gold">0</b></span>
@@ -509,7 +559,7 @@
   <div id="toastRoot" class="fixed bottom-6 left-1/2 -translate-x-1/2 z-[9999] pointer-events-none"></div>
 
   <script>
-    const APP_VERSION = '2026.12.23.40';
+    const APP_VERSION = '2026.12.23.41';
     const STORAGE_VIDEOS_KEY = 'dual_sub_room_videos_v2';
     const STORAGE_VOCAB_KEY = 'dual_sub_room_saved_vocab_v2';
     const UNLINKED_GROUP_KEY = '__unlinked__';
@@ -537,7 +587,7 @@
 
     let currentTopView = 'decks'; // 'decks' | 'all'
     let activeDeckKey = null;     // null = overview grid, string = focused deck detail
-    let hideMeaningsMode = false;
+    let reviewMaskMode = 'none';  // 'none' (모두 보기) | 'meaning' (뜻 가리기) | 'english' (영어 가리기)
     let activeDiffPopoverWord = null;
 
     // Deck overview filters
@@ -1140,16 +1190,20 @@
       const jumpUrl = resolveVocabJumpUrl(item);
       const cleanVideoTitle = deckTitle || stripPartPrefixFromTitle(item.videoTitle) || '';
 
-      const card = document.createElement('article');
-      card.className = `word-card rounded-2xl p-4 flex flex-col justify-between gap-3 ${isMastered ? 'is-mastered' : ''}`;
+      const isMeaningMask = reviewMaskMode === 'meaning';
+      const isEnglishMask = reviewMaskMode === 'english';
 
-      const maskCls = hideMeaningsMode ? 'meaning-masked' : '';
+      const card = document.createElement('article');
+      card.className = `word-card rounded-2xl p-4 flex flex-col justify-between gap-3 ${isMastered ? 'is-mastered' : ''} ${isEnglishMask ? 'english-masked' : ''}`;
+
+      const meaningMaskCls = isMeaningMask ? 'meaning-masked' : '';
       card.innerHTML = `
         <div class="space-y-2.5 min-w-0">
           <!-- Top Row: Word + Difficulty Badge + Type + Quick Tools -->
           <div class="flex items-start justify-between gap-2">
             <div class="flex items-center gap-1.5 flex-wrap min-w-0">
-              <span class="px-2.5 py-0.5 rounded-lg bg-gold/16 border border-gold/30 font-en text-[15px] sm:text-base font-extrabold text-[#F8D97B] break-words">${escapeHtml(item.word)}</span>
+              <span class="px-2.5 py-0.5 rounded-lg bg-gold/16 border border-gold/30 font-en text-[15px] sm:text-base font-extrabold text-[#F8D97B] break-words"><span class="english-mask-content">${escapeHtml(item.word)}</span></span>
+              <span class="english-mask-hint items-center gap-1 px-2 py-0.5 rounded-md bg-skyStudio/14 border border-skyStudio/35 text-[10.5px] font-semibold text-[#7DD3FC] whitespace-nowrap">🙈 클릭해서 영어 확인</span>
               <button
                 type="button"
                 class="card-diff-btn inline-flex items-center gap-1 px-2 py-0.5 rounded-md border text-[10.5px] font-bold active:scale-95 transition whitespace-nowrap ${diffMeta.badgeCls}"
@@ -1164,8 +1218,8 @@
             </div>
           </div>
 
-          <!-- Meaning & Note (Blurrable in Review Mode) -->
-          <div class="meaning-mask-box ${maskCls} rounded-xl bg-[#0B0D11]/65 border border-white/[0.06] px-3 py-2.5 space-y-1">
+          <!-- Meaning & Note (Blurrable in Meaning-Mask Mode; always crisp in English-Mask Mode) -->
+          <div class="meaning-mask-box ${meaningMaskCls} rounded-xl bg-[#0B0D11]/65 border border-white/[0.06] px-3 py-2.5 space-y-1">
             <div class="meaning-mask-hint items-center gap-1.5 text-[11px] font-semibold text-gold/90 mb-0.5">
               <span>🙈</span><span>터치/클릭해서 뜻 확인</span>
             </div>
@@ -1177,7 +1231,7 @@
             </div>
           </div>
 
-          ${item.contextEn ? `<p class="font-en text-xs text-inkSecondary/85 italic leading-relaxed border-l-2 border-gold/30 pl-2.5">"${escapeHtml(item.contextEn)}"</p>` : ''}
+          ${item.contextEn ? `<p class="font-en text-xs text-inkSecondary/85 italic leading-relaxed border-l-2 border-gold/30 pl-2.5"><span class="english-mask-content">"${escapeHtml(item.contextEn)}"</span></p>` : ''}
         </div>
 
         <!-- Bottom Action Bar -->
@@ -1216,24 +1270,43 @@
           openVocabDiffPopover(diffBtn, item.word, item.difficulty);
         });
       }
-      card.querySelector('.card-speak-btn').addEventListener('click', () => speakEnglish(item.word));
+      card.querySelector('.card-speak-btn').addEventListener('click', (e) => {
+        e.stopPropagation();
+        speakEnglish(item.word);
+      });
       const maskBox = card.querySelector('.meaning-mask-box');
       if (maskBox) {
-        maskBox.addEventListener('click', () => {
-          if (hideMeaningsMode) maskBox.classList.toggle('is-revealed');
+        maskBox.addEventListener('click', (e) => {
+          if (reviewMaskMode === 'meaning') {
+            e.stopPropagation();
+            maskBox.classList.toggle('is-revealed');
+          }
         });
       }
-      card.querySelector('.card-star-btn').addEventListener('click', () => {
+      card.addEventListener('click', (e) => {
+        if (e.target && e.target.closest && e.target.closest('button, a')) return;
+        if (reviewMaskMode === 'english') {
+          card.classList.toggle('is-revealed');
+        } else if (reviewMaskMode === 'meaning' && maskBox) {
+          maskBox.classList.toggle('is-revealed');
+        }
+      });
+      card.querySelector('.card-star-btn').addEventListener('click', (e) => {
+        e.stopPropagation();
         updateVocabItem(item.word, { starred: !isStarred });
       });
-      card.querySelector('.card-master-btn').addEventListener('click', () => {
+      card.querySelector('.card-master-btn').addEventListener('click', (e) => {
+        e.stopPropagation();
         updateVocabItem(
           item.word,
           { status: isMastered ? 'learning' : 'mastered' },
           isMastered ? `'${item.word}' → 학습 중` : `✅ '${item.word}' 외움 완료!`
         );
       });
-      card.querySelector('.card-delete-btn').addEventListener('click', () => deleteVocabItem(item.word));
+      card.querySelector('.card-delete-btn').addEventListener('click', (e) => {
+        e.stopPropagation();
+        deleteVocabItem(item.word);
+      });
 
       return card;
     }
@@ -1255,18 +1328,23 @@
       document.getElementById('statStarredCount').textContent = String(starred);
       document.getElementById('statMasteredCount').textContent = String(mastered);
 
-      // Update hide-meaning toggle visual
-      const hmBtn = document.getElementById('hideMeaningToggleBtn');
-      const hmIcon = document.getElementById('hideMeaningIcon');
-      const hmLabel = document.getElementById('hideMeaningLabel');
-      if (hmBtn) {
-        hmBtn.setAttribute('aria-pressed', String(hideMeaningsMode));
-        hmBtn.className = hideMeaningsMode
-          ? 'fold-tight h-8 sm:h-9 px-2.5 sm:px-3 rounded-lg sm:rounded-xl bg-gold/20 border border-gold/45 text-[#F8D97B] flex items-center gap-1.5 text-xs font-bold active:scale-95 transition whitespace-nowrap'
-          : 'fold-tight h-8 sm:h-9 px-2.5 sm:px-3 rounded-lg sm:rounded-xl bg-[#141821] hover:bg-[#1E2432] border border-white/[0.1] text-inkSecondary hover:text-inkPrimary flex items-center gap-1.5 text-xs font-semibold active:scale-95 transition whitespace-nowrap';
+      // Update 3-way review mask switcher visual
+      const baseBtn = 'flex-1 sm:flex-initial px-2.5 sm:px-3 py-1.5 rounded-lg text-[11.5px] sm:text-xs transition whitespace-nowrap active:scale-95';
+      const inactiveCls = `${baseBtn} font-semibold text-inkSecondary hover:text-inkPrimary border border-transparent`;
+      const activeClsMap = {
+        none: `${baseBtn} font-bold bg-[#1E2432] text-inkPrimary border border-white/[0.1] shadow-sm`,
+        meaning: `${baseBtn} font-bold bg-gold/20 text-[#F8D97B] border border-gold/45 shadow-sm`,
+        english: `${baseBtn} font-bold bg-skyStudio/20 text-[#7DD3FC] border border-skyStudio/45 shadow-sm`
+      };
+      const switcher = document.getElementById('reviewMaskSwitcher');
+      if (switcher) {
+        switcher.querySelectorAll('[data-mask-mode]').forEach((btn) => {
+          const m = btn.dataset.maskMode || 'none';
+          const isAct = reviewMaskMode === m;
+          btn.setAttribute('aria-pressed', String(isAct));
+          btn.className = isAct ? (activeClsMap[m] || activeClsMap.none) : inactiveCls;
+        });
       }
-      if (hmIcon) hmIcon.textContent = hideMeaningsMode ? '🙈' : '👁️';
-      if (hmLabel) hmLabel.textContent = hideMeaningsMode ? '뜻 가림 ON' : '뜻 가리기';
     }
 
     function renderDecksGrid(decks) {
@@ -1820,11 +1898,25 @@
         activeDeckKey = null;
         renderAll();
       });
-      document.getElementById('hideMeaningToggleBtn').addEventListener('click', () => {
-        hideMeaningsMode = !hideMeaningsMode;
-        renderAll();
-        showToast(hideMeaningsMode ? '🙈 뜻 가리기 ON · 카드를 클릭하면 뜻이 보여요!' : '👁️ 모든 뜻이 다시 표시돼요.');
-      });
+      const reviewMaskSwitcher = document.getElementById('reviewMaskSwitcher');
+      if (reviewMaskSwitcher) {
+        reviewMaskSwitcher.addEventListener('click', (e) => {
+          const btn = e.target.closest('[data-mask-mode]');
+          if (!btn) return;
+          const requested = btn.dataset.maskMode || 'none';
+          const nextMode = (requested !== 'none' && reviewMaskMode === requested) ? 'none' : requested;
+          if (nextMode === reviewMaskMode) return;
+          reviewMaskMode = nextMode;
+          renderAll();
+          if (reviewMaskMode === 'meaning') {
+            showToast('🙈 뜻 가리기 ON · 카드를 클릭하면 뜻이 보여요!');
+          } else if (reviewMaskMode === 'english') {
+            showToast('🙈 영어 가리기 ON · 카드를 클릭하면 영어가 보여요!');
+          } else {
+            showToast('👁️ 모두 보기 · 영어와 뜻이 모두 표시돼요.');
+          }
+        });
+      }
       document.getElementById('exportCsvBtn').addEventListener('click', exportAllVocabCsv);
 
       // Deck overview controls

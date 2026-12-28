@@ -2,7 +2,7 @@
 <html lang="ko" class="dark">
 <head>
   <!-- PWA App Manifest & Icons -->
-  <link rel="manifest" href="./manifest.json?v=2026.12.23.40" />
+  <link rel="manifest" href="./manifest.json?v=2026.12.23.41" />
   <meta name="theme-color" content="#0B0D11" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black" />
@@ -2456,6 +2456,10 @@
                 <input id="restoreJsonInput" type="file" accept=".json" class="hidden" />
               </div>
             </div>
+            <div id="currentVideoVocabScopeBar" class="hidden flex items-center gap-1.5 pt-0.5">
+              <button id="vocabScopeGroupBtn" type="button" class="flex-1 py-1 px-2.5 rounded-lg text-[11px] font-bold bg-gold/18 text-[#F8D97B] border border-gold/40 transition whitespace-nowrap">전체 파트 (0)</button>
+              <button id="vocabScopePartBtn" type="button" class="flex-1 py-1 px-2.5 rounded-lg text-[11px] font-semibold bg-[#0B0D11] text-inkSecondary hover:text-inkPrimary border border-white/[0.08] transition whitespace-nowrap">현재 파트만 (0)</button>
+            </div>
             <a
               id="openFullVocabPageBtn"
               href="./vocab.html"
@@ -2490,7 +2494,7 @@
               <input id="inlineMeaningInput" type="text" placeholder="한국어 뜻" class="px-3 py-2 rounded-lg bg-[#12151C] border border-white/[0.09] text-xs lg:text-sm text-inkPrimary placeholder:text-inkMuted focus:outline-none focus:ring-2 focus:ring-gold/30 focus:border-gold/40" />
             </div>
             <div class="diff-picker-row">
-              <span class="text-[11px] font-semibold text-inkMuted">난이도 <span class="font-normal opacity-75">(선택)</span></span>
+              <span class="text-[11px] font-semibold text-inkMuted">난이도 <span id="inlineDiffStateLabel" class="font-normal text-inkSecondary">· 미지정</span></span>
               <div id="inlineDiffPicker" class="diff-picker-group" role="group" aria-label="단어 난이도 선택">
                 <button type="button" class="diff-choice-btn" data-diff="basic" aria-pressed="false">하급</button>
                 <button type="button" class="diff-choice-btn" data-diff="intermediate" aria-pressed="false">중급</button>
@@ -2562,9 +2566,9 @@
         <p id="selWordNote" class="hidden text-[11.5px] leading-snug break-keep"></p>
       </div>
 
-      <!-- Difficulty Selector Row (Optional: basic / intermediate / advanced) -->
+      <!-- Difficulty Selector Row (Default: 미지정 / Optional: basic / intermediate / advanced) -->
       <div class="px-3 py-1.5 border-t border-white/[0.08] diff-picker-row">
-        <span class="text-[10.5px] font-semibold text-inkMuted">난이도</span>
+        <span class="text-[10.5px] font-semibold text-inkMuted">난이도 <span id="selDiffStateLabel" class="font-normal text-inkSecondary">· 미지정</span></span>
         <div id="selDiffPicker" class="diff-picker-group" role="group" aria-label="저장 난이도 선택">
           <button type="button" class="diff-choice-btn" data-diff="basic" aria-pressed="false">하급</button>
           <button type="button" class="diff-choice-btn" data-diff="intermediate" aria-pressed="false">중급</button>
@@ -2668,7 +2672,7 @@
         </div>
 
         <div class="diff-picker-row pt-0.5">
-          <span class="text-xs font-semibold text-inkSecondary">난이도 <span class="text-[11px] font-normal text-inkMuted">(선택 안 하면 미지정)</span></span>
+          <span class="text-xs font-semibold text-inkSecondary">난이도 <span id="cwDiffStateLabel" class="text-[11px] font-normal text-inkMuted">· 미지정 (기본)</span></span>
           <div id="cwDiffPicker" class="diff-picker-group" role="group" aria-label="단어 난이도 선택">
             <button type="button" class="diff-choice-btn" data-diff="basic" aria-pressed="false">하급</button>
             <button type="button" class="diff-choice-btn" data-diff="intermediate" aria-pressed="false">중급</button>
@@ -3146,20 +3150,38 @@
       return { isPart: false, startSec: 0, endSec: 0 };
     }
 
+    function cleanVideoIdString(raw) {
+      const s = String(raw || '').trim();
+      if (!s) return '';
+      const low = s.toLowerCase();
+      if (low === 'undefined' || low === 'null' || low === 'nan') return '';
+      return s;
+    }
+
+    function extractCanonicalVideoKey(raw) {
+      const s = cleanVideoIdString(raw);
+      if (!s) return '';
+      if (/^https?:\/\//i.test(s) || s.includes('youtube.com') || s.includes('youtu.be')) {
+        const m = s.match(/(?:v=|youtu\.be\/|embed\/|shorts\/)([a-zA-Z0-9_-]{11})/);
+        if (m && m[1]) return m[1];
+      }
+      return s.replace(/_p\d+$/i, '').trim();
+    }
+
     function getVideoGroupKey(videoObjOrId) {
       let v = null;
       if (videoObjOrId && typeof videoObjOrId === 'object') {
         v = videoObjOrId;
       } else if (typeof videoObjOrId === 'string') {
+        const cleanId = cleanVideoIdString(videoObjOrId);
+        if (!cleanId) return '';
         const list = typeof videos !== 'undefined' && Array.isArray(videos) ? videos : [];
-        v = list.find(x => x && x.videoId === videoObjOrId) || { videoId: videoObjOrId };
+        v = list.find(x => x && x.videoId === cleanId) || { videoId: cleanId };
       }
       if (!v) return '';
-      if (v.youtubeId && String(v.youtubeId).trim()) {
-        return String(v.youtubeId).trim();
-      }
-      const rawId = String(v.videoId || '').trim();
-      return rawId.replace(/_p\d+$/i, '');
+      const yt = extractCanonicalVideoKey(v.youtubeId);
+      if (yt) return yt;
+      return extractCanonicalVideoKey(v.videoId);
     }
 
     function getVideoPartNumber(videoObj) {
@@ -3529,10 +3551,37 @@
       if (syncCloud) syncSubpathToCloud('activeVideoId', currentVideoId, { notifyOnError: false });
     }
 
+    function normalizeSavedVocabList(raw) {
+      const arr = Array.isArray(raw) ? raw : (raw && typeof raw === 'object' ? Object.values(raw) : []);
+      return arr
+        .filter(item => item && typeof item === 'object' && String(item.word || '').trim())
+        .map(item => {
+          const cleanVid = cleanVideoIdString(item.videoId);
+          const cleanYt = extractCanonicalVideoKey(item.youtubeId || cleanVid);
+          const rawDiff = String(item.difficulty || '').trim().toLowerCase();
+          let normDiff = '';
+          if (rawDiff === 'advanced' || rawDiff === 'high' || rawDiff === 'hard' || rawDiff === '고급') normDiff = 'advanced';
+          else if (rawDiff === 'intermediate' || rawDiff === 'medium' || rawDiff === 'mid' || rawDiff === '중급') normDiff = 'intermediate';
+          else if (rawDiff === 'basic' || rawDiff === 'beginner' || rawDiff === 'easy' || rawDiff === 'low' || rawDiff === '하급') normDiff = 'basic';
+          return {
+            ...item,
+            word: String(item.word || '').trim(),
+            meaning: String(item.meaning || '').trim(),
+            note: String(item.note || '').trim(),
+            difficulty: normDiff,
+            videoId: cleanVid,
+            youtubeId: cleanYt,
+            videoTitle: String(item.videoTitle || '').trim(),
+            status: item.status === 'mastered' ? 'mastered' : 'learning',
+            starred: Boolean(item.starred)
+          };
+        });
+    }
+
     function loadSavedVocab() {
       try {
         const raw = localStorage.getItem(STORAGE_VOCAB_KEY);
-        return raw ? JSON.parse(raw) : [];
+        return raw ? normalizeSavedVocabList(JSON.parse(raw)) : [];
       } catch (e) { return []; }
     }
 
@@ -4223,6 +4272,8 @@
       const wasHome = document.body.classList.contains('pc-home-mode');
       closeCardCategoryPopover();
       document.body.classList.remove('pc-home-mode');
+      if (typeof updateSavedVocabBadge === 'function') updateSavedVocabBadge();
+      if (typeof renderSavedVocabList === 'function') renderSavedVocabList();
       if (!isPcDesktopViewport()) return;
       const targetVid = String(videoId || currentVideoId || '').trim();
       const curState = window.history.state;
@@ -5774,6 +5825,16 @@
         btn.classList.toggle('is-active', isOn);
         btn.setAttribute('aria-pressed', String(isOn));
       });
+      const labelMap = {
+        selDiffPicker: 'selDiffStateLabel',
+        cwDiffPicker: 'cwDiffStateLabel',
+        inlineDiffPicker: 'inlineDiffStateLabel'
+      };
+      const labelEl = document.getElementById(labelMap[containerId]);
+      if (labelEl) {
+        const meta = getVocabDifficultyMeta(norm);
+        labelEl.textContent = norm ? `· ${meta.label}` : (containerId === 'cwDiffPicker' ? '· 미지정 (기본)' : '· 미지정');
+      }
     }
 
     function findSavedVocabByWord(word) {
@@ -6636,7 +6697,11 @@
         stopFallbackTimer();
         isLoopingSentence = false;
         loopSentenceIndex = -1;
-        if (videoChanged) showBookmarksOnly = false;
+        if (videoChanged) {
+          showBookmarksOnly = false;
+          const vs = document.getElementById('vocabSearchInput');
+          if (vs) vs.value = '';
+        }
         activeIndex = 0;
         fallbackTime = resumeStartSeconds;
         lastKnownRawTime = resumeStartSeconds;
@@ -7019,8 +7084,16 @@
       return savedVocab.some(item => item.word.toLowerCase() === (word || '').toLowerCase());
     }
 
+    let currentVideoVocabScope = 'group'; // 'group' (원 영상 전체 파트) | 'part' (현재 파트만)
+
+    function getStrictCurrentVideo() {
+      const targetId = cleanVideoIdString(currentVideoId);
+      if (!targetId || !Array.isArray(videos)) return null;
+      return videos.find(v => v && cleanVideoIdString(v.videoId) === targetId) || null;
+    }
+
     function resolveVocabSourceContext(vocabItem, timestampSec) {
-      const vid = getCurrentVideo();
+      const vid = getStrictCurrentVideo() || getCurrentVideo();
       const subs = (vid && Array.isArray(vid.subtitles)) ? vid.subtitles : [];
       let seg = null;
       if (vocabItem && Number.isInteger(vocabItem.segIdx) && subs[vocabItem.segIdx]) {
@@ -7035,8 +7108,9 @@
         seg = subs[activeIndex];
       }
 
-      const resolvedVideoId = String((vocabItem && vocabItem.videoId) || (vid && vid.videoId) || currentVideoId || '').trim();
-      const resolvedVideoTitle = String((vocabItem && vocabItem.videoTitle) || (vid && vid.title) || '').trim();
+      const resolvedVideoId = cleanVideoIdString((vid && vid.videoId) || currentVideoId);
+      const resolvedYoutubeId = getVideoGroupKey(vid || resolvedVideoId);
+      const resolvedVideoTitle = String((vid && vid.title) || (vocabItem && vocabItem.videoTitle) || '').trim();
       const rawTime = (typeof timestampSec === 'number' && Number.isFinite(timestampSec))
         ? timestampSec
         : (seg && Number.isFinite(Number(seg.time)) ? Number(seg.time) : null);
@@ -7045,37 +7119,59 @@
 
       return {
         videoId: resolvedVideoId,
+        youtubeId: resolvedYoutubeId,
         videoTitle: resolvedVideoTitle,
         time: resolvedTime,
         contextEn: resolvedContextEn
       };
     }
 
-    function doesVocabBelongToCurrentVideo(item, vidObj) {
-      const targetVid = vidObj || getCurrentVideo();
-      if (!item || !targetVid) return false;
-      const curId = String(targetVid.videoId || '').trim();
-      const curGroup = getVideoGroupKey(targetVid);
-      const itemVidId = String(item.videoId || '').trim();
-      if (itemVidId) {
-        if (itemVidId === curId) return true;
-        const itemGroup = getVideoGroupKey(itemVidId);
-        if (curGroup && itemGroup && itemGroup === curGroup) return true;
+    function doesVocabBelongToCurrentVideo(item, vidObj, options = {}) {
+      if (!item || typeof item !== 'object') return false;
+      const targetVid = vidObj || getStrictCurrentVideo();
+      const curId = cleanVideoIdString((targetVid && targetVid.videoId) || currentVideoId);
+      if (!curId) return false;
+      const curGroup = targetVid ? getVideoGroupKey(targetVid) : extractCanonicalVideoKey(curId);
+      const exactPartOnly = Boolean(options && options.exactPartOnly);
+
+      const itemVidId = cleanVideoIdString(item.videoId);
+      const itemYtId = extractCanonicalVideoKey(item.youtubeId || itemVidId);
+
+      if (itemVidId || itemYtId) {
+        if (exactPartOnly && /_p\d+$/i.test(curId)) {
+          return Boolean(itemVidId && itemVidId === curId);
+        }
+        if (itemVidId && itemVidId === curId) return true;
+        if (curGroup && itemYtId && itemYtId === curGroup) return true;
         return false;
       }
-      // Legacy fallback for older saved items without videoId
-      if (item.videoTitle && targetVid.title) {
+
+      // Strict legacy fallback ONLY when item has neither videoId nor youtubeId
+      if (targetVid && item.videoTitle && targetVid.title) {
         const cleanItemTitle = stripPartPrefixFromTitle(item.videoTitle);
         const cleanCurTitle = stripPartPrefixFromTitle(targetVid.title);
-        if (cleanItemTitle && cleanCurTitle && cleanItemTitle === cleanCurTitle) return true;
+        if (
+          cleanItemTitle &&
+          cleanCurTitle &&
+          !/^YouTube\s*\(/i.test(cleanItemTitle) &&
+          cleanItemTitle.toLowerCase() === cleanCurTitle.toLowerCase()
+        ) {
+          return true;
+        }
       }
       return false;
     }
 
-    function getVocabListForCurrentVideo() {
-      const curVid = getCurrentVideo();
-      if (!curVid) return [];
-      return (savedVocab || []).filter(item => doesVocabBelongToCurrentVideo(item, curVid));
+    function getVocabListForCurrentVideo(options = {}) {
+      const curVid = getStrictCurrentVideo();
+      const curId = cleanVideoIdString((curVid && curVid.videoId) || currentVideoId);
+      if (!curId) return [];
+      const curGroup = getPartGroupForVideoId(curId);
+      const isMultiPart = Boolean(curGroup && curGroup.isMultiPart);
+      const exactPartOnly = options.exactPartOnly !== undefined
+        ? Boolean(options.exactPartOnly)
+        : (isMultiPart && currentVideoVocabScope === 'part');
+      return (savedVocab || []).filter(item => doesVocabBelongToCurrentVideo(item, curVid, { exactPartOnly }));
     }
 
     function addOrUpdateCustomVocab(vocabItem, timestampSec) {
@@ -7092,6 +7188,7 @@
         note: (vocabItem.note || '').trim(),
         difficulty: normalizedDifficulty,
         videoId: src.videoId,
+        youtubeId: src.youtubeId,
         videoTitle: src.videoTitle,
         time: src.time !== null ? src.time : 0,
         contextEn: src.contextEn,
@@ -7107,6 +7204,7 @@
           starred: Boolean(prev.starred),
           createdAt: prev.createdAt || now,
           videoId: entry.videoId || prev.videoId || '',
+          youtubeId: entry.youtubeId || prev.youtubeId || extractCanonicalVideoKey(entry.videoId || prev.videoId || ''),
           videoTitle: entry.videoTitle || prev.videoTitle || '',
           contextEn: entry.contextEn || prev.contextEn || ''
         };
@@ -7142,6 +7240,7 @@
           note: vocabItem.note || '',
           difficulty: normalizeVocabDifficulty(vocabItem.difficulty),
           videoId: src.videoId,
+          youtubeId: src.youtubeId,
           videoTitle: src.videoTitle,
           time: src.time !== null ? src.time : 0,
           contextEn: src.contextEn,
@@ -7174,20 +7273,48 @@
     }
 
     function updateSavedVocabBadge() {
-      const currentList = getVocabListForCurrentVideo();
+      const curVid = getStrictCurrentVideo();
+      const curId = cleanVideoIdString((curVid && curVid.videoId) || currentVideoId);
+      const curGroup = getPartGroupForVideoId(curId);
+      const isMultiPart = Boolean(curGroup && curGroup.isMultiPart);
+      const groupList = getVocabListForCurrentVideo({ exactPartOnly: false });
+      const partList = isMultiPart ? getVocabListForCurrentVideo({ exactPartOnly: true }) : groupList;
+      const activeList = (isMultiPart && currentVideoVocabScope === 'part') ? partList : groupList;
       const totalCount = (savedVocab || []).length;
+
       const badgeEl = document.getElementById('savedVocabCountBadge');
-      if (badgeEl) badgeEl.textContent = currentList.length;
+      if (badgeEl) badgeEl.textContent = activeList.length;
       const hintEl = document.getElementById('currentVideoVocabTotalHint');
-      if (hintEl) hintEl.textContent = `(${currentList.length}개)`;
+      if (hintEl) hintEl.textContent = `(${activeList.length}개)`;
       const allPillEl = document.getElementById('allSavedVocabCountPill');
       if (allPillEl) allPillEl.textContent = `전체 ${totalCount}개`;
+
+      const scopeBar = document.getElementById('currentVideoVocabScopeBar');
+      const groupBtn = document.getElementById('vocabScopeGroupBtn');
+      const partBtn = document.getElementById('vocabScopePartBtn');
+      if (scopeBar && groupBtn && partBtn) {
+        if (isMultiPart) {
+          scopeBar.classList.remove('hidden');
+          const curPartNum = getVideoPartNumber(curVid || { videoId: curId });
+          groupBtn.textContent = `전체 파트 (${groupList.length})`;
+          partBtn.textContent = `현재 파트${curPartNum > 0 ? ` P${curPartNum}` : ''}만 (${partList.length})`;
+          const onCls = 'flex-1 py-1 px-2.5 rounded-lg text-[11px] font-bold bg-gold/18 text-[#F8D97B] border border-gold/40 transition whitespace-nowrap';
+          const offCls = 'flex-1 py-1 px-2.5 rounded-lg text-[11px] font-semibold bg-[#0B0D11] text-inkSecondary hover:text-inkPrimary border border-white/[0.08] transition whitespace-nowrap';
+          groupBtn.className = currentVideoVocabScope === 'group' ? onCls : offCls;
+          partBtn.className = currentVideoVocabScope === 'part' ? onCls : offCls;
+        } else {
+          scopeBar.classList.add('hidden');
+        }
+      }
+
       const subtitleEl = document.getElementById('currentVideoVocabSubtitle');
       if (subtitleEl) {
-        const curGroup = getPartGroupForVideoId(currentVideoId);
-        const curTitle = curGroup ? curGroup.title : (getCurrentVideo() && getCurrentVideo().title) || '';
+        const curTitle = curGroup ? curGroup.title : (curVid && curVid.title) || '';
+        const partLabel = isMultiPart && currentVideoVocabScope === 'part'
+          ? ` (P${getVideoPartNumber(curVid || { videoId: curId }) || ''})`
+          : '';
         subtitleEl.textContent = curTitle
-          ? `${curTitle}에서 저장한 표현만 표시됩니다.`
+          ? `${curTitle}${partLabel}에서 저장한 표현만 표시됩니다.`
           : '현재 재생 중인 영상에서 저장한 표현만 표시됩니다.';
       }
     }
@@ -8163,12 +8290,30 @@
         vocabPanel.classList.remove('hidden');
         scriptPanel.classList.add('hidden');
         scriptControlsBar.classList.add('hidden');
+        updateSavedVocabBadge();
         renderSavedVocabList();
       };
 
       switchToScriptTabFn = switchToScriptTab;
       tabScriptBtn.addEventListener('click', switchToScriptTab);
       tabVocabBtn.addEventListener('click', switchToVocabTab);
+
+      const vocabScopeGroupBtn = document.getElementById('vocabScopeGroupBtn');
+      const vocabScopePartBtn = document.getElementById('vocabScopePartBtn');
+      if (vocabScopeGroupBtn) {
+        vocabScopeGroupBtn.addEventListener('click', () => {
+          currentVideoVocabScope = 'group';
+          updateSavedVocabBadge();
+          renderSavedVocabList();
+        });
+      }
+      if (vocabScopePartBtn) {
+        vocabScopePartBtn.addEventListener('click', () => {
+          currentVideoVocabScope = 'part';
+          updateSavedVocabBadge();
+          renderSavedVocabList();
+        });
+      }
 
       // Default to collapsed on mobile (CSS only applies under @media (max-width: 768px), PC untouched)
       applyMobileScriptCollapsed(true);
@@ -10082,8 +10227,11 @@
             }
             try { localStorage.setItem(STORAGE_VIDEOS_KEY, JSON.stringify(videos)); } catch (e) {}
           }
-          if (Array.isArray(data.savedVocab)) {
-            savedVocab = data.savedVocab;
+          if (data.savedVocab !== undefined) {
+            savedVocab = normalizeSavedVocabList(data.savedVocab);
+            try { localStorage.setItem(STORAGE_VOCAB_KEY, JSON.stringify(savedVocab)); } catch (e) {}
+          } else if (hasCompletedInitialRemoteSync && data.savedVocab === undefined) {
+            savedVocab = [];
             try { localStorage.setItem(STORAGE_VOCAB_KEY, JSON.stringify(savedVocab)); } catch (e) {}
           }
           if (data.bookmarkedSentences && typeof data.bookmarkedSentences === 'object') {
@@ -10480,7 +10628,7 @@
     }
 
     // ==================== PWA Auto-Update & Cache-Bypass Refresh ====================
-    const APP_VERSION = '2026.12.23.40';
+    const APP_VERSION = '2026.12.23.41';
     const STORAGE_APP_VERSION_KEY = 'dual_sub_room_app_version_v1';
     const STORAGE_SESSION_RELOADED_VER_KEY = 'dual_sub_room_session_reloaded_ver_v1';
     let pwaSwRegistration = null;
