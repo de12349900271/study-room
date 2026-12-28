@@ -838,6 +838,32 @@ def _extract_gemini_rows(raw_resp: Any) -> list[dict[str, Any]]:
     raise ValueError("응답이 JSON 배열이 아닙니다.")
 
 
+def _is_splittable_json_error(exc: Exception) -> bool:
+    """청크 크기가 커서 생기는 JSON 파싱·형식·문장 누락·응답 잘림 오류인지 판별합니다.
+    (429/네트워크 일시 장애는 분할하지 않고 일반 대기 후 재시도합니다.)
+    """
+    if isinstance(exc, (json.JSONDecodeError, ValueError)):
+        return True
+    msg = str(exc).lower()
+    if any(tok in msg for tok in ("429", "rate limit", "quota", "timeout", "timed out", "connection")):
+        return False
+    return any(
+        tok in msg
+        for tok in (
+            "json",
+            "unterminated",
+            "expecting",
+            "응답이 비어",
+            "누락된 문장",
+            "json 배열이 아닙니다",
+        )
+    )
+
+
+class _EmptyVocabRetryError(RuntimeError):
+    """JSON은 정상이나 vocab이 0개여서 동일 범위 1회 재시도할 때 사용(분할 대상 아님)."""
+
+
 def translate_subtitles_with_gemini(
     subtitles: list[dict[str, Any]],
     *,
@@ -846,8 +872,12 @@ def translate_subtitles_with_gemini(
     model: str = DEFAULT_GEMINI_MODEL,
     chunk_size: int = DEFAULT_CHUNK_SIZE,
     max_retries: int = 3,
+    min_split_size: int = 6,
 ) -> list[dict[str, Any]]:
-    """자막 배열을 청크 단위로 Gemini API 번역 및 vocab 생성 후 1:1 병합합니다."""
+    """자막 배열을 청크 단위로 Gemini API 번역 및 vocab 생성 후 1:1 병합합니다.
+    기본 45문장 단위로 요청하며, JSON/누락 오류가 발생하면 같은 크기로 재전송하지 않고
+    반으로 쪼개어 재시도합니다.
+    """
     if not api_key:
         raise ValueError(
             "GEMINI_API_KEY가 설정되어 있지 않습니다. tools/.env 파일에 GEMINI_API_KEY를 입력해 주세요."
@@ -880,9 +910,8 @@ def translate_subtitles_with_gemini(
     total_chunks = math.ceil(total / chunk_size)
     translated_all: dict[int, dict[str, Any]] = {}
 
-    for c_idx in range(total_chunks):
-        start_i = c_idx * chunk_size
-        end_i = min(total, start_i + chunk_size)
+    def _translate_range(start_i: int, end_i: int, label: str, depth: int = 0) -> None:
+        chunk_len = end_i - start_i
         chunk_input = [
             {"idx": i, "time": cleaned_subs[i]["time"], "en": cleaned_subs[i]["en"]}
             for i in range(start_i, end_i)
@@ -890,9 +919,9 @@ def translate_subtitles_with_gemini(
         prev_context = [cleaned_subs[j]["en"] for j in range(max(0, start_i - 2), start_i)]
         prompt = _build_translation_prompt(title, chunk_input, prev_context)
 
-        print(f"  [Gemini 번역] 청크 {c_idx + 1}/{total_chunks} ({start_i + 1}~{end_i}/{total}문장)...")
+        indent = "  " + ("  " * depth)
+        print(f"{indent}[Gemini 번역] {label} ({start_i + 1}~{end_i}/{total}문장)...")
         last_err: Exception | None = None
-        parsed: list[dict[str, Any]] | None = None
 
         for attempt in range(1, max_retries + 1):
             try:
@@ -921,25 +950,42 @@ def translate_subtitles_with_gemini(
                     raise ValueError(f"누락된 문장 인덱스 {len(missing)}개: {missing[:5]}")
 
                 chunk_vocab_count = sum(len(by_idx[i]["vocab"]) for i in range(start_i, end_i))
-                chunk_len = end_i - start_i
                 if chunk_len >= 10 and chunk_vocab_count == 0 and attempt < max_retries:
-                    raise ValueError(
+                    raise _EmptyVocabRetryError(
                         f"청크({chunk_len}문장)에서 유효한 핵심 표현(vocab)이 0개 생성되어 재시도합니다."
                     )
                 if chunk_len >= 10 and chunk_vocab_count == 0:
-                    print(f"    ⚠️ 경고: 청크 {c_idx + 1}의 유효 vocab이 0개입니다.", file=sys.stderr)
+                    print(f"{indent}  ⚠️ 경고: {label}의 유효 vocab이 0개입니다.", file=sys.stderr)
 
-                parsed = [by_idx[i] for i in range(start_i, end_i)]
                 for i in range(start_i, end_i):
                     translated_all[i] = by_idx[i]
-                break
+                return
             except Exception as exc:
                 last_err = exc
-                print(f"    재시도 {attempt}/{max_retries} ({str(exc)[:120]})")
+                # JSON/형식/누락 오류이면 같은 45문장을 그대로 다시 보내지 않고 반으로 쪼개어 재시도
+                if (
+                    not isinstance(exc, _EmptyVocabRetryError)
+                    and _is_splittable_json_error(exc)
+                    and chunk_len >= max(2, min_split_size)
+                ):
+                    mid = start_i + (chunk_len // 2)
+                    print(
+                        f"{indent}  ⚡ JSON/응답 오류 감지 ({str(exc)[:90]}) → "
+                        f"반으로 분할 재시도 ({start_i + 1}~{mid} / {mid + 1}~{end_i})"
+                    )
+                    time.sleep(1)
+                    _translate_range(start_i, mid, f"{label}-A", depth=depth + 1)
+                    _translate_range(mid, end_i, f"{label}-B", depth=depth + 1)
+                    return
+                print(f"{indent}  재시도 {attempt}/{max_retries} ({str(exc)[:120]})")
                 time.sleep(min(6, attempt * 2))
 
-        if parsed is None:
-            raise RuntimeError(f"청크 {c_idx + 1} Gemini 번역 실패: {last_err}")
+        raise RuntimeError(f"{label} Gemini 번역 실패: {last_err}")
+
+    for c_idx in range(total_chunks):
+        start_i = c_idx * chunk_size
+        end_i = min(total, start_i + chunk_size)
+        _translate_range(start_i, end_i, f"청크 {c_idx + 1}/{total_chunks}", depth=0)
 
     merged: list[dict[str, Any]] = []
     for i, sub in enumerate(cleaned_subs):
