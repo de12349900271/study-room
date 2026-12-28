@@ -2,7 +2,7 @@
 <html lang="ko" class="dark">
 <head>
   <!-- PWA App Manifest & Icons -->
-  <link rel="manifest" href="./manifest.json?v=2026.12.23.42" />
+  <link rel="manifest" href="./manifest.json?v=2026.12.23.43" />
   <meta name="theme-color" content="#0B0D11" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black" />
@@ -1791,6 +1791,18 @@
           <span class="hidden lg:inline">단어장</span>
         </a>
 
+        <!-- Writing Studio Page Shortcut -->
+        <a
+          id="headerWritingPageLink"
+          href="./writing.html"
+          title="작문실 (영작 연습) 페이지 열기"
+          aria-label="작문실 페이지 열기"
+          class="shrink-0 h-8 lg:h-9 px-2 lg:px-2.5 rounded-lg lg:rounded-xl bg-[#141821] hover:bg-[#1E2432] border border-white/[0.09] text-inkSecondary hover:text-gold flex items-center justify-center gap-1 active:scale-95 transition text-[12px] lg:text-[13px] font-medium"
+        >
+          <span>✍️</span>
+          <span class="hidden lg:inline">작문실</span>
+        </a>
+
         <!-- 1-Tap Latest Version Force Refresh (bypasses PWA cache without reinstalling) -->
         <button
           id="pwaRefreshBtn"
@@ -1934,6 +1946,9 @@
         <a href="./vocab.html" class="pc-sidebar-item">
           <span class="pc-sidebar-label"><span>🗂️</span><span>단어장</span></span>
           <span id="pcSidebarVocabCount" class="pc-sidebar-badge" style="background: rgba(245,196,81,0.16); color: #F8D97B;">0</span>
+        </a>
+        <a href="./writing.html" class="pc-sidebar-item">
+          <span class="pc-sidebar-label"><span>✍️</span><span>작문실</span></span>
         </a>
       </nav>
 
@@ -10686,7 +10701,7 @@
     }
 
     // ==================== PWA Auto-Update & Cache-Bypass Refresh ====================
-    const APP_VERSION = '2026.12.23.42';
+    const APP_VERSION = '2026.12.23.43';
     const STORAGE_APP_VERSION_KEY = 'dual_sub_room_app_version_v1';
     const STORAGE_SESSION_RELOADED_VER_KEY = 'dual_sub_room_session_reloaded_ver_v1';
     let pwaSwRegistration = null;

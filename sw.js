@@ -1,6 +1,6 @@
-// Study Room Service Worker — URL-string Network-First (supports index.html & vocab.html)
-const SW_CACHE_NAME = 'study-room-shell-v2026-12-23-42';
-const SHELL_PAGES = ['./index.html', './vocab.html'];
+// Study Room Service Worker — URL-string Network-First (supports index.html, vocab.html & writing.html)
+const SW_CACHE_NAME = 'study-room-shell-v2026-12-23-43';
+const SHELL_PAGES = ['./index.html', './vocab.html', './writing.html'];
 
 function buildFreshUrl(relativePath) {
   const u = new URL(relativePath, self.location.href);
@@ -64,14 +64,16 @@ self.addEventListener('fetch', (event) => {
   // IMPORTANT: Never pass a navigate Request object with an init dict to fetch(req, { cache }),
   // as Chromium throws TypeError and falls back to stale cache! Always fetch by fresh URL string.
   const isVocabHtml = url.pathname.endsWith('/vocab.html');
+  const isWritingHtml = url.pathname.endsWith('/writing.html');
   const isHtmlNav =
     req.mode === 'navigate' ||
     url.pathname.endsWith('/') ||
     url.pathname.endsWith('/index.html') ||
-    isVocabHtml;
+    isVocabHtml ||
+    isWritingHtml;
 
   if (isHtmlNav) {
-    const targetPage = isVocabHtml ? './vocab.html' : './index.html';
+    const targetPage = isVocabHtml ? './vocab.html' : (isWritingHtml ? './writing.html' : './index.html');
     event.respondWith(
       fetch(buildFreshUrl(targetPage), { cache: 'no-store' })
         .then((res) => {

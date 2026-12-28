@@ -1,0 +1,869 @@
+<!DOCTYPE html>
+<html lang="ko" class="dark">
+<head>
+  <link rel="manifest" href="./manifest.json?v=2026.12.23.43" />
+  <meta name="theme-color" content="#0B0D11" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black" />
+  <meta name="apple-mobile-web-app-title" content="내 영어 공부방" />
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>작문실 · Dual-Subtitle Study Room</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+KR:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Plus Jakarta Sans', 'Inter', 'Noto Sans KR', '-apple-system', 'BlinkMacSystemFont', 'sans-serif'],
+            en: ['Plus Jakarta Sans', 'Inter', '-apple-system', 'BlinkMacSystemFont', 'sans-serif'],
+            ko: ['Noto Sans KR', 'Inter', '-apple-system', 'sans-serif'],
+          },
+          colors: {
+            obsidian: '#0B0D11',
+            charcoal: '#12151C',
+            surface: '#191D26',
+            elevated: '#212734',
+            inkPrimary: '#F3F5F8',
+            inkSecondary: '#A4AEC0',
+            inkMuted: '#687387',
+            gold: '#F5C451',
+            emeraldStudio: '#34D399',
+            skyStudio: '#38BDF8',
+            roseStudio: '#FB7185',
+          }
+        }
+      }
+    };
+  </script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+  <style>
+    :root {
+      color-scheme: dark;
+      --mobile-top-safe: env(safe-area-inset-top, 0px);
+    }
+    html, body {
+      background-color: #0B0D11;
+      color: #F3F5F8;
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+    }
+    body {
+      background-image:
+        radial-gradient(ellipse 80% 50% at 15% -10%, rgba(245, 196, 81, 0.065), transparent 60%),
+        radial-gradient(ellipse 65% 45% at 90% 0%, rgba(56, 189, 248, 0.05), transparent 55%);
+      min-height: 100vh;
+      min-height: 100dvh;
+      padding-bottom: max(32px, calc(20px + env(safe-area-inset-bottom, 0px)));
+    }
+    @media (max-width: 1023px) and (display-mode: standalone),
+           (max-width: 1023px) and (display-mode: fullscreen),
+           (max-width: 1023px) and (display-mode: minimal-ui) {
+      :root {
+        --mobile-top-safe: max(env(safe-area-inset-top, 0px), 38px);
+      }
+    }
+    .studio-header {
+      padding-top: var(--mobile-top-safe);
+      background: rgba(11, 13, 17, 0.86);
+      backdrop-filter: blur(18px) saturate(140%);
+      -webkit-backdrop-filter: blur(18px) saturate(140%);
+      border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+    }
+    .studio-card {
+      background: linear-gradient(180deg, rgba(25, 29, 38, 0.96) 0%, rgba(18, 21, 28, 0.98) 100%);
+      border: 1px solid rgba(255, 255, 255, 0.075);
+      box-shadow: 0 18px 40px -24px rgba(0, 0, 0, 0.85), inset 0 1px 0 rgba(255, 255, 255, 0.04);
+    }
+    .level-btn {
+      transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease, transform 0.12s ease;
+    }
+    .level-btn:active { transform: scale(0.96); }
+    .level-btn[aria-pressed="true"] {
+      background: rgba(245, 196, 81, 0.16);
+      color: #F8D97B;
+      border-color: rgba(245, 196, 81, 0.45);
+    }
+    #writingInput {
+      resize: vertical;
+      min-height: 300px;
+      line-height: 1.75;
+    }
+    @media (min-width: 1024px) {
+      #writingInput { min-height: 380px; }
+    }
+    .topic-card-enter { animation: topicIn 0.28s cubic-bezier(0.22, 1, 0.36, 1); }
+    @keyframes topicIn {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .archive-item[open] { border-color: rgba(245, 196, 81, 0.32); }
+    .archive-item summary { list-style: none; cursor: pointer; }
+    .archive-item summary::-webkit-details-marker { display: none; }
+    .archive-item .chev { transition: transform 0.18s ease; }
+    .archive-item[open] .chev { transform: rotate(90deg); }
+    .custom-scroll::-webkit-scrollbar { width: 6px; height: 6px; }
+    .custom-scroll::-webkit-scrollbar-track { background: transparent; }
+    .custom-scroll::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.14); border-radius: 999px; }
+    @keyframes toastIn {
+      from { opacity: 0; transform: translate(-50%, 10px); }
+      to { opacity: 1; transform: translate(-50%, 0); }
+    }
+    .toast-anim { animation: toastIn 0.2s cubic-bezier(0.22, 1, 0.36, 1) forwards; }
+    @media (max-width: 390px) {
+      .fold-tight {
+        padding-left: 0.5rem !important;
+        padding-right: 0.5rem !important;
+        font-size: 11px !important;
+      }
+    }
+  </style>
+</head>
+<body class="font-sans text-inkPrimary selection:bg-gold/25 selection:text-gold">
+
+  <!-- Sticky Top Navigation Header -->
+  <header class="studio-header sticky top-0 z-40">
+    <div class="max-w-[1200px] mx-auto px-3 sm:px-5 lg:px-7 py-2.5 sm:py-3 flex items-center justify-between gap-2 sm:gap-3">
+      <div class="flex items-center gap-2 sm:gap-3 min-w-0">
+        <a
+          href="./index.html"
+          class="fold-tight shrink-0 h-8 sm:h-9 px-2.5 sm:px-3 rounded-lg sm:rounded-xl bg-[#141821] hover:bg-[#1E2432] border border-white/[0.1] text-inkPrimary hover:text-gold flex items-center gap-1.5 text-xs sm:text-[13px] font-semibold active:scale-95 transition whitespace-nowrap"
+        >
+          <span>←</span>
+          <span>공부방</span>
+        </a>
+        <div class="min-w-0">
+          <h1 class="text-sm sm:text-base lg:text-lg font-extrabold tracking-tight text-inkPrimary truncate">✍️ 작문실</h1>
+          <p class="text-[11px] text-inkMuted truncate hidden sm:block">주제를 뽑고 영어로 써 보세요 · 저장한 글은 아카이브에 쌓여요</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
+        <a
+          href="./vocab.html"
+          title="전체 단어장 페이지"
+          class="fold-tight h-8 sm:h-9 px-2 sm:px-3 rounded-lg sm:rounded-xl bg-[#141821] hover:bg-[#1E2432] border border-white/[0.09] text-inkSecondary hover:text-gold flex items-center gap-1 text-[11px] sm:text-xs font-semibold active:scale-95 transition whitespace-nowrap"
+        >
+          <span>🗂️</span>
+          <span class="hidden sm:inline">단어장</span>
+        </a>
+        <button
+          id="cloudSyncBadge"
+          type="button"
+          title="Firebase 실시간 동기화 및 로그인 상태"
+          class="fold-tight h-8 sm:h-9 px-2 sm:px-3 rounded-lg sm:rounded-xl bg-white/[0.05] border border-white/[0.09] text-inkSecondary hover:opacity-90 active:scale-95 transition text-[11px] font-semibold flex items-center gap-1 whitespace-nowrap"
+        >
+          <span>☁️</span>
+          <span id="cloudSyncText" class="hidden sm:inline">연결 중...</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-[1200px] mx-auto px-3 sm:px-5 lg:px-7 pt-4 sm:pt-5 space-y-4 sm:space-y-5">
+
+    <!-- Topic Picker -->
+    <section class="studio-card rounded-2xl p-3.5 sm:p-5 space-y-3.5">
+      <div class="flex flex-wrap items-center justify-between gap-2.5">
+        <div class="inline-flex flex-wrap gap-1.5" role="group" aria-label="작문 난이도 선택" id="levelGroup">
+          <button type="button" data-level="beginner" aria-pressed="true" class="level-btn px-3 sm:px-3.5 py-1.5 rounded-lg border border-white/[0.09] bg-[#0B0D11] text-inkSecondary text-xs sm:text-[13px] font-bold">초급</button>
+          <button type="button" data-level="intermediate" aria-pressed="false" class="level-btn px-3 sm:px-3.5 py-1.5 rounded-lg border border-white/[0.09] bg-[#0B0D11] text-inkSecondary text-xs sm:text-[13px] font-bold">중급</button>
+          <button type="button" data-level="advanced" aria-pressed="false" class="level-btn px-3 sm:px-3.5 py-1.5 rounded-lg border border-white/[0.09] bg-[#0B0D11] text-inkSecondary text-xs sm:text-[13px] font-bold">상급</button>
+          <button type="button" data-level="expert" aria-pressed="false" class="level-btn px-3 sm:px-3.5 py-1.5 rounded-lg border border-white/[0.09] bg-[#0B0D11] text-inkSecondary text-xs sm:text-[13px] font-bold">최상급</button>
+        </div>
+        <button
+          id="randomTopicBtn"
+          type="button"
+          class="w-full sm:w-auto px-4 py-2 rounded-xl bg-gold text-obsidian hover:brightness-105 active:scale-95 transition text-xs sm:text-sm font-extrabold flex items-center justify-center gap-1.5"
+        >
+          <span>🎲</span>
+          <span>랜덤 주제 뽑기</span>
+        </button>
+      </div>
+
+      <div id="topicCard" class="rounded-xl bg-[#0B0D11]/70 border border-white/[0.08] p-3.5 sm:p-4 space-y-1.5">
+        <div class="flex items-center gap-2">
+          <span id="topicLevelBadge" class="px-2 py-0.5 rounded-full text-[10.5px] font-bold bg-gold/15 text-[#F8D97B] border border-gold/30">초급</span>
+          <span id="topicSourceLabel" class="text-[11px] text-inkMuted">주제를 뽑거나 직접 입력해 주세요</span>
+        </div>
+        <p id="topicEn" class="font-en text-[15px] sm:text-lg font-bold text-inkPrimary leading-snug">🎲 버튼을 눌러 오늘의 주제를 뽑아 보세요!</p>
+        <p id="topicKo" class="font-ko text-[13px] sm:text-sm text-inkSecondary leading-relaxed"></p>
+      </div>
+
+      <form id="customTopicForm" class="flex gap-2">
+        <input
+          id="customTopicInput"
+          type="text"
+          maxlength="200"
+          placeholder="직접 주제 입력 (예: My favorite childhood memory)"
+          class="flex-1 min-w-0 px-3 py-2 rounded-lg bg-[#0B0D11] border border-white/[0.09] text-xs sm:text-sm text-inkPrimary placeholder:text-inkMuted focus:outline-none focus:ring-2 focus:ring-gold/30 focus:border-gold/40"
+        />
+        <button type="submit" class="shrink-0 px-3 py-2 rounded-lg bg-skyStudio/12 text-skyStudio border border-skyStudio/25 hover:bg-skyStudio/20 text-xs font-bold transition whitespace-nowrap">
+          주제로 쓰기
+        </button>
+      </form>
+    </section>
+
+    <!-- Writing Area -->
+    <section class="studio-card rounded-2xl p-3.5 sm:p-5 space-y-3">
+      <div class="flex items-center justify-between gap-2">
+        <h2 class="text-sm sm:text-base font-bold text-inkPrimary">영작하기</h2>
+        <span id="draftStatus" class="text-[11px] text-inkMuted">임시 저장 대기</span>
+      </div>
+      <textarea
+        id="writingInput"
+        spellcheck="true"
+        lang="en"
+        placeholder="Start writing in English here..."
+        class="custom-scroll w-full px-3.5 sm:px-4 py-3 rounded-xl bg-[#0B0D11] border border-white/[0.09] font-en text-[15px] sm:text-base text-inkPrimary placeholder:text-inkMuted focus:outline-none focus:ring-2 focus:ring-gold/30 focus:border-gold/40"
+      ></textarea>
+      <div class="flex flex-wrap items-center justify-between gap-2.5">
+        <div class="flex items-center gap-2 text-xs font-semibold">
+          <span class="px-2.5 py-1 rounded-lg bg-gold/12 border border-gold/25 text-[#F8D97B]">단어 <b id="wordCount" class="font-mono tabular-nums">0</b></span>
+          <span class="px-2.5 py-1 rounded-lg bg-skyStudio/12 border border-skyStudio/25 text-skyStudio">문장 <b id="sentenceCount" class="font-mono tabular-nums">0</b></span>
+        </div>
+        <div class="flex items-center gap-2">
+          <button id="clearBtn" type="button" class="px-3.5 py-2 rounded-xl bg-roseStudio/12 text-roseStudio border border-roseStudio/25 hover:bg-roseStudio/20 text-xs font-bold transition active:scale-95">지우기</button>
+          <button id="saveBtn" type="button" class="px-4 py-2 rounded-xl bg-emeraldStudio text-obsidian hover:brightness-105 text-xs font-extrabold transition active:scale-95">💾 저장하기</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Archive -->
+    <section class="studio-card rounded-2xl p-3.5 sm:p-5 space-y-3">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <h2 class="text-sm sm:text-base font-bold text-inkPrimary flex items-center gap-2">
+          <span>📚 내 영작 아카이브</span>
+          <span id="archiveCountBadge" class="px-2 py-0.5 rounded-full text-[11px] font-mono font-semibold bg-gold/15 text-[#F8D97B] border border-gold/30 tabular-nums">0</span>
+        </h2>
+        <span class="text-[11px] text-inkMuted">최신순 · 클릭하면 펼쳐져요</span>
+      </div>
+      <div id="archiveList" class="space-y-2.5"></div>
+    </section>
+  </main>
+
+  <!-- Firebase Auth Modal (same account/session as index.html) -->
+  <div id="authModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/75 backdrop-blur-md p-4">
+    <div class="w-full max-w-md rounded-2xl bg-[#151923] border border-white/[0.12] shadow-2xl p-5 space-y-4">
+      <div class="flex items-center justify-between gap-2 pb-3 border-b border-white/[0.08]">
+        <div>
+          <h3 class="text-base font-bold text-inkPrimary">☁️ 클라우드 동기화 계정</h3>
+          <p class="text-xs text-inkMuted mt-0.5">공부방(index.html)과 동일한 Firebase 계정을 공유합니다.</p>
+        </div>
+        <button id="closeAuthModalBtn" type="button" class="w-8 h-8 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] text-inkSecondary hover:text-inkPrimary flex items-center justify-center">✕</button>
+      </div>
+      <div id="authSignedInBox" class="hidden space-y-3">
+        <div class="rounded-xl bg-emeraldStudio/10 border border-emeraldStudio/25 p-3.5 text-xs space-y-1">
+          <p class="font-bold text-emeraldStudio">✅ 실시간 동기화 연결됨</p>
+          <p id="authUserEmail" class="text-inkPrimary font-mono truncate"></p>
+        </div>
+        <button id="authSignOutBtn" type="button" class="w-full py-2 rounded-xl bg-roseStudio/12 hover:bg-roseStudio/20 border border-roseStudio/30 text-roseStudio text-xs font-bold transition">로그아웃</button>
+      </div>
+      <div id="authSignedOutBox" class="space-y-3">
+        <button id="googleSignInBtn" type="button" class="w-full py-2.5 px-4 rounded-xl bg-white text-[#111827] hover:bg-gray-100 font-bold text-xs sm:text-sm transition">Google 계정으로 로그인</button>
+        <form id="emailSignInForm" class="space-y-2 pt-2 border-t border-white/[0.08]">
+          <input id="authEmailInput" type="email" required placeholder="Firebase 이메일" class="w-full px-3 py-2 rounded-xl bg-[#0B0D11] border border-white/[0.1] text-xs text-inkPrimary placeholder:text-inkMuted" />
+          <input id="authPasswordInput" type="password" required placeholder="비밀번호" class="w-full px-3 py-2 rounded-xl bg-[#0B0D11] border border-white/[0.1] text-xs text-inkPrimary placeholder:text-inkMuted" />
+          <button type="submit" class="w-full py-2 rounded-xl bg-gold text-obsidian font-bold text-xs hover:brightness-105 transition">이메일 로그인</button>
+        </form>
+      </div>
+      <p id="authErrorText" class="hidden text-xs text-roseStudio bg-roseStudio/10 border border-roseStudio/25 rounded-lg p-2.5"></p>
+    </div>
+  </div>
+
+  <!-- Toast Container -->
+  <div id="toastRoot" class="fixed bottom-6 left-1/2 -translate-x-1/2 z-[9999] pointer-events-none"></div>
+
+  <script>
+    const APP_VERSION = '2026.12.23.43';
+    const STORAGE_WRITINGS_KEY = 'study_room_writing_logs_v1';
+    const STORAGE_DRAFT_KEY = 'study_room_writing_draft_v1';
+    const CLOUD_WRITINGS_PATH = 'writingLogs';
+
+    const FIREBASE_CONFIG = {
+      apiKey: "AIzaSyCxFMVNfevxeEJ9RUWcwc4u3En06SERKk4",
+      authDomain: "my-english-study-f1043.firebaseapp.com",
+      databaseURL: "https://my-english-study-f1043-default-rtdb.firebaseio.com",
+      projectId: "my-english-study-f1043",
+      storageBucket: "my-english-study-f1043.firebasestorage.app",
+      messagingSenderId: "267149942623",
+      appId: "1:267149942623:web:16336e43d7f4e5d1ef20ea"
+    };
+
+    const LEVEL_META = {
+      beginner: { label: '초급', tone: 'bg-emeraldStudio/15 text-emeraldStudio border-emeraldStudio/30' },
+      intermediate: { label: '중급', tone: 'bg-skyStudio/15 text-skyStudio border-skyStudio/30' },
+      advanced: { label: '상급', tone: 'bg-gold/15 text-[#F8D97B] border-gold/30' },
+      expert: { label: '최상급', tone: 'bg-roseStudio/15 text-roseStudio border-roseStudio/30' },
+      custom: { label: '직접 입력', tone: 'bg-white/[0.06] text-inkSecondary border-white/[0.12]' }
+    };
+
+    const WRITING_TOPICS = {
+      beginner: [
+        { en: 'Describe your perfect weekend.', ko: '나에게 완벽한 주말을 묘사해 보세요.' },
+        { en: 'What is your favorite food, and why do you like it?', ko: '가장 좋아하는 음식은 무엇이고, 왜 좋아하나요?' },
+        { en: 'Introduce a person who makes you happy.', ko: '나를 행복하게 해 주는 사람을 소개해 보세요.' },
+        { en: 'What did you do yesterday? Write about your day.', ko: '어제 무엇을 했나요? 하루를 써 보세요.' },
+        { en: 'If you could have any pet, what would it be?', ko: '어떤 반려동물이든 키울 수 있다면 무엇을 고르겠어요?' }
+      ],
+      intermediate: [
+        { en: 'How has your smartphone changed your daily life?', ko: '스마트폰은 당신의 일상을 어떻게 바꿨나요?' },
+        { en: 'Describe a place in your country that every tourist should visit.', ko: '모든 여행자가 꼭 가 봐야 할 우리나라의 장소를 소개해 보세요.' },
+        { en: 'Is it better to work from home or at the office? Explain your view.', ko: '재택근무와 사무실 근무 중 무엇이 더 나을까요? 의견을 설명해 보세요.' },
+        { en: 'Write about a mistake that taught you an important lesson.', ko: '중요한 교훈을 준 실수에 대해 써 보세요.' },
+        { en: 'Would you use an AI assistant to plan your trips? Why or why not?', ko: '여행 계획에 AI 비서를 쓰겠어요? 이유와 함께 써 보세요.' }
+      ],
+      advanced: [
+        { en: 'Should AI-generated art be allowed to win art competitions?', ko: 'AI가 만든 작품이 미술 대회에서 수상해도 될까요?' },
+        { en: 'Social media connects us, but does it make us lonelier?', ko: '소셜 미디어는 우리를 연결하지만, 오히려 더 외롭게 만들까요?' },
+        { en: 'How should cities prepare for the effects of climate change?', ko: '도시는 기후 변화의 영향에 어떻게 대비해야 할까요?' },
+        { en: 'Discuss the pros and cons of a four-day work week.', ko: '주 4일 근무제의 장단점을 논해 보세요.' },
+        { en: 'Is cultural globalization erasing local traditions or enriching them?', ko: '문화의 세계화는 지역 전통을 지우고 있나요, 아니면 풍요롭게 하나요?' }
+      ],
+      expert: [
+        { en: 'If an AI system can perfectly imitate human emotion, does it truly feel anything?', ko: 'AI가 인간의 감정을 완벽히 흉내 낸다면, 실제로 무언가를 느끼는 걸까요?' },
+        { en: 'Who should be held accountable when an autonomous system causes harm?', ko: '자율 시스템이 피해를 일으켰을 때 책임은 누구에게 있어야 할까요?' },
+        { en: 'Is a life optimized by data and algorithms still a free life?', ko: '데이터와 알고리즘으로 최적화된 삶도 여전히 자유로운 삶일까요?' },
+        { en: 'Evaluate the claim that "technology is neither good nor bad, nor is it neutral."', ko: '"기술은 선하지도 악하지도 않으며, 중립적이지도 않다"는 주장을 평가해 보세요.' },
+        { en: 'Should future generations have legal rights that limit decisions made today?', ko: '미래 세대에게 오늘의 결정을 제한할 법적 권리를 줘야 할까요?' }
+      ]
+    };
+
+    let currentLevel = 'beginner';
+    let currentTopic = null; // { en, ko, level, source: 'random' | 'custom' }
+    let lastTopicIdxByLevel = {};
+    let writings = loadLocalWritings(); // { [id]: entry }
+    let cloudDb = null;
+    let cloudAuth = null;
+    let currentUser = null;
+    let cloudReady = false;
+    let activeLogsRef = null;
+    let activeLogsHandler = null;
+    let draftTimer = null;
+
+    // ==================== Utilities ====================
+    function escapeHtml(str) {
+      return String(str == null ? '' : str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function showToast(message, duration = 2200) {
+      const root = document.getElementById('toastRoot');
+      if (!root) return;
+      root.innerHTML = '';
+      const el = document.createElement('div');
+      el.className = 'toast-anim px-4 py-2.5 rounded-xl bg-[#1E2432] border border-white/[0.12] text-inkPrimary text-xs sm:text-sm font-semibold shadow-2xl whitespace-nowrap';
+      el.style.position = 'relative';
+      el.style.left = '50%';
+      el.textContent = message;
+      root.appendChild(el);
+      setTimeout(() => { if (el.parentNode) el.parentNode.removeChild(el); }, duration);
+    }
+
+    function countWords(text) {
+      const tokens = String(text || '').trim().match(/[A-Za-z0-9\u00C0-\u024F\uAC00-\uD7A3]+(?:['’\-][A-Za-z0-9\u00C0-\u024F\uAC00-\uD7A3]+)*/g);
+      return tokens ? tokens.length : 0;
+    }
+
+    function countSentences(text) {
+      const clean = String(text || '').trim();
+      if (!clean) return 0;
+      return clean
+        .split(/(?<=[.!?…])["'”’)]*\s+|\n+/)
+        .filter(part => /[A-Za-z0-9\uAC00-\uD7A3]/.test(part))
+        .length;
+    }
+
+    function formatDateTime(ts) {
+      const d = new Date(Number(ts) || 0);
+      if (Number.isNaN(d.getTime()) || !ts) return '';
+      const pad = (n) => String(n).padStart(2, '0');
+      return `${d.getFullYear()}.${pad(d.getMonth() + 1)}.${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+    }
+
+    function generateLocalId() {
+      return `local_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`;
+    }
+
+    // ==================== Local Storage ====================
+    function loadLocalWritings() {
+      try {
+        const raw = JSON.parse(localStorage.getItem(STORAGE_WRITINGS_KEY) || '{}');
+        return raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {};
+      } catch (e) {
+        return {};
+      }
+    }
+
+    function persistLocalWritings() {
+      try {
+        localStorage.setItem(STORAGE_WRITINGS_KEY, JSON.stringify(writings));
+      } catch (e) {}
+    }
+
+    function saveDraft() {
+      try {
+        localStorage.setItem(STORAGE_DRAFT_KEY, JSON.stringify({
+          content: document.getElementById('writingInput').value,
+          level: currentLevel,
+          topic: currentTopic,
+          updatedAt: Date.now()
+        }));
+        document.getElementById('draftStatus').textContent = '✓ 임시 저장됨';
+      } catch (e) {}
+    }
+
+    function restoreDraft() {
+      try {
+        const draft = JSON.parse(localStorage.getItem(STORAGE_DRAFT_KEY) || 'null');
+        if (!draft) return;
+        if (draft.level && WRITING_TOPICS[draft.level]) currentLevel = draft.level;
+        if (draft.topic && draft.topic.en) currentTopic = draft.topic;
+        if (typeof draft.content === 'string') document.getElementById('writingInput').value = draft.content;
+        if (draft.content) document.getElementById('draftStatus').textContent = '✓ 이전 임시 글 불러옴';
+      } catch (e) {}
+    }
+
+    // ==================== Topic Picker ====================
+    function renderLevelButtons() {
+      document.querySelectorAll('#levelGroup .level-btn').forEach((btn) => {
+        btn.setAttribute('aria-pressed', String(btn.dataset.level === currentLevel));
+      });
+    }
+
+    function renderTopicCard(animate = false) {
+      const card = document.getElementById('topicCard');
+      const badge = document.getElementById('topicLevelBadge');
+      const source = document.getElementById('topicSourceLabel');
+      const enEl = document.getElementById('topicEn');
+      const koEl = document.getElementById('topicKo');
+      const levelKey = currentTopic ? currentTopic.level : currentLevel;
+      const meta = LEVEL_META[levelKey] || LEVEL_META.beginner;
+      badge.textContent = meta.label;
+      badge.className = `px-2 py-0.5 rounded-full text-[10.5px] font-bold border ${meta.tone}`;
+      if (!currentTopic) {
+        source.textContent = '주제를 뽑거나 직접 입력해 주세요';
+        enEl.textContent = '🎲 버튼을 눌러 오늘의 주제를 뽑아 보세요!';
+        koEl.textContent = '';
+      } else {
+        source.textContent = currentTopic.source === 'custom' ? '내가 입력한 주제' : '랜덤 주제';
+        enEl.textContent = currentTopic.en;
+        koEl.textContent = currentTopic.ko || '';
+      }
+      if (animate) {
+        card.classList.remove('topic-card-enter');
+        void card.offsetWidth;
+        card.classList.add('topic-card-enter');
+      }
+    }
+
+    function pickRandomTopic() {
+      const list = WRITING_TOPICS[currentLevel] || [];
+      if (list.length === 0) return;
+      let idx = Math.floor(Math.random() * list.length);
+      const lastIdx = lastTopicIdxByLevel[currentLevel];
+      if (list.length > 1 && idx === lastIdx) idx = (idx + 1 + Math.floor(Math.random() * (list.length - 1))) % list.length;
+      lastTopicIdxByLevel[currentLevel] = idx;
+      currentTopic = { ...list[idx], level: currentLevel, source: 'random' };
+      renderTopicCard(true);
+      saveDraft();
+    }
+
+    function applyCustomTopic(text) {
+      const clean = String(text || '').trim();
+      if (!clean) {
+        showToast('주제를 입력해 주세요.');
+        return;
+      }
+      currentTopic = { en: clean, ko: '', level: 'custom', source: 'custom' };
+      renderTopicCard(true);
+      saveDraft();
+      document.getElementById('customTopicInput').value = '';
+      document.getElementById('writingInput').focus();
+    }
+
+    // ==================== Counter ====================
+    function updateCounter() {
+      const text = document.getElementById('writingInput').value;
+      document.getElementById('wordCount').textContent = String(countWords(text));
+      document.getElementById('sentenceCount').textContent = String(countSentences(text));
+    }
+
+    // ==================== Archive ====================
+    function getSortedWritings() {
+      return Object.entries(writings)
+        .map(([id, entry]) => ({ id, ...entry }))
+        .filter(item => item && item.content)
+        .sort((a, b) => (Number(b.createdAt) || 0) - (Number(a.createdAt) || 0));
+    }
+
+    function renderArchive() {
+      const list = document.getElementById('archiveList');
+      const items = getSortedWritings();
+      document.getElementById('archiveCountBadge').textContent = String(items.length);
+      if (items.length === 0) {
+        list.innerHTML = `
+          <div class="text-center py-10 px-4 rounded-xl bg-[#0B0D11]/65 border border-dashed border-white/[0.1] space-y-1.5">
+            <div class="text-2xl opacity-80">📝</div>
+            <p class="text-sm font-semibold text-inkPrimary">아직 저장한 글이 없어요</p>
+            <p class="text-xs text-inkMuted">주제를 뽑고 영작한 뒤 [💾 저장하기]를 눌러 보세요.</p>
+          </div>`;
+        return;
+      }
+      list.innerHTML = items.map((item) => {
+        const meta = LEVEL_META[item.level] || LEVEL_META.custom;
+        const preview = String(item.content).replace(/\s+/g, ' ').slice(0, 110);
+        const syncTag = item.synced === false
+          ? '<span class="px-1.5 py-0.5 rounded-md text-[10px] font-bold bg-white/[0.06] text-inkMuted border border-white/[0.1]" title="클라우드에 아직 올라가지 않았어요 (로그인 후 자동 동기화)">로컬</span>'
+          : '';
+        return `
+          <details class="archive-item rounded-xl bg-[#0B0D11]/60 border border-white/[0.08] transition" data-id="${escapeHtml(item.id)}">
+            <summary class="p-3 sm:p-3.5 flex items-start gap-2.5">
+              <span class="chev mt-0.5 text-inkMuted text-xs">▶</span>
+              <div class="min-w-0 flex-1 space-y-1">
+                <div class="flex flex-wrap items-center gap-1.5">
+                  <span class="px-2 py-0.5 rounded-full text-[10.5px] font-bold border ${meta.tone}">${meta.label}</span>
+                  <span class="text-[11px] font-mono text-inkMuted">${escapeHtml(formatDateTime(item.createdAt))}</span>
+                  <span class="text-[11px] font-mono text-[#F8D97B]">${Number(item.wordCount) || 0} words</span>
+                  ${syncTag}
+                </div>
+                <p class="font-en text-[13.5px] sm:text-sm font-bold text-inkPrimary leading-snug">${escapeHtml(item.topic || '(주제 없음)')}</p>
+                <p class="font-en text-xs text-inkSecondary truncate">${escapeHtml(preview)}</p>
+              </div>
+            </summary>
+            <div class="px-3 sm:px-3.5 pb-3.5 space-y-2.5">
+              <div class="rounded-lg bg-[#12151C] border border-white/[0.07] p-3 sm:p-3.5 font-en text-[14px] sm:text-[15px] text-inkPrimary leading-relaxed whitespace-pre-wrap break-words">${escapeHtml(item.content)}</div>
+              <div class="flex flex-wrap justify-end gap-2">
+                <button type="button" data-action="reuse" class="px-3 py-1.5 rounded-lg bg-skyStudio/12 text-skyStudio border border-skyStudio/25 hover:bg-skyStudio/20 text-[11px] font-bold transition">✏️ 다시 쓰기</button>
+                <button type="button" data-action="delete" class="px-3 py-1.5 rounded-lg bg-roseStudio/12 text-roseStudio border border-roseStudio/25 hover:bg-roseStudio/20 text-[11px] font-bold transition">🗑️ 삭제</button>
+              </div>
+            </div>
+          </details>`;
+      }).join('');
+    }
+
+    async function deleteWriting(id) {
+      const entry = writings[id];
+      if (!entry) return;
+      if (!confirm('이 글을 아카이브에서 삭제할까요?')) return;
+      delete writings[id];
+      persistLocalWritings();
+      renderArchive();
+      if (cloudDb && entry.synced !== false) {
+        try {
+          await cloudDb.ref(`${CLOUD_WRITINGS_PATH}/${id}`).remove();
+        } catch (e) {
+          showToast('⚠️ 클라우드 삭제 실패 · 로그인 상태를 확인해 주세요.');
+          return;
+        }
+      }
+      showToast('🗑️ 삭제했어요.');
+    }
+
+    function reuseWriting(id) {
+      const entry = writings[id];
+      if (!entry) return;
+      const input = document.getElementById('writingInput');
+      if (input.value.trim() && !confirm('지금 쓰던 글을 이 글로 바꿀까요?')) return;
+      currentLevel = WRITING_TOPICS[entry.level] ? entry.level : currentLevel;
+      currentTopic = entry.topic ? { en: entry.topic, ko: entry.topicKo || '', level: entry.level || 'custom', source: entry.level === 'custom' ? 'custom' : 'random' } : null;
+      input.value = entry.content || '';
+      renderLevelButtons();
+      renderTopicCard(true);
+      updateCounter();
+      saveDraft();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      showToast('✏️ 글을 편집 영역으로 불러왔어요.');
+    }
+
+    // ==================== Save ====================
+    function buildEntry() {
+      const content = document.getElementById('writingInput').value.trim();
+      return {
+        topic: currentTopic ? currentTopic.en : '',
+        topicKo: currentTopic ? (currentTopic.ko || '') : '',
+        level: currentTopic ? currentTopic.level : currentLevel,
+        content,
+        wordCount: countWords(content),
+        sentenceCount: countSentences(content),
+        createdAt: Date.now()
+      };
+    }
+
+    async function pushEntryToCloud(entry) {
+      if (!cloudDb || !cloudReady) throw new Error('cloud-unavailable');
+      const ref = cloudDb.ref(CLOUD_WRITINGS_PATH).push();
+      const { synced, ...payload } = entry;
+      await ref.set(payload);
+      return ref.key;
+    }
+
+    async function saveWriting() {
+      const entry = buildEntry();
+      if (!entry.content) {
+        showToast('✍️ 먼저 글을 작성해 주세요.');
+        return;
+      }
+      if (!entry.topic && !confirm('주제 없이 저장할까요?')) return;
+      const btn = document.getElementById('saveBtn');
+      btn.disabled = true;
+      btn.classList.add('opacity-60');
+      try {
+        const key = await pushEntryToCloud(entry);
+        writings[key] = { ...entry, synced: true };
+        showToast('✅ 클라우드에 저장했어요!');
+      } catch (e) {
+        writings[generateLocalId()] = { ...entry, synced: false };
+        showToast('💾 이 기기에 저장했어요 (로그인하면 클라우드로 자동 업로드)', 2800);
+      } finally {
+        btn.disabled = false;
+        btn.classList.remove('opacity-60');
+      }
+      persistLocalWritings();
+      renderArchive();
+      document.getElementById('writingInput').value = '';
+      updateCounter();
+      saveDraft();
+      document.getElementById('draftStatus').textContent = '저장 완료 · 새 글을 시작해 보세요';
+    }
+
+    async function flushUnsyncedWritings() {
+      if (!cloudDb || !cloudReady) return;
+      const pending = Object.entries(writings).filter(([, e]) => e && e.synced === false);
+      if (pending.length === 0) return;
+      let uploaded = 0;
+      for (const [localId, entry] of pending) {
+        try {
+          const key = await pushEntryToCloud(entry);
+          delete writings[localId];
+          writings[key] = { ...entry, synced: true };
+          uploaded += 1;
+        } catch (e) {
+          break;
+        }
+      }
+      if (uploaded > 0) {
+        persistLocalWritings();
+        renderArchive();
+        showToast(`☁️ 기기에만 있던 글 ${uploaded}개를 클라우드에 올렸어요.`);
+      }
+    }
+
+    // ==================== Firebase ====================
+    function updateCloudBadge(text, tone = 'neutral') {
+      const btn = document.getElementById('cloudSyncBadge');
+      const label = document.getElementById('cloudSyncText');
+      if (label) label.textContent = text;
+      const tones = {
+        ok: 'bg-emeraldStudio/12 text-emeraldStudio border-emeraldStudio/30',
+        warn: 'bg-gold/12 text-[#F8D97B] border-gold/30',
+        error: 'bg-roseStudio/12 text-roseStudio border-roseStudio/30',
+        neutral: 'bg-white/[0.05] text-inkSecondary border-white/[0.09]'
+      };
+      if (btn) {
+        btn.className = `fold-tight h-8 sm:h-9 px-2 sm:px-3 rounded-lg sm:rounded-xl border hover:opacity-90 active:scale-95 transition text-[11px] font-semibold flex items-center gap-1 whitespace-nowrap ${tones[tone] || tones.neutral}`;
+        btn.title = text;
+      }
+    }
+
+    function renderAuthModalState() {
+      const inBox = document.getElementById('authSignedInBox');
+      const outBox = document.getElementById('authSignedOutBox');
+      const emailEl = document.getElementById('authUserEmail');
+      if (currentUser) {
+        inBox.classList.remove('hidden');
+        outBox.classList.add('hidden');
+        emailEl.textContent = currentUser.email || currentUser.uid;
+      } else {
+        inBox.classList.add('hidden');
+        outBox.classList.remove('hidden');
+      }
+    }
+
+    function detachLogsListener() {
+      if (activeLogsRef && activeLogsHandler) {
+        try { activeLogsRef.off('value', activeLogsHandler); } catch (e) {}
+      }
+      activeLogsRef = null;
+      activeLogsHandler = null;
+    }
+
+    function attachLogsListener() {
+      if (!cloudDb) return;
+      detachLogsListener();
+      const logsRef = cloudDb.ref(CLOUD_WRITINGS_PATH);
+      const handler = (snap) => {
+        cloudReady = true;
+        const data = snap.val() || {};
+        const next = {};
+        Object.entries(writings).forEach(([id, entry]) => {
+          if (entry && entry.synced === false) next[id] = entry;
+        });
+        Object.entries(data).forEach(([id, entry]) => {
+          if (entry && typeof entry === 'object' && entry.content) next[id] = { ...entry, synced: true };
+        });
+        writings = next;
+        persistLocalWritings();
+        renderArchive();
+        updateCloudBadge(currentUser ? '실시간 ON' : '동기화 ON', currentUser ? 'ok' : 'warn');
+        flushUnsyncedWritings();
+      };
+      activeLogsRef = logsRef;
+      activeLogsHandler = handler;
+      logsRef.on('value', handler, (err) => {
+        cloudReady = false;
+        const denied = err && String(err.code || err.message || '').toUpperCase().includes('PERMISSION_DENIED');
+        updateCloudBadge(denied ? '로그인 필요' : '오프라인', denied ? 'warn' : 'error');
+      });
+    }
+
+    function initFirebase() {
+      if (typeof firebase === 'undefined') {
+        updateCloudBadge('로컬 모드', 'warn');
+        return;
+      }
+      try {
+        if (!firebase.apps.length) firebase.initializeApp(FIREBASE_CONFIG);
+        cloudDb = firebase.database();
+        cloudAuth = typeof firebase.auth === 'function' ? firebase.auth() : null;
+        if (cloudAuth) {
+          cloudAuth.onAuthStateChanged((user) => {
+            currentUser = user || null;
+            renderAuthModalState();
+            attachLogsListener();
+          });
+        } else {
+          attachLogsListener();
+        }
+      } catch (e) {
+        updateCloudBadge('연결 오류', 'error');
+      }
+    }
+
+    // ==================== Events & Boot ====================
+    function initEvents() {
+      document.getElementById('levelGroup').addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-level]');
+        if (!btn) return;
+        currentLevel = btn.dataset.level;
+        renderLevelButtons();
+        if (!currentTopic || currentTopic.source !== 'custom') {
+          pickRandomTopic();
+        }
+      });
+      document.getElementById('randomTopicBtn').addEventListener('click', pickRandomTopic);
+      document.getElementById('customTopicForm').addEventListener('submit', (e) => {
+        e.preventDefault();
+        applyCustomTopic(document.getElementById('customTopicInput').value);
+      });
+
+      const input = document.getElementById('writingInput');
+      input.addEventListener('input', () => {
+        updateCounter();
+        document.getElementById('draftStatus').textContent = '작성 중...';
+        clearTimeout(draftTimer);
+        draftTimer = setTimeout(saveDraft, 600);
+      });
+
+      document.getElementById('clearBtn').addEventListener('click', () => {
+        if (!input.value.trim()) return;
+        if (!confirm('작성 중인 글을 모두 지울까요?')) return;
+        input.value = '';
+        updateCounter();
+        saveDraft();
+        input.focus();
+      });
+      document.getElementById('saveBtn').addEventListener('click', saveWriting);
+
+      document.getElementById('archiveList').addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-action]');
+        if (!btn) return;
+        const item = btn.closest('.archive-item');
+        if (!item) return;
+        e.preventDefault();
+        if (btn.dataset.action === 'delete') deleteWriting(item.dataset.id);
+        if (btn.dataset.action === 'reuse') reuseWriting(item.dataset.id);
+      });
+
+      // Auth modal
+      const authModal = document.getElementById('authModal');
+      const authErr = document.getElementById('authErrorText');
+      const openAuth = () => {
+        authErr.classList.add('hidden');
+        renderAuthModalState();
+        authModal.classList.remove('hidden');
+        authModal.classList.add('flex');
+      };
+      const closeAuth = () => {
+        authModal.classList.add('hidden');
+        authModal.classList.remove('flex');
+      };
+      document.getElementById('cloudSyncBadge').addEventListener('click', openAuth);
+      document.getElementById('closeAuthModalBtn').addEventListener('click', closeAuth);
+      authModal.addEventListener('click', (e) => { if (e.target === authModal) closeAuth(); });
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape' && !authModal.classList.contains('hidden')) closeAuth();
+      });
+      document.getElementById('googleSignInBtn').addEventListener('click', async () => {
+        if (!cloudAuth) return;
+        authErr.classList.add('hidden');
+        try {
+          await cloudAuth.signInWithPopup(new firebase.auth.GoogleAuthProvider());
+          closeAuth();
+          showToast('✅ 로그인되었어요!');
+        } catch (err) {
+          authErr.textContent = (err && err.message) || '로그인 오류';
+          authErr.classList.remove('hidden');
+        }
+      });
+      document.getElementById('emailSignInForm').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        if (!cloudAuth) return;
+        authErr.classList.add('hidden');
+        try {
+          await cloudAuth.signInWithEmailAndPassword(
+            document.getElementById('authEmailInput').value.trim(),
+            document.getElementById('authPasswordInput').value
+          );
+          document.getElementById('authPasswordInput').value = '';
+          closeAuth();
+          showToast('✅ 로그인되었어요!');
+        } catch (err) {
+          authErr.textContent = (err && err.message) || '로그인 오류';
+          authErr.classList.remove('hidden');
+        }
+      });
+      document.getElementById('authSignOutBtn').addEventListener('click', async () => {
+        if (!cloudAuth) return;
+        await cloudAuth.signOut();
+        closeAuth();
+        showToast('로그아웃되었어요.');
+      });
+    }
+
+    document.addEventListener('DOMContentLoaded', () => {
+      restoreDraft();
+      initEvents();
+      renderLevelButtons();
+      renderTopicCard();
+      updateCounter();
+      renderArchive();
+      initFirebase();
+
+      if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
+        navigator.serviceWorker.register(`./sw.js?v=${APP_VERSION}`, { updateViaCache: 'none' }).catch(() => {});
+      }
+    });
+  </script>
+</body>
+</html>
