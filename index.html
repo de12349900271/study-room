@@ -2,7 +2,7 @@
 <html lang="ko" class="dark">
 <head>
   <!-- PWA App Manifest & Icons -->
-  <link rel="manifest" href="./manifest.json?v=2026.12.23.46" />
+  <link rel="manifest" href="./manifest.json?v=2026.12.23.47" />
   <meta name="theme-color" content="#0B0D11" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black" />
@@ -7681,7 +7681,7 @@
     // localStorage, and sent only to Google's API as a request header. Never hardcode, log, back up or sync it.
     const STORAGE_GEMINI_KEY = 'dual_sub_room_gemini_api_key_v1';
     // Tried in order: the next model is used when the previous one is overloaded, too slow, rate-limited or retired
-    const AI_EXPLAIN_MODELS = ['gemini-3.8-flash', 'gemini-3.5-flash-lite'];
+    const AI_EXPLAIN_MODELS = ['gemini-3.5-flash-lite', 'gemini-3.8-flash'];
     const AI_EXPLAIN_TIMEOUT_MS = 25000;
     const AI_EXPLAIN_RETRY_DELAY_MS = 1200;
     const AI_EXPLAIN_SYSTEM_PROMPT = `너는 한국인 영어 학습자를 돕는 친절한 영어 선생님이야.
@@ -11152,7 +11152,7 @@ expressions에는 놓치기 쉬운 표현이나 숙어를 1~3개만 넣어.`;
     }
 
     // ==================== PWA Auto-Update & Cache-Bypass Refresh ====================
-    const APP_VERSION = '2026.12.23.46';
+    const APP_VERSION = '2026.12.23.47';
     const STORAGE_APP_VERSION_KEY = 'dual_sub_room_app_version_v1';
     const STORAGE_SESSION_RELOADED_VER_KEY = 'dual_sub_room_session_reloaded_ver_v1';
     let pwaSwRegistration = null;
