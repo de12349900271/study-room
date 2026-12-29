@@ -2,7 +2,7 @@
 <html lang="ko" class="dark">
 <head>
   <!-- PWA App Manifest & Icons -->
-  <link rel="manifest" href="./manifest.json?v=2026.12.23.51" />
+  <link rel="manifest" href="./manifest.json?v=2026.12.23.52" />
   <meta name="theme-color" content="#0B0D11" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black" />
@@ -1785,6 +1785,652 @@
         background: rgba(245, 196, 81, 0.5);
       }
     }
+
+    /* ==================== MOBILE & TABLET (< 1024px) YouTube Mobile App Home Shell ==================== */
+    #mobileYouTubeHomeShell,
+    #mobileBottomNav {
+      display: none !important;
+    }
+
+    @media (max-width: 1023px) {
+      body.mobile-home-mode {
+        background-color: #0F0F0F !important;
+      }
+      body.mobile-home-mode #studioHeader,
+      body.mobile-home-mode #mobileHeaderPullTab,
+      body.mobile-home-mode #studyWorkspaceMain,
+      body.mobile-home-mode #floatingOpenScriptBtn,
+      body.mobile-home-mode #pcYouTubeHomeShell {
+        display: none !important;
+      }
+      body.mobile-home-mode #mobileYouTubeHomeShell {
+        display: flex !important;
+        flex-direction: column;
+        width: 100%;
+        min-height: 100dvh;
+        background: #0F0F0F;
+        color: #F1F1F1;
+        padding-bottom: calc(68px + env(safe-area-inset-bottom, 0px));
+        overflow-x: hidden;
+      }
+      body.mobile-home-mode #mobileBottomNav {
+        display: grid !important;
+        grid-template-columns: repeat(5, minmax(0, 1fr));
+        align-items: center;
+        position: fixed;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        z-index: 40;
+        background: rgba(15, 15, 15, 0.97);
+        backdrop-filter: blur(18px);
+        -webkit-backdrop-filter: blur(18px);
+        border-top: 1px solid rgba(255, 255, 255, 0.1);
+        padding: 5px 4px calc(5px + env(safe-area-inset-bottom, 0px));
+        min-height: calc(56px + env(safe-area-inset-bottom, 0px));
+      }
+
+      /* Mobile Header (1번/2번 시안 상단 바) */
+      #mHomeHeader {
+        position: sticky;
+        top: 0;
+        z-index: 35;
+        background: rgba(15, 15, 15, 0.96);
+        backdrop-filter: blur(16px);
+        -webkit-backdrop-filter: blur(16px);
+        border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+        padding-top: env(safe-area-inset-top, 0px);
+      }
+      .m-header-row {
+        height: 52px;
+        padding: 0 12px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+      }
+      .m-brand-btn {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        flex-shrink: 0;
+        background: transparent;
+        border: none;
+        padding: 4px 2px;
+        cursor: pointer;
+      }
+      .m-brand-badge {
+        width: 28px;
+        height: 20px;
+        border-radius: 6px;
+        background: #FF0033;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        box-shadow: 0 2px 8px rgba(255, 0, 51, 0.35);
+      }
+      .m-brand-title {
+        font-size: 17px;
+        font-weight: 800;
+        letter-spacing: -0.03em;
+        color: #FFFFFF;
+        white-space: nowrap;
+      }
+      .m-quick-links {
+        display: flex;
+        align-items: center;
+        gap: 5px;
+        flex: 1;
+        min-width: 0;
+        overflow-x: auto;
+        scrollbar-width: none;
+        -webkit-overflow-scrolling: touch;
+        justify-content: center;
+      }
+      .m-quick-links::-webkit-scrollbar { display: none; }
+      .m-quick-pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 3px;
+        padding: 5px 9px;
+        border-radius: 999px;
+        background: #212121;
+        border: 1px solid rgba(255, 255, 255, 0.09);
+        color: #E8EAED;
+        font-size: 11.5px;
+        font-weight: 700;
+        white-space: nowrap;
+        flex-shrink: 0;
+        text-decoration: none;
+        transition: background-color 0.15s ease, transform 0.1s ease;
+      }
+      .m-quick-pill:active {
+        transform: scale(0.95);
+        background: #303030;
+      }
+      .m-header-actions {
+        display: flex;
+        align-items: center;
+        gap: 2px;
+        flex-shrink: 0;
+      }
+      .m-icon-btn {
+        position: relative;
+        width: 38px;
+        height: 38px;
+        border-radius: 999px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        color: #F1F1F1;
+        background: transparent;
+        border: none;
+        cursor: pointer;
+        transition: background-color 0.15s ease;
+      }
+      .m-icon-btn:active {
+        background: rgba(255, 255, 255, 0.12);
+      }
+      .m-notif-dot {
+        position: absolute;
+        top: 7px;
+        right: 7px;
+        width: 7px;
+        height: 7px;
+        border-radius: 999px;
+        background: #FF0033;
+        border: 1.5px solid #0F0F0F;
+      }
+
+      /* Horizontal Scroll Strip */
+      .m-hscroll {
+        display: flex;
+        align-items: center;
+        overflow-x: auto;
+        scrollbar-width: none;
+        -webkit-overflow-scrolling: touch;
+      }
+      .m-hscroll::-webkit-scrollbar { display: none; }
+
+      /* YouTube-Style Category / Filter Chips */
+      .m-chip-bar {
+        padding: 8px 12px 10px;
+        gap: 8px;
+        background: #0F0F0F;
+      }
+      .m-chip {
+        flex-shrink: 0;
+        height: 32px;
+        padding: 0 12px;
+        border-radius: 8px;
+        background: #272727;
+        color: #F1F1F1;
+        border: none;
+        font-size: 13px;
+        font-weight: 600;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 5px;
+        white-space: nowrap;
+        cursor: pointer;
+        transition: background-color 0.14s ease, color 0.14s ease, transform 0.1s ease;
+      }
+      .m-chip:active { transform: scale(0.96); }
+      .m-chip.is-active {
+        background: #F1F1F1;
+        color: #0F0F0F;
+        font-weight: 700;
+      }
+      .m-chip-compass {
+        width: 36px;
+        padding: 0;
+        background: #272727;
+        color: #F1F1F1;
+      }
+
+      /* YouTube Mobile Video Card (1번 시안 대형 카드 & 피드 카드) */
+      .m-video-card {
+        display: flex;
+        flex-direction: column;
+        width: 100%;
+        background: #0F0F0F;
+        cursor: pointer;
+      }
+      .m-video-thumb-wrap {
+        position: relative;
+        width: 100%;
+        aspect-ratio: 16 / 9;
+        background: #1A1A1A;
+        overflow: hidden;
+      }
+      .m-video-thumb-wrap img {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        display: block;
+      }
+      .m-dur-badge {
+        position: absolute;
+        right: 8px;
+        bottom: 8px;
+        padding: 2px 6px;
+        border-radius: 4px;
+        background: rgba(0, 0, 0, 0.84);
+        color: #FFFFFF;
+        font-family: 'JetBrains Mono', monospace;
+        font-size: 11px;
+        font-weight: 700;
+        line-height: 1.25;
+        letter-spacing: 0.01em;
+      }
+      .m-part-badge {
+        position: absolute;
+        left: 8px;
+        bottom: 8px;
+        padding: 2px 7px;
+        border-radius: 4px;
+        background: rgba(0, 0, 0, 0.82);
+        color: #F8D97B;
+        border: 1px solid rgba(245, 196, 81, 0.35);
+        font-size: 10.5px;
+        font-weight: 700;
+      }
+      .m-thumb-progress {
+        position: absolute;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        height: 3px;
+        background: rgba(255, 255, 255, 0.22);
+      }
+      .m-thumb-progress > span {
+        display: block;
+        height: 100%;
+        background: #FF0033;
+      }
+      .m-video-info-row {
+        display: flex;
+        align-items: flex-start;
+        gap: 11px;
+        padding: 11px 12px 16px;
+      }
+      .m-cat-avatar {
+        width: 36px;
+        height: 36px;
+        border-radius: 999px;
+        flex-shrink: 0;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 16px;
+        border: 1px solid rgba(255, 255, 255, 0.14);
+        margin-top: 2px;
+      }
+      .m-video-meta-col {
+        flex: 1;
+        min-width: 0;
+      }
+      .m-video-title {
+        font-size: 14.5px;
+        font-weight: 600;
+        line-height: 1.35;
+        color: #F1F1F1;
+        display: -webkit-box;
+        -webkit-line-clamp: 2;
+        -webkit-box-orient: vertical;
+        overflow: hidden;
+        word-break: break-word;
+      }
+      .m-video-sub {
+        margin-top: 3px;
+        font-size: 12px;
+        color: #AAAAAA;
+        line-height: 1.35;
+        display: -webkit-box;
+        -webkit-line-clamp: 1;
+        -webkit-box-orient: vertical;
+        overflow: hidden;
+      }
+      .m-more-btn {
+        width: 32px;
+        height: 32px;
+        margin-right: -6px;
+        border-radius: 999px;
+        flex-shrink: 0;
+        background: transparent;
+        border: none;
+        color: #D0D0D0;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 18px;
+        cursor: pointer;
+      }
+      .m-more-btn:active { background: rgba(255, 255, 255, 0.12); }
+
+      /* Mobile Home Shorts Shelf (1번 시안 중간 Shorts 가로 스크롤) */
+      .m-shorts-shelf {
+        padding: 4px 0 18px;
+        border-top: 4px solid #1C1C1C;
+        border-bottom: 4px solid #1C1C1C;
+        margin-bottom: 8px;
+      }
+      .m-shorts-shelf-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 10px 12px 10px;
+      }
+      .m-shorts-rail {
+        gap: 10px;
+        padding: 0 12px;
+      }
+      .m-short-card {
+        position: relative;
+        width: 156px;
+        min-width: 156px;
+        aspect-ratio: 9 / 16;
+        border-radius: 12px;
+        overflow: hidden;
+        background: #1C1C1C;
+        flex-shrink: 0;
+        cursor: pointer;
+      }
+      .m-short-card img {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        display: block;
+      }
+      .m-short-card-grad {
+        position: absolute;
+        inset: 0;
+        background: linear-gradient(180deg, rgba(0, 0, 0, 0.25) 0%, rgba(0, 0, 0, 0.04) 45%, rgba(0, 0, 0, 0.88) 100%);
+        pointer-events: none;
+      }
+      .m-short-card-more {
+        position: absolute;
+        top: 6px;
+        right: 4px;
+        width: 30px;
+        height: 30px;
+        border-radius: 999px;
+        background: rgba(0, 0, 0, 0.35);
+        border: none;
+        color: #FFFFFF;
+        font-size: 16px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        z-index: 2;
+      }
+      .m-short-card-foot {
+        position: absolute;
+        left: 10px;
+        right: 10px;
+        bottom: 10px;
+        z-index: 2;
+      }
+      .m-short-card-title {
+        font-size: 13px;
+        font-weight: 700;
+        line-height: 1.3;
+        color: #FFFFFF;
+        text-shadow: 0 1px 4px rgba(0, 0, 0, 0.8);
+        display: -webkit-box;
+        -webkit-line-clamp: 2;
+        -webkit-box-orient: vertical;
+        overflow: hidden;
+      }
+      .m-short-card-sub {
+        margin-top: 3px;
+        font-size: 11px;
+        color: rgba(255, 255, 255, 0.82);
+        font-weight: 600;
+      }
+
+      /* 2번 시안 (구독 탭): 상단 동그란 카테고리 아바타 바 + 오른쪽 '전체' 버튼 */
+      .m-subs-cat-strip {
+        display: flex;
+        align-items: center;
+        padding: 10px 0 8px;
+        border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+        background: #0F0F0F;
+      }
+      .m-subs-cat-scroll {
+        flex: 1;
+        min-width: 0;
+        gap: 12px;
+        padding: 0 12px;
+      }
+      .m-subs-cat-item {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 5px;
+        width: 62px;
+        flex-shrink: 0;
+        background: transparent;
+        border: none;
+        padding: 0;
+        cursor: pointer;
+      }
+      .m-subs-cat-circle {
+        position: relative;
+        width: 54px;
+        height: 54px;
+        border-radius: 999px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 24px;
+        border: 2px solid transparent;
+        transition: transform 0.14s ease, border-color 0.14s ease, box-shadow 0.14s ease;
+      }
+      .m-subs-cat-item.is-active .m-subs-cat-circle {
+        border-color: #FFFFFF;
+        box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.25);
+        transform: scale(1.04);
+      }
+      .m-subs-unread-dot {
+        position: absolute;
+        right: 1px;
+        bottom: 1px;
+        width: 12px;
+        height: 12px;
+        border-radius: 999px;
+        background: #3EA6FF;
+        border: 2px solid #0F0F0F;
+      }
+      .m-subs-cat-label {
+        font-size: 11.5px;
+        font-weight: 500;
+        color: #AAAAAA;
+        max-width: 62px;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        text-align: center;
+      }
+      .m-subs-cat-item.is-active .m-subs-cat-label {
+        color: #FFFFFF;
+        font-weight: 700;
+      }
+      .m-subs-all-btn {
+        flex-shrink: 0;
+        padding: 8px 14px 8px 10px;
+        background: linear-gradient(90deg, rgba(15, 15, 15, 0) 0%, #0F0F0F 18%);
+        border: none;
+        color: #3EA6FF;
+        font-size: 13px;
+        font-weight: 700;
+        cursor: pointer;
+        white-space: nowrap;
+        align-self: center;
+      }
+      .m-subs-all-btn.is-active {
+        color: #FFFFFF;
+      }
+
+      /* 2번 시안 '관련성' 가로 스크롤 대형 카드 캐러셀 */
+      .m-subs-carousel {
+        gap: 12px;
+        padding: 0 12px 14px;
+      }
+      .m-subs-hcard {
+        width: 274px;
+        min-width: 274px;
+        flex-shrink: 0;
+        display: flex;
+        flex-direction: column;
+        cursor: pointer;
+      }
+      .m-subs-hcard .m-video-thumb-wrap {
+        border-radius: 12px;
+      }
+      .m-subs-hcard .m-video-info-row {
+        padding: 9px 2px 4px;
+        gap: 8px;
+      }
+
+      /* Dedicated Random Shorts Tab (#mViewShorts) */
+      .m-shorts-stage-wrap {
+        padding: 10px 12px 16px;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 12px;
+      }
+      .m-shorts-player-card {
+        position: relative;
+        width: 100%;
+        max-width: 410px;
+        height: min(calc(100dvh - 196px - env(safe-area-inset-bottom, 0px)), 660px);
+        min-height: 410px;
+        border-radius: 18px;
+        overflow: hidden;
+        background: #000000;
+        border: 1px solid rgba(255, 255, 255, 0.12);
+        box-shadow: 0 18px 44px rgba(0, 0, 0, 0.65);
+      }
+      .m-shorts-side-rail {
+        position: absolute;
+        right: 10px;
+        bottom: 92px;
+        z-index: 6;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 14px;
+      }
+      .m-shorts-side-btn {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 3px;
+        background: transparent;
+        border: none;
+        color: #FFFFFF;
+        cursor: pointer;
+      }
+      .m-shorts-side-circle {
+        width: 42px;
+        height: 42px;
+        border-radius: 999px;
+        background: rgba(15, 15, 15, 0.68);
+        backdrop-filter: blur(8px);
+        border: 1px solid rgba(255, 255, 255, 0.18);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 17px;
+      }
+      .m-shorts-side-label {
+        font-size: 10.5px;
+        font-weight: 700;
+        text-shadow: 0 1px 3px rgba(0, 0, 0, 0.85);
+      }
+
+      /* Bottom 5-Tab Nav Items */
+      .m-nav-item {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 3px;
+        background: transparent;
+        border: none;
+        color: #AAAAAA;
+        padding: 4px 2px;
+        min-height: 46px;
+        cursor: pointer;
+        transition: color 0.14s ease, transform 0.1s ease;
+      }
+      .m-nav-item:active { transform: scale(0.93); }
+      .m-nav-item.is-active {
+        color: #FFFFFF;
+      }
+      .m-nav-label {
+        font-size: 10.5px;
+        font-weight: 500;
+        line-height: 1.1;
+        white-space: nowrap;
+      }
+      .m-nav-item.is-active .m-nav-label {
+        font-weight: 700;
+      }
+      .m-nav-add-circle {
+        width: 38px;
+        height: 38px;
+        border-radius: 999px;
+        background: #272727;
+        border: 1px solid rgba(255, 255, 255, 0.14);
+        color: #FFFFFF;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        transition: background-color 0.14s ease, transform 0.1s ease;
+      }
+      .m-nav-item:active .m-nav-add-circle {
+        background: #3A3A3A;
+        transform: scale(0.94);
+      }
+
+      /* Galaxy Z Fold folded narrow outer screen (<= 360px) extra safety */
+      @media (max-width: 360px) {
+        .m-header-row { padding: 0 8px; gap: 5px; }
+        .m-brand-title { font-size: 15px; }
+        .m-quick-pill { padding: 4px 7px; font-size: 10.5px; }
+        .m-icon-btn { width: 34px; height: 34px; }
+        .m-short-card { width: 140px; min-width: 140px; }
+        .m-subs-hcard { width: 244px; min-width: 244px; }
+      }
+
+      /* Galaxy Z Fold unfolded & Tablet (640px ~ 1023px): 2-column grid for crisp readability */
+      @media (min-width: 640px) {
+        .m-feed-grid {
+          display: grid;
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+          gap: 16px;
+          padding: 4px 16px 16px;
+        }
+        .m-feed-grid .m-video-thumb-wrap,
+        #mHomeHeroWrap .m-video-thumb-wrap {
+          border-radius: 12px;
+        }
+        #mHomeHeroWrap {
+          padding: 4px 16px 0;
+        }
+        #mHomeHeroWrap .m-video-card {
+          max-width: 720px;
+          margin: 0 auto;
+        }
+        .m-feed-grid .m-video-info-row {
+          padding: 10px 2px 6px;
+        }
+      }
+    }
   </style>
 
   <script>
@@ -1823,7 +2469,7 @@
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
 </head>
-<body class="bg-obsidian text-inkPrimary font-sans antialiased min-h-screen flex flex-col mobile-script-collapsed pc-home-mode">
+<body class="bg-obsidian text-inkPrimary font-sans antialiased min-h-screen flex flex-col mobile-script-collapsed pc-home-mode mobile-home-mode">
 
   <!-- Studio Header (PC/Tablet: sticky top | Mobile <= 768px: hidden by default, pull-down / scroll-up / handle tap to reveal) -->
   <header id="studioHeader" class="shrink-0 sticky top-0 z-30 bg-[#0B0D11]/92 backdrop-blur-xl border-b border-white/[0.07]">
@@ -2153,7 +2799,7 @@
                 <span>Shorts</span>
                 <span id="pcHomeShortsCountBadge" style="font-family:'JetBrains Mono',monospace; font-size:11.5px; font-weight:700; padding:1px 8px; border-radius:999px; background:rgba(255,255,255,0.07); color:#FB7185; border:1px solid rgba(255,255,255,0.09);">0</span>
               </h2>
-              <p style="font-size:11.5px; color:#7C879C; margin-top:1px;">짧은 영어 클립 (70초 이하 · Shorts URL) · 최근 추가순</p>
+              <p style="font-size:11.5px; color:#7C879C; margin-top:1px;">짧은 영어 클립 (3분 이하 세로형 · Shorts URL · #shorts) · 최근 추가순</p>
             </div>
           </div>
           <button
@@ -2168,6 +2814,186 @@
       </section>
     </div>
   </div>
+
+  <!-- ==================== MOBILE & TABLET (< 1024px) YouTube-Style App Shell ==================== -->
+  <div id="mobileYouTubeHomeShell">
+    <!-- Top Sticky Header (Left: 공부방 로고 | Center: 원서·작문·단어장 빠른 이동 | Right: 알림·검색) -->
+    <header id="mHomeHeader">
+      <div class="m-header-row" id="mHeaderMainRow">
+        <button id="mBrandHomeBtn" type="button" class="m-brand-btn" aria-label="공부방 홈으로 이동">
+          <span class="m-brand-badge" aria-hidden="true">
+            <svg width="11" height="11" viewBox="0 0 24 24" fill="#FFFFFF"><polygon points="8,5 19,12 8,19" /></svg>
+          </span>
+          <span class="m-brand-title">공부방</span>
+        </button>
+
+        <!-- Center Quick-Access Feature Pills (원서 · 작문 · 단어장) -->
+        <nav class="m-quick-links" aria-label="기타 학습 기능 빠른 이동">
+          <a href="./reader.html" class="m-quick-pill" title="원서 읽기">
+            <span>📖</span><span>원서</span>
+          </a>
+          <a href="./writing.html" class="m-quick-pill" title="작문실">
+            <span>✍️</span><span>작문</span>
+          </a>
+          <a href="./vocab.html" class="m-quick-pill" title="전체 단어장">
+            <span>🗂️</span><span>단어장</span>
+          </a>
+        </nav>
+
+        <!-- Right: Notification & Search -->
+        <div class="m-header-actions">
+          <button id="mHeaderNotifBtn" type="button" class="m-icon-btn" aria-label="알림 및 동기화 상태" title="동기화 · 알림">
+            <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9" />
+              <path d="M13.73 21a2 2 0 0 1-3.46 0" />
+            </svg>
+            <span id="mHeaderNotifDot" class="m-notif-dot hidden"></span>
+          </button>
+          <button id="mHeaderSearchBtn" type="button" class="m-icon-btn" aria-label="영상 검색 열기" title="영상 검색">
+            <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="11" cy="11" r="7.5" />
+              <line x1="20" y1="20" x2="16.4" y2="16.4" />
+            </svg>
+          </button>
+        </div>
+      </div>
+
+      <!-- Inline Search Overlay Row (toggled by 🔍 icon) -->
+      <div id="mHeaderSearchBar" class="hidden px-3 py-2 flex items-center gap-2 border-t border-white/[0.08] bg-[#0F0F0F]">
+        <button id="mHeaderSearchCloseBtn" type="button" class="m-icon-btn shrink-0" style="width:34px;height:34px;" aria-label="검색 닫기">
+          <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5" /><path d="M12 19l-7-7 7-7" /></svg>
+        </button>
+        <input
+          id="mHomeSearchInput"
+          type="search"
+          placeholder="저장한 영상 제목, 카테고리 검색..."
+          class="flex-1 min-w-0 h-9 px-3.5 rounded-full bg-[#212121] border border-white/[0.1] text-[13px] text-[#F1F1F1] placeholder:text-[#8E8E8E] focus:outline-none focus:border-white/30"
+        />
+        <button id="mHeaderSearchClearBtn" type="button" class="hidden shrink-0 px-2.5 h-8 rounded-full bg-white/[0.08] text-xs font-bold text-[#D0D0D0]">지우기</button>
+      </div>
+    </header>
+
+    <!-- ===== TAB 1: 모바일 메인(홈) — 1번 시안(65.jpg) ===== -->
+    <section id="mViewHome" class="flex-1 flex flex-col">
+      <!-- Category Chips Horizontal Bar (🧭 + 전체 + PC 동일 카테고리들) -->
+      <div id="mHomeCategoryChipsBar" class="m-hscroll m-chip-bar" role="tablist" aria-label="홈 카테고리 필터"></div>
+
+      <!-- Featured First Video Card (Large Thumbnail) -->
+      <div id="mHomeHeroWrap"></div>
+
+      <!-- Shorts Horizontal Shelf (Red Shorts Icon + Vertical 9:16 Cards) -->
+      <section id="mHomeShortsSection" class="m-shorts-shelf">
+        <div class="m-shorts-shelf-head">
+          <div class="flex items-center gap-2">
+            <span class="inline-flex items-center justify-center w-6 h-6" aria-hidden="true">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none">
+                <path d="M17.77 10.32c-.77-.32-1.2-.5-1.2-.5L18 9.06c1.84-.96 2.53-3.23 1.56-5.06s-3.24-2.53-5.07-1.56L6 6.94c-1.29.68-2.07 2.04-2 3.49.07 1.42.93 2.67 2.22 3.25.03.01 1.2.5 1.2.5L6 14.93c-1.83.97-2.53 3.24-1.56 5.07.97 1.83 3.24 2.53 5.07 1.56l8.5-4.5c1.29-.68 2.06-2.04 1.99-3.49-.07-1.42-.94-2.68-2.23-3.25z" fill="#FF0033" />
+                <polygon points="10,14.65 15.2,12 10,9.35" fill="#FFFFFF" />
+              </svg>
+            </span>
+            <h2 class="text-[17px] font-extrabold tracking-tight text-white">Shorts</h2>
+            <span id="mHomeShortsCount" class="text-[11px] font-mono font-bold px-2 py-0.5 rounded-full bg-white/[0.08] text-[#FF6B81]">0</span>
+          </div>
+          <button id="mHomeShortsMoreBtn" type="button" class="px-2.5 py-1 rounded-full bg-white/[0.08] hover:bg-white/[0.14] text-[11.5px] font-bold text-[#F1F1F1] active:scale-95 transition">
+            랜덤 보기 →
+          </button>
+        </div>
+        <div id="mHomeShortsRail" class="m-hscroll m-shorts-rail"></div>
+      </section>
+
+      <!-- Remaining Regular Video Feed -->
+      <div id="mHomeRestFeed" class="m-feed-grid"></div>
+    </section>
+
+    <!-- ===== TAB 2: Shorts 랜덤 전용 뷰 (중복 없는 셔플 큐) ===== -->
+    <section id="mViewShorts" class="hidden flex-1 flex flex-col">
+      <div class="px-3.5 pt-2.5 pb-1 flex items-center justify-between gap-2">
+        <div class="flex items-center gap-2">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <path d="M17.77 10.32c-.77-.32-1.2-.5-1.2-.5L18 9.06c1.84-.96 2.53-3.23 1.56-5.06s-3.24-2.53-5.07-1.56L6 6.94c-1.29.68-2.07 2.04-2 3.49.07 1.42.93 2.67 2.22 3.25.03.01 1.2.5 1.2.5L6 14.93c-1.83.97-2.53 3.24-1.56 5.07.97 1.83 3.24 2.53 5.07 1.56l8.5-4.5c1.29-.68 2.06-2.04 1.99-3.49-.07-1.42-.94-2.68-2.23-3.25z" fill="#FF0033" />
+            <polygon points="10,14.65 15.2,12 10,9.35" fill="#FFFFFF" />
+          </svg>
+          <span class="text-[15px] font-extrabold text-white">내 Shorts 랜덤 재생</span>
+          <span id="mShortsQueueBadge" class="text-[11px] font-mono font-bold px-2 py-0.5 rounded-full bg-white/[0.09] text-[#F8D97B]">0 / 0</span>
+        </div>
+        <button id="mShortsReshuffleBtn" type="button" class="px-2.5 py-1 rounded-full bg-[#272727] hover:bg-[#353535] text-[11.5px] font-bold text-[#F1F1F1] active:scale-95 transition">
+          🔀 다시 섞기
+        </button>
+      </div>
+      <div id="mShortsStage" class="m-shorts-stage-wrap flex-1"></div>
+    </section>
+
+    <!-- ===== TAB 4: 구독 (세부 영상 목록) — 2번 시안(67.jpg) ===== -->
+    <section id="mViewSubs" class="hidden flex-1 flex flex-col">
+      <!-- Top Circular Category Avatar Strip + Right '전체' Button -->
+      <div class="m-subs-cat-strip">
+        <div id="mSubsCatAvatars" class="m-hscroll m-subs-cat-scroll" role="tablist" aria-label="카테고리 선택"></div>
+        <button id="mSubsCatAllBtn" type="button" class="m-subs-all-btn" aria-label="모든 카테고리 보기">전체</button>
+      </div>
+
+      <!-- Sub-Filter Chips Bar (전체 / 오늘 / 동영상 / Shorts / 팟캐스트 / 이어서 보기) -->
+      <div id="mSubsSubFilterBar" class="m-hscroll m-chip-bar" role="tablist" aria-label="세부 필터"></div>
+
+      <!-- Horizontal Featured Section ('관련성' / '최신 & 추천') -->
+      <div id="mSubsCarouselSection" class="pt-1">
+        <div class="px-3 pb-2.5 flex items-center justify-between gap-2">
+          <h2 id="mSubsCarouselTitle" class="text-[17px] font-extrabold tracking-tight text-white">관련성</h2>
+          <span id="mSubsTotalBadge" class="text-[11.5px] font-mono text-[#AAAAAA]">0개</span>
+        </div>
+        <div id="mSubsCarouselRail" class="m-hscroll m-subs-carousel"></div>
+      </div>
+
+      <!-- Vertical Feed Below -->
+      <div id="mSubsVerticalFeed" class="m-feed-grid"></div>
+    </section>
+
+    <!-- ===== TAB 5: 내 페이지 (마이 메뉴 · 학습 현황 · 설정) ===== -->
+    <section id="mViewMe" class="hidden flex-1 px-3.5 py-4 space-y-4">
+      <div id="mMeContent" class="max-w-[640px] mx-auto space-y-4"></div>
+    </section>
+  </div>
+
+  <!-- Mobile & Tablet Fixed 5-Tab Bottom Navigation Bar (< 1024px) -->
+  <nav id="mobileBottomNav" aria-label="모바일 하단 메뉴">
+    <button type="button" class="m-nav-item is-active" data-m-tab="home" aria-current="page">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+        <path d="M12 3.2L3 10.5V20a1 1 0 0 0 1 1h5.5v-6.2h5V21H20a1 1 0 0 0 1-1v-9.5L12 3.2z" />
+      </svg>
+      <span class="m-nav-label">홈</span>
+    </button>
+
+    <button type="button" class="m-nav-item" data-m-tab="shorts">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M16.5 9.8l-1-.4 1.3-.7a3.3 3.3 0 0 0 1.4-4.5 3.3 3.3 0 0 0-4.5-1.4l-7.2 3.8A3.3 3.3 0 0 0 5 11.1c.5 1 1.4 1.6 2.4 1.8l-1.3.7a3.3 3.3 0 0 0-1.4 4.5 3.3 3.3 0 0 0 4.5 1.4l7.2-3.8a3.3 3.3 0 0 0 1.5-4.5 3.2 3.2 0 0 0-1.4-1.4z" />
+        <polygon points="10.2,14.3 14.8,12 10.2,9.7" fill="currentColor" stroke="none" />
+      </svg>
+      <span class="m-nav-label">Shorts</span>
+    </button>
+
+    <button type="button" id="mNavAddBtn" class="m-nav-item" aria-label="새 영상 추가">
+      <span class="m-nav-add-circle">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+          <line x1="12" y1="5" x2="12" y2="19" />
+          <line x1="5" y1="12" x2="19" y2="12" />
+        </svg>
+      </span>
+    </button>
+
+    <button type="button" class="m-nav-item" data-m-tab="subs">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <rect x="3" y="8" width="18" height="12" rx="2" />
+        <polygon points="10.5,11.5 15,14 10.5,16.5" fill="currentColor" stroke="none" />
+        <line x1="6" y1="5" x2="18" y2="5" />
+        <line x1="9" y1="2.5" x2="15" y2="2.5" />
+      </svg>
+      <span class="m-nav-label">구독</span>
+    </button>
+
+    <button type="button" class="m-nav-item" data-m-tab="me">
+      <span class="w-[22px] h-[22px] rounded-full bg-gradient-to-br from-[#8B7CF6] to-[#6366F1] border border-white/25 inline-flex items-center justify-center text-[11px] font-extrabold text-white shadow-sm">나</span>
+      <span class="m-nav-label">내 페이지</span>
+    </button>
+  </nav>
 
   <!-- Quick Floating Popover for Changing a Video Card's Category (⋮ / Category Badge) -->
   <div id="pcCardCategoryPopover" role="menu" aria-label="영상 분류 변경"></div>
@@ -3462,7 +4288,14 @@
 
         let latestAddedAt = 0;
         let explicitCategory = '';
-        let explicitShort = false;
+        let explicitShort = undefined;
+        let groupSourceUrl = '';
+        let groupDescription = '';
+        let groupTags = [];
+        let groupIsVertical = undefined;
+        let groupAspectRatio = '';
+        let groupWidth = 0;
+        let groupHeight = 0;
         let firstOriginalIdx = wrapped.reduce((min, x) => Math.min(min, x.originalIdx), 999999);
 
         sortedParts.forEach((p) => {
@@ -3478,6 +4311,27 @@
             explicitCategory = String(p.category).trim();
           }
           if (p.isShort === true) explicitShort = true;
+          else if (p.isShort === false && explicitShort === undefined) explicitShort = false;
+          if (!groupSourceUrl) {
+            const candidateUrl = String(p.sourceUrl || p.url || p.originalUrl || '').trim();
+            if (candidateUrl) groupSourceUrl = candidateUrl;
+          }
+          if (!groupDescription && p.description && String(p.description).trim()) {
+            groupDescription = String(p.description).trim();
+          }
+          if (Array.isArray(p.tags) && p.tags.length > 0) {
+            p.tags.forEach(t => { if (t) groupTags.push(String(t).trim()); });
+          } else if (typeof p.tags === 'string' && p.tags.trim()) {
+            groupTags.push(p.tags.trim());
+          }
+          if (typeof p.isVertical === 'boolean' && groupIsVertical === undefined) {
+            groupIsVertical = p.isVertical;
+          }
+          if (!groupAspectRatio && p.aspectRatio) {
+            groupAspectRatio = String(p.aspectRatio).trim();
+          }
+          if (!groupWidth && Number(p.width) > 0) groupWidth = Number(p.width);
+          if (!groupHeight && Number(p.height) > 0) groupHeight = Number(p.height);
         });
 
         const ratio = totalDuration > 0 ? Math.min(1, Math.max(0, totalDisplayTime / totalDuration)) : 0;
@@ -3520,6 +4374,13 @@
           addedAt: latestAddedAt,
           category: explicitCategory,
           isShort: explicitShort,
+          sourceUrl: groupSourceUrl,
+          description: groupDescription,
+          tags: groupTags,
+          isVertical: groupIsVertical,
+          aspectRatio: groupAspectRatio,
+          width: groupWidth,
+          height: groupHeight,
           firstOriginalIdx
         };
       });
@@ -3610,9 +4471,21 @@
         if (v.addedAt !== undefined && v.addedAt !== null && Number.isFinite(addedNum) && addedNum > 0) {
           normalized.addedAt = addedNum;
         }
-        if (v.isShort === true) {
-          normalized.isShort = true;
+        if (typeof v.isShort === 'boolean') {
+          normalized.isShort = v.isShort;
         }
+        if (v.sourceUrl && String(v.sourceUrl).trim()) normalized.sourceUrl = String(v.sourceUrl).trim();
+        if (v.url && String(v.url).trim()) normalized.url = String(v.url).trim();
+        if (v.description && String(v.description).trim()) normalized.description = String(v.description).trim();
+        if (Array.isArray(v.tags) && v.tags.length > 0) {
+          normalized.tags = v.tags.map(t => String(t || '').trim()).filter(Boolean);
+        } else if (typeof v.tags === 'string' && v.tags.trim()) {
+          normalized.tags = [v.tags.trim()];
+        }
+        if (typeof v.isVertical === 'boolean') normalized.isVertical = v.isVertical;
+        if (v.aspectRatio && String(v.aspectRatio).trim()) normalized.aspectRatio = String(v.aspectRatio).trim();
+        if (Number(v.width) > 0) normalized.width = Number(v.width);
+        if (Number(v.height) > 0) normalized.height = Number(v.height);
         if (v.patchRev) normalized.patchRev = String(v.patchRev);
         result.push(normalized);
       });
@@ -4435,8 +5308,11 @@
       return url.pathname + url.search + url.hash;
     }
 
+    function isMobileHomeViewActive() {
+      return !isPcDesktopViewport() && document.body.classList.contains('mobile-home-mode');
+    }
+
     function syncPcViewHistoryState(view, options = {}) {
-      if (!isPcDesktopViewport()) return;
       if (window.location.protocol === 'file:') return;
       const { push = false, videoId = '', fromHome = false } = options;
       try {
@@ -4453,8 +5329,7 @@
     }
 
     function enterPcHomeView(options = {}) {
-      if (!isPcDesktopViewport()) return;
-      const { fromPopstate = false } = options;
+      const { fromPopstate = false, mobileTab = null } = options;
       if (!fromPopstate && window.history.state && window.history.state.pcView === 'player' && window.history.state.fromHome) {
         try {
           window.history.back();
@@ -4470,6 +5345,11 @@
       if (isFallbackPlaying) stopFallbackTimer();
       saveCurrentWatchProgress({ force: true });
       document.body.classList.add('pc-home-mode');
+      document.body.classList.add('mobile-home-mode');
+      document.body.classList.remove('mobile-header-open');
+      if (mobileTab && typeof setMobileActiveTab === 'function') {
+        setMobileActiveTab(mobileTab, { scrollTop: false });
+      }
       renderPcYouTubeHome();
       if (!fromPopstate) {
         syncPcViewHistoryState('home', { push: false });
@@ -4479,12 +5359,13 @@
 
     function enterPcPlayerView(options = {}) {
       const { pushHistory = true, videoId = '' } = options;
-      const wasHome = document.body.classList.contains('pc-home-mode');
+      const wasHome = document.body.classList.contains('pc-home-mode') || document.body.classList.contains('mobile-home-mode');
       closeCardCategoryPopover();
+      if (typeof stopMobileShortsEmbed === 'function') stopMobileShortsEmbed();
       document.body.classList.remove('pc-home-mode');
+      document.body.classList.remove('mobile-home-mode');
       if (typeof updateSavedVocabBadge === 'function') updateSavedVocabBadge();
       if (typeof renderSavedVocabList === 'function') renderSavedVocabList();
-      if (!isPcDesktopViewport()) return;
       const targetVid = String(videoId || currentVideoId || '').trim();
       const curState = window.history.state;
       if (pushHistory && (wasHome || !(curState && curState.pcView === 'player'))) {
@@ -4539,11 +5420,82 @@
       return best;
     }
 
+    // Unified Shorts classification predicate used across PC Home, Mobile Home, Mobile Random Shorts tab, and Subscriptions [Shorts] filter
     function isVideoGroupShort(group) {
       if (!group) return false;
+      // 1) Explicit user-assigned/saved flag has highest priority
+      if (group.isShort === false) return false;
       if (group.isShort === true) return true;
+      const parts = Array.isArray(group.parts) ? group.parts : [];
+      if (parts.some(p => p && (p.isShort === true || p.contentType === 'short' || p.type === 'short'))) return true;
+      if (parts.length > 0 && parts.every(p => p && p.isShort === false)) return false;
+      // Multi-part split videos (10+ min lectures/podcasts) are never Shorts
       if (group.isMultiPart) return false;
-      return group.totalDuration > 0 && group.totalDuration <= 70;
+
+      // 2) URL contains '/shorts/'
+      const urlCandidates = [
+        group.sourceUrl,
+        group.url,
+        ...parts.map(p => (p && (p.sourceUrl || p.url || p.originalUrl)) || '')
+      ].filter(Boolean).map(u => String(u).toLowerCase());
+      if (urlCandidates.some(u => u.includes('/shorts/'))) return true;
+
+      // 3) Metadata / title / description / tags contain explicit #shorts or shorts tags
+      const tagText = Array.isArray(group.tags) ? group.tags.join(' ') : String(group.tags || '');
+      const metaBlob = `${String(group.title || '')} ${String(group.description || '')} ${tagText}`.toLowerCase();
+      if (/(#shorts?\b|\byoutube\s+shorts\b|\[\s*shorts?\s*\]|\(\s*shorts?\s*\)|#쇼츠|\[쇼츠\]|\(쇼츠\)|\bshorts\b\s*$)/i.test(metaBlob)) {
+        return true;
+      }
+
+      // 4) Duration <= 180s (3 min) with vertical/shorts-character signals (avoiding false positives on normal horizontal short videos)
+      const dur = Number(group.totalDuration) || 0;
+      if (dur > 0 && dur <= 180) {
+        const aspect = String(group.aspectRatio || '').replace(/\s+/g, '').toLowerCase();
+        const isExplicitHorizontal =
+          group.isVertical === false
+          || (Number(group.width) > 0 && Number(group.height) > 0 && Number(group.width) > Number(group.height))
+          || aspect === '16:9' || aspect === '16/9' || aspect === 'landscape';
+        const isExplicitVertical =
+          group.isVertical === true
+          || (Number(group.height) > 0 && Number(group.width) > 0 && Number(group.height) > Number(group.width))
+          || aspect === '9:16' || aspect === '9/16' || aspect === 'vertical' || aspect === 'portrait';
+
+        if (isExplicitVertical) return true;
+        if (isExplicitHorizontal) return false;
+
+        // Short-form cues in title/meta up to 3 minutes
+        if (/(#short\b|#reels?\b|#tiktok\b|\bshorts?\b|쇼츠|릴스|1분|short\s*clip)/i.test(metaBlob)) {
+          return true;
+        }
+        // Classic ultra-short clips (<= 65s) without horizontal orientation flag
+        if (dur <= 65) return true;
+      }
+
+      return false;
+    }
+
+    function isVideoGroupPodcast(group) {
+      if (!group || isVideoGroupShort(group)) return false;
+      if (group.isMultiPart) return true;
+      const dur = Number(group.totalDuration) || 0;
+      if (dur >= 1200) return true; // 20+ minutes long-form talk/podcast
+      const blob = `${String(group.title || '')} ${String(group.description || '')} ${String(group.category || '')}`.toLowerCase();
+      return /(podcast|interview|conversation|podcast|팟캐스트|대담|인터뷰|talk\s*show|lex fridman|jre|diary of a ceo|huberman|startalk|julian dorey|80,000 hours)/i.test(blob);
+    }
+
+    function toggleVideoGroupShort(groupKey, nextIsShort) {
+      let changed = false;
+      videos.forEach((v) => {
+        if (v && getVideoGroupKey(v) === groupKey) {
+          v.isShort = Boolean(nextIsShort);
+          changed = true;
+        }
+      });
+      if (!changed) return;
+      persistVideos({ notifyOnError: true });
+      renderPcYouTubeHome();
+      if (typeof renderMobileYouTubeApp === 'function') renderMobileYouTubeApp();
+      showToast(nextIsShort ? '⚡ 이 영상을 Shorts로 분류했어요!' : '🎬 이 영상을 일반 동영상으로 변경했어요!', 2200);
     }
 
     function getSavedVocabCountForGroup(groupKey, groupTitle = '') {
@@ -4596,6 +5548,7 @@
       if (!changed) return;
       persistVideos({ notifyOnError: true });
       renderPcYouTubeHome();
+      if (typeof renderMobileYouTubeApp === 'function') renderMobileYouTubeApp();
       showToast(`${getCategoryIcon(cleanCat)} 분류를 [${cleanCat}]으로 옮겼어요!`, 2200);
     }
 
@@ -4618,7 +5571,7 @@
       window.scrollTo({ top: 0, behavior: 'smooth' });
     }
 
-    // Quick Card Category Popover (⋮ or Category Badge click)
+    // Quick Card Category Popover (⋮ or Category Badge click — shared on PC & Mobile!)
     function closeCardCategoryPopover() {
       const pop = document.getElementById('pcCardCategoryPopover');
       if (pop) pop.classList.remove('is-open');
@@ -4633,6 +5586,10 @@
         closeCardCategoryPopover();
         return;
       }
+
+      const allGroups = buildGroupedVideoList(videos);
+      const targetGroup = allGroups.find(g => g.key === groupKey) || null;
+      const curIsShort = targetGroup ? isVideoGroupShort(targetGroup) : false;
 
       activeCardPopoverGroupKey = groupKey;
       pop.innerHTML = '';
@@ -4660,6 +5617,22 @@
       sep.style.cssText = 'height:1px; background:rgba(255,255,255,0.08); margin:4px 4px;';
       pop.appendChild(sep);
 
+      if (targetGroup && !targetGroup.isMultiPart) {
+        const shortBtn = document.createElement('button');
+        shortBtn.type = 'button';
+        shortBtn.className = 'pc-cat-pop-item';
+        shortBtn.style.color = curIsShort ? '#7DD3FC' : '#FF6B81';
+        shortBtn.innerHTML = curIsShort
+          ? '<span>🎬 일반 동영상으로 변경</span>'
+          : '<span>⚡ Shorts로 지정</span>';
+        shortBtn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          closeCardCategoryPopover();
+          toggleVideoGroupShort(groupKey, !curIsShort);
+        });
+        pop.appendChild(shortBtn);
+      }
+
       const manageBtn = document.createElement('button');
       manageBtn.type = 'button';
       manageBtn.className = 'pc-cat-pop-item';
@@ -4675,7 +5648,7 @@
       pop.classList.add('is-open');
       const rect = anchorEl.getBoundingClientRect();
       const popW = pop.offsetWidth || 210;
-      const popH = pop.offsetHeight || 220;
+      const popH = pop.offsetHeight || 240;
       let left = Math.min(rect.left, window.innerWidth - popW - 12);
       left = Math.max(12, left);
       let top = rect.bottom + 6;
@@ -5126,6 +6099,859 @@
           });
         }
       }
+
+      // Keep Mobile & Tablet (<1024px) YouTube App view in lockstep whenever data updates
+      if (typeof renderMobileYouTubeApp === 'function') {
+        renderMobileYouTubeApp();
+      }
+    }
+
+    // ==================== MOBILE & TABLET (< 1024px) YouTube-Style App Logic ====================
+    let mobileActiveTab = 'home'; // 'home' | 'shorts' | 'subs' | 'me'
+    let mobileHomeCategory = '전체';
+    let mobileSubsCategory = '전체';
+    let mobileSubsSubFilter = 'all'; // 'all' | 'today' | 'video' | 'shorts' | 'podcast' | 'resume'
+    let mobileSearchQuery = '';
+    let mobileShortsQueue = []; // Non-repeating shuffled group keys
+    let mobileShortsCursor = 0;
+    let mobileShortsPlayingEmbed = false;
+
+    const MOBILE_CAT_GRADIENTS = {
+      'AI': 'linear-gradient(135deg, #4F46E5 0%, #7C3AED 100%)',
+      '과학': 'linear-gradient(135deg, #0284C7 0%, #0EA5E9 100%)',
+      '생물학': 'linear-gradient(135deg, #059669 0%, #10B981 100%)',
+      '연예가십': 'linear-gradient(135deg, #DB2777 0%, #F43F5E 100%)',
+      '기타': 'linear-gradient(135deg, #D97706 0%, #F59E0B 100%)'
+    };
+    const MOBILE_EXTRA_GRADIENTS = [
+      'linear-gradient(135deg, #2563EB 0%, #60A5FA 100%)',
+      'linear-gradient(135deg, #9333EA 0%, #C084FC 100%)',
+      'linear-gradient(135deg, #0D9488 0%, #2DD4BF 100%)',
+      'linear-gradient(135deg, #EA580C 0%, #FB923C 100%)',
+      'linear-gradient(135deg, #E11D48 0%, #FB7185 100%)'
+    ];
+
+    function getMobileCategoryGradient(catName) {
+      if (MOBILE_CAT_GRADIENTS[catName]) return MOBILE_CAT_GRADIENTS[catName];
+      let hash = 0;
+      const str = String(catName || '');
+      for (let i = 0; i < str.length; i++) hash = ((hash << 5) - hash + str.charCodeAt(i)) | 0;
+      return MOBILE_EXTRA_GRADIENTS[Math.abs(hash) % MOBILE_EXTRA_GRADIENTS.length];
+    }
+
+    function stopMobileShortsEmbed() {
+      mobileShortsPlayingEmbed = false;
+      const stage = document.getElementById('mShortsStage');
+      if (stage) {
+        stage.querySelectorAll('iframe').forEach((fr) => {
+          try { fr.src = 'about:blank'; } catch (e) {}
+          fr.remove();
+        });
+      }
+    }
+
+    function setMobileActiveTab(nextTab, options = {}) {
+      const valid = ['home', 'shorts', 'subs', 'me'].includes(nextTab) ? nextTab : 'home';
+      const { scrollTop = true } = options;
+      if (mobileActiveTab === 'shorts' && valid !== 'shorts') {
+        stopMobileShortsEmbed();
+      }
+      mobileActiveTab = valid;
+      renderMobileYouTubeApp();
+      if (scrollTop) window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function isGroupTouchedToday(group) {
+      if (!group) return false;
+      const now = new Date();
+      now.setHours(0, 0, 0, 0);
+      const startOfToday = now.getTime();
+      if (Number(group.addedAt) >= startOfToday) return true;
+      const parts = Array.isArray(group.parts) ? group.parts : [];
+      return parts.some(p => {
+        const meta = getWatchProgressMeta(p.videoId, p);
+        return Number(meta && meta.updatedAt) >= startOfToday;
+      });
+    }
+
+    function buildMobileEnrichedGroups() {
+      return sortGroupsNewestFirst(
+        buildGroupedVideoList(videos).map((g) => ({
+          ...g,
+          resolvedCategory: getResolvedGroupCategory(g),
+          isShortGroup: isVideoGroupShort(g),
+          isPodcastGroup: isVideoGroupPodcast(g),
+          vocabCount: getSavedVocabCountForGroup(g.key, g.title)
+        }))
+      );
+    }
+
+    function createMobileVideoCardEl(group, options = {}) {
+      const { horizontal = false } = options;
+      const card = document.createElement('article');
+      card.className = horizontal ? 'm-subs-hcard' : 'm-video-card';
+      const thumbUrl = `https://i.ytimg.com/vi/${encodeURIComponent(group.youtubeId)}/hqdefault.jpg`;
+      const durStr = group.totalDuration > 0 ? formatTime(group.totalDuration) : '--:--';
+      const catIcon = getCategoryIcon(group.resolvedCategory);
+      const catBg = getMobileCategoryGradient(group.resolvedCategory);
+      const dateStr = formatAddedDateLabel(group.addedAt);
+      const metaParts = [
+        group.resolvedCategory,
+        group.isMultiPart ? `${group.parts.length}파트` : '',
+        group.label,
+        dateStr,
+        group.vocabCount > 0 ? `단어 ${group.vocabCount}개` : ''
+      ].filter(Boolean);
+
+      card.innerHTML = `
+        <div class="m-video-thumb-wrap">
+          <img src="${thumbUrl}" alt="${escapeHtml(group.title)}" loading="lazy" />
+          ${group.isMultiPart ? `<span class="m-part-badge">${group.parts.length}파트</span>` : ''}
+          ${group.isShortGroup ? `<span class="m-part-badge" style="color:#FF6B81;border-color:rgba(255,0,51,0.45);">⚡ Shorts</span>` : ''}
+          <span class="m-dur-badge">${durStr}</span>
+          ${group.percent > 0 ? `<div class="m-thumb-progress"><span style="width:${group.percent}%;"></span></div>` : ''}
+        </div>
+        <div class="m-video-info-row">
+          ${horizontal ? '' : `<button type="button" class="m-cat-avatar m-card-cat-trigger" style="background:${catBg};" title="분류 변경">${escapeHtml(catIcon)}</button>`}
+          <div class="m-video-meta-col">
+            <h3 class="m-video-title">${escapeHtml(group.title)}</h3>
+            <p class="m-video-sub">${escapeHtml(metaParts.join(' · '))}</p>
+          </div>
+          <button type="button" class="m-more-btn m-card-menu-trigger" aria-label="영상 옵션 및 분류 변경" title="분류 · Shorts 지정">⋮</button>
+        </div>
+      `;
+
+      const catBtn = card.querySelector('.m-card-cat-trigger');
+      const menuBtn = card.querySelector('.m-card-menu-trigger');
+      [catBtn, menuBtn].forEach((trigger) => {
+        if (!trigger) return;
+        trigger.addEventListener('click', (e) => {
+          e.stopPropagation();
+          openCardCategoryPopover(trigger, group.key, group.resolvedCategory);
+        });
+      });
+
+      card.addEventListener('click', () => openGroupFromPcHome(group));
+      return card;
+    }
+
+    function createMobileShortCardEl(group) {
+      const card = document.createElement('article');
+      card.className = 'm-short-card';
+      const thumbUrl = `https://i.ytimg.com/vi/${encodeURIComponent(group.youtubeId)}/hqdefault.jpg`;
+      const durStr = group.totalDuration > 0 ? formatTime(group.totalDuration) : 'Shorts';
+      card.innerHTML = `
+        <img src="${thumbUrl}" alt="${escapeHtml(group.title)}" loading="lazy" />
+        <div class="m-short-card-grad"></div>
+        <button type="button" class="m-short-card-more" aria-label="쇼츠 분류 변경" title="분류 · Shorts 설정">⋮</button>
+        <div class="m-short-card-foot">
+          <div class="m-short-card-title">${escapeHtml(group.title)}</div>
+          <div class="m-short-card-sub">${escapeHtml(group.resolvedCategory)} · ${durStr}</div>
+        </div>
+      `;
+      const moreBtn = card.querySelector('.m-short-card-more');
+      if (moreBtn) {
+        moreBtn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          openCardCategoryPopover(moreBtn, group.key, group.resolvedCategory);
+        });
+      }
+      card.addEventListener('click', () => openGroupFromPcHome(group));
+      return card;
+    }
+
+    function renderMobileHomeTab(allGroups) {
+      const q = mobileSearchQuery.trim().toLowerCase();
+      const catNames = getCategoryNamesList();
+      if (mobileHomeCategory !== '전체' && !catNames.includes(mobileHomeCategory)) {
+        mobileHomeCategory = '전체';
+      }
+
+      // 1) Category Chips Bar (🧭 + 전체 + PC 동일 카테고리들)
+      const chipsBar = document.getElementById('mHomeCategoryChipsBar');
+      if (chipsBar) {
+        chipsBar.innerHTML = '';
+        const compassBtn = document.createElement('button');
+        compassBtn.type = 'button';
+        compassBtn.className = 'm-chip m-chip-compass';
+        compassBtn.title = '카테고리 관리';
+        compassBtn.setAttribute('aria-label', '카테고리 관리');
+        compassBtn.innerHTML = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><polygon points="16.2,7.8 14.1,14.1 7.8,16.2 9.9,9.9"/></svg>`;
+        compassBtn.addEventListener('click', openCategoryManagerModal);
+        chipsBar.appendChild(compassBtn);
+
+        ['전체', ...catNames].forEach((cat) => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.role = 'tab';
+          const isAct = mobileHomeCategory === cat;
+          btn.className = `m-chip ${isAct ? 'is-active' : ''}`;
+          btn.setAttribute('aria-selected', String(isAct));
+          btn.textContent = cat;
+          btn.addEventListener('click', () => {
+            mobileHomeCategory = cat;
+            renderMobileHomeTab(buildMobileEnrichedGroups());
+          });
+          chipsBar.appendChild(btn);
+        });
+      }
+
+      const matches = (g) => {
+        if (mobileHomeCategory !== '전체' && g.resolvedCategory !== mobileHomeCategory) return false;
+        if (q) {
+          const hay = `${g.title || ''} ${g.resolvedCategory || ''} ${g.youtubeId || ''}`.toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      };
+
+      const regularFiltered = allGroups.filter(g => !g.isShortGroup && matches(g));
+      const shortsFiltered = allGroups.filter(g => g.isShortGroup && matches(g));
+
+      // 2) Top Featured Video Card (1st regular video)
+      const heroWrap = document.getElementById('mHomeHeroWrap');
+      if (heroWrap) {
+        heroWrap.innerHTML = '';
+        if (regularFiltered.length > 0) {
+          heroWrap.appendChild(createMobileVideoCardEl(regularFiltered[0]));
+        } else if (shortsFiltered.length === 0) {
+          heroWrap.innerHTML = `
+            <div class="px-5 py-12 text-center space-y-2">
+              <div class="text-3xl opacity-80">🎬</div>
+              <p class="text-sm font-bold text-[#F1F1F1]">${q ? `'${escapeHtml(mobileSearchQuery)}' 검색 결과가 없어요` : `[${escapeHtml(mobileHomeCategory)}] 카테고리에 영상이 없어요`}</p>
+              <p class="text-xs text-[#9A9A9A]">가운데 [+] 버튼으로 유튜브 링크를 추가하거나 다른 카테고리를 선택해 보세요.</p>
+            </div>
+          `;
+        }
+      }
+
+      // 3) Shorts Horizontal Shelf
+      const shortsSec = document.getElementById('mHomeShortsSection');
+      const shortsRail = document.getElementById('mHomeShortsRail');
+      const shortsCount = document.getElementById('mHomeShortsCount');
+      if (shortsCount) shortsCount.textContent = String(shortsFiltered.length);
+      if (shortsSec && shortsRail) {
+        shortsRail.innerHTML = '';
+        if (shortsFiltered.length === 0) {
+          if (q || mobileHomeCategory !== '전체') {
+            shortsSec.classList.add('hidden');
+          } else {
+            shortsSec.classList.remove('hidden');
+            shortsRail.innerHTML = `
+              <div class="w-full rounded-xl bg-[#1A1A1A] border border-dashed border-white/[0.12] px-4 py-5 text-center space-y-1">
+                <p class="text-xs font-bold text-[#E5E5E5]">아직 분류된 Shorts 영상이 없어요</p>
+                <p class="text-[11px] text-[#9A9A9A]">/shorts/ 링크·#shorts·3분 이하 쇼츠를 추가하거나 카드 ⋮ 메뉴에서 [⚡ Shorts로 지정]해 보세요.</p>
+              </div>
+            `;
+          }
+        } else {
+          shortsSec.classList.remove('hidden');
+          shortsFiltered.forEach((g) => shortsRail.appendChild(createMobileShortCardEl(g)));
+        }
+      }
+
+      // 4) Remaining Regular Video Feed
+      const restFeed = document.getElementById('mHomeRestFeed');
+      if (restFeed) {
+        restFeed.innerHTML = '';
+        regularFiltered.slice(1).forEach((g) => restFeed.appendChild(createMobileVideoCardEl(g)));
+      }
+    }
+
+    function fisherYatesShuffle(arr) {
+      const a = arr.slice();
+      for (let i = a.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        const tmp = a[i];
+        a[i] = a[j];
+        a[j] = tmp;
+      }
+      return a;
+    }
+
+    function syncMobileShortsQueue(shortsList, { forceReshuffle = false, avoidFirstKey = '' } = {}) {
+      const validKeys = shortsList.map(g => g.key);
+      const validSet = new Set(validKeys);
+      const sameSet = !forceReshuffle
+        && mobileShortsQueue.length === validKeys.length
+        && mobileShortsQueue.every(k => validSet.has(k));
+
+      if (!sameSet) {
+        let shuffled = fisherYatesShuffle(validKeys);
+        if (avoidFirstKey && shuffled.length > 1 && shuffled[0] === avoidFirstKey) {
+          const swapIdx = 1 + Math.floor(Math.random() * (shuffled.length - 1));
+          const tmp = shuffled[0];
+          shuffled[0] = shuffled[swapIdx];
+          shuffled[swapIdx] = tmp;
+        }
+        mobileShortsQueue = shuffled;
+        mobileShortsCursor = 0;
+        mobileShortsPlayingEmbed = false;
+      }
+      if (mobileShortsCursor >= mobileShortsQueue.length) {
+        mobileShortsCursor = 0;
+      }
+    }
+
+    function stepMobileRandomShort(delta) {
+      const allGroups = buildMobileEnrichedGroups();
+      const shortsList = allGroups.filter(g => g.isShortGroup);
+      if (shortsList.length === 0) return;
+      syncMobileShortsQueue(shortsList);
+      mobileShortsPlayingEmbed = false;
+      if (delta > 0) {
+        if (mobileShortsCursor + 1 < mobileShortsQueue.length) {
+          mobileShortsCursor += 1;
+        } else {
+          // Completed full cycle without repeats -> reshuffle cleanly avoiding immediate back-to-back repeat
+          const lastKey = mobileShortsQueue[mobileShortsCursor] || '';
+          syncMobileShortsQueue(shortsList, { forceReshuffle: true, avoidFirstKey: lastKey });
+          showToast('🔀 모든 Shorts를 한 바퀴 돌았어요! 새로 섞었습니다.', 1800);
+        }
+      } else if (delta < 0) {
+        mobileShortsCursor = (mobileShortsCursor - 1 + mobileShortsQueue.length) % mobileShortsQueue.length;
+      }
+      renderMobileShortsTab(allGroups);
+    }
+
+    function renderMobileShortsTab(allGroups) {
+      const stage = document.getElementById('mShortsStage');
+      const badge = document.getElementById('mShortsQueueBadge');
+      if (!stage) return;
+
+      const shortsList = allGroups.filter(g => g.isShortGroup);
+      if (shortsList.length === 0) {
+        if (badge) badge.textContent = '0 / 0';
+        stage.innerHTML = `
+          <div class="w-full max-w-[400px] rounded-2xl bg-[#181818] border border-white/[0.1] p-7 text-center space-y-3 mt-4">
+            <div class="text-4xl">⚡</div>
+            <h3 class="text-base font-extrabold text-white">저장된 Shorts가 아직 없어요</h3>
+            <p class="text-xs text-[#AAAAAA] leading-relaxed">
+              유튜브 <code class="text-[#FF6B81]">/shorts/</code> 링크, <code class="text-[#FF6B81]">#shorts</code> 태그 영상, 3분 이하 세로형 클립을 추가하거나
+              기존 영상의 <b class="text-white">⋮ 메뉴 → ⚡ Shorts로 지정</b>을 눌러보세요.
+            </p>
+            <button id="mShortsEmptyAddBtn" type="button" class="mt-2 px-4 py-2.5 rounded-full bg-[#FF0033] text-white text-xs font-extrabold active:scale-95 transition">
+              + 새 Shorts 추가하기
+            </button>
+          </div>
+        `;
+        const addBtn = document.getElementById('mShortsEmptyAddBtn');
+        if (addBtn) {
+          addBtn.addEventListener('click', () => {
+            const trigger = document.getElementById('openAddModalBtn');
+            if (trigger) trigger.click();
+          });
+        }
+        return;
+      }
+
+      syncMobileShortsQueue(shortsList);
+      const curKey = mobileShortsQueue[mobileShortsCursor];
+      const curShort = shortsList.find(g => g.key === curKey) || shortsList[0];
+      if (badge) badge.textContent = `${mobileShortsCursor + 1} / ${mobileShortsQueue.length}`;
+
+      const thumbUrl = `https://i.ytimg.com/vi/${encodeURIComponent(curShort.youtubeId)}/hqdefault.jpg`;
+      const durStr = curShort.totalDuration > 0 ? formatTime(curShort.totalDuration) : 'Shorts';
+
+      stage.innerHTML = `
+        <div id="mShortSwipeCard" class="m-shorts-player-card">
+          ${mobileShortsPlayingEmbed
+            ? `<iframe src="https://www.youtube.com/embed/${encodeURIComponent(curShort.youtubeId)}?autoplay=1&playsinline=1&rel=0&modestbranding=1" title="${escapeHtml(curShort.title)}" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen style="position:absolute;inset:0;width:100%;height:100%;border:0;"></iframe>`
+            : `<img src="${thumbUrl}" alt="${escapeHtml(curShort.title)}" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;" />
+               <div style="position:absolute;inset:0;background:linear-gradient(180deg, rgba(0,0,0,0.35) 0%, rgba(0,0,0,0.08) 42%, rgba(0,0,0,0.92) 100%);"></div>
+               <button id="mShortInlinePlayBtn" type="button" aria-label="이 자리에서 미리 재생" style="position:absolute;top:44%;left:50%;transform:translate(-50%,-50%);width:68px;height:68px;border-radius:999px;background:rgba(255,0,51,0.9);border:2px solid rgba(255,255,255,0.4);color:#FFF;display:flex;align-items:center;justify-content:center;box-shadow:0 12px 32px rgba(255,0,51,0.45);cursor:pointer;">
+                 <svg width="26" height="26" viewBox="0 0 24 24" fill="#FFFFFF" style="margin-left:3px;"><polygon points="6,4 20,12 6,20"/></svg>
+               </button>`
+          }
+
+          <!-- Right Vertical Action Rail -->
+          <div class="m-shorts-side-rail">
+            <button type="button" id="mShortPrevBtn" class="m-shorts-side-btn" aria-label="이전 쇼츠">
+              <span class="m-shorts-side-circle">▲</span>
+              <span class="m-shorts-side-label">이전</span>
+            </button>
+            <button type="button" id="mShortNextBtn" class="m-shorts-side-btn" aria-label="다음 랜덤 쇼츠">
+              <span class="m-shorts-side-circle" style="background:rgba(255,0,51,0.78);border-color:rgba(255,150,170,0.5);">▼</span>
+              <span class="m-shorts-side-label">다음</span>
+            </button>
+            <button type="button" id="mShortOpenStudySideBtn" class="m-shorts-side-btn" aria-label="자막 공부방 열기">
+              <span class="m-shorts-side-circle" style="background:rgba(245,196,81,0.22);border-color:rgba(245,196,81,0.55);">📚</span>
+              <span class="m-shorts-side-label">자막공부</span>
+            </button>
+            <button type="button" id="mShortMoreSideBtn" class="m-shorts-side-btn" aria-label="분류 및 옵션">
+              <span class="m-shorts-side-circle">⋮</span>
+              <span class="m-shorts-side-label">분류</span>
+            </button>
+          </div>
+
+          <!-- Bottom Title + Open in Study Room CTA -->
+          <div style="position:absolute;left:14px;right:68px;bottom:14px;z-index:6;pointer-events:auto;" class="space-y-2">
+            <div class="flex items-center gap-1.5 flex-wrap">
+              <span class="px-2 py-0.5 rounded-full text-[10.5px] font-bold bg-white/15 backdrop-blur-sm text-white">${escapeHtml(getCategoryIcon(curShort.resolvedCategory))} ${escapeHtml(curShort.resolvedCategory)}</span>
+              <span class="px-2 py-0.5 rounded-full text-[10.5px] font-mono font-bold bg-black/65 text-[#F8D97B]">${durStr}</span>
+              ${curShort.vocabCount > 0 ? `<span class="px-2 py-0.5 rounded-full text-[10.5px] font-bold bg-emeraldStudio/25 text-[#A7F3D0]">단어 ${curShort.vocabCount}</span>` : ''}
+            </div>
+            <h3 class="text-[15px] font-extrabold text-white leading-snug line-clamp-2 drop-shadow">${escapeHtml(curShort.title)}</h3>
+            <button id="mShortOpenStudyBtn" type="button" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-gold text-obsidian text-xs font-extrabold shadow-lg active:scale-95 transition">
+              <span>📚</span><span>이중 자막 공부방 열기</span>
+            </button>
+          </div>
+        </div>
+        <p class="text-[11px] text-[#8E8E8E] text-center">위/아래로 스와이프하거나 ▲▼ 버튼으로 중복 없이 다음 Shorts를 볼 수 있어요.</p>
+      `;
+
+      const playBtn = document.getElementById('mShortInlinePlayBtn');
+      if (playBtn) {
+        playBtn.addEventListener('click', () => {
+          mobileShortsPlayingEmbed = true;
+          renderMobileShortsTab(allGroups);
+        });
+      }
+      document.getElementById('mShortPrevBtn').addEventListener('click', () => stepMobileRandomShort(-1));
+      document.getElementById('mShortNextBtn').addEventListener('click', () => stepMobileRandomShort(1));
+      document.getElementById('mShortOpenStudyBtn').addEventListener('click', () => openGroupFromPcHome(curShort));
+      document.getElementById('mShortOpenStudySideBtn').addEventListener('click', () => openGroupFromPcHome(curShort));
+      document.getElementById('mShortMoreSideBtn').addEventListener('click', (e) => {
+        e.stopPropagation();
+        openCardCategoryPopover(e.currentTarget, curShort.key, curShort.resolvedCategory);
+      });
+
+      // Vertical swipe support on the Shorts card
+      const swipeEl = document.getElementById('mShortSwipeCard');
+      if (swipeEl) {
+        let touchStartY = 0;
+        let touchStartX = 0;
+        swipeEl.addEventListener('touchstart', (ev) => {
+          if (ev.touches.length !== 1) return;
+          touchStartY = ev.touches[0].clientY;
+          touchStartX = ev.touches[0].clientX;
+        }, { passive: true });
+        swipeEl.addEventListener('touchend', (ev) => {
+          if (!ev.changedTouches || ev.changedTouches.length !== 1) return;
+          const dy = ev.changedTouches[0].clientY - touchStartY;
+          const dx = ev.changedTouches[0].clientX - touchStartX;
+          if (Math.abs(dy) > 52 && Math.abs(dy) > Math.abs(dx) * 1.4) {
+            stepMobileRandomShort(dy < 0 ? 1 : -1);
+          }
+        }, { passive: true });
+      }
+    }
+
+    function renderMobileSubsTab(allGroups) {
+      const q = mobileSearchQuery.trim().toLowerCase();
+      const catNames = getCategoryNamesList();
+      if (mobileSubsCategory !== '전체' && !catNames.includes(mobileSubsCategory)) {
+        mobileSubsCategory = '전체';
+      }
+
+      // 1) Top Circular Category Avatar Strip (2번 시안 67.jpg)
+      const avatarStrip = document.getElementById('mSubsCatAvatars');
+      const allBtn = document.getElementById('mSubsCatAllBtn');
+      if (avatarStrip) {
+        avatarStrip.innerHTML = '';
+        videoCategories.forEach((catObj) => {
+          const catGroups = allGroups.filter(g => g.resolvedCategory === catObj.name);
+          const hasUnread = catGroups.some(g => g.status === 'new');
+          const isAct = mobileSubsCategory === catObj.name;
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.role = 'tab';
+          btn.className = `m-subs-cat-item ${isAct ? 'is-active' : ''}`;
+          btn.setAttribute('aria-selected', String(isAct));
+          btn.innerHTML = `
+            <span class="m-subs-cat-circle" style="background:${getMobileCategoryGradient(catObj.name)};">
+              <span>${escapeHtml(catObj.icon)}</span>
+              ${hasUnread ? '<span class="m-subs-unread-dot" aria-label="새 영상 있음"></span>' : ''}
+            </span>
+            <span class="m-subs-cat-label">${escapeHtml(catObj.name)}</span>
+          `;
+          btn.addEventListener('click', () => {
+            mobileSubsCategory = isAct ? '전체' : catObj.name;
+            renderMobileSubsTab(buildMobileEnrichedGroups());
+          });
+          avatarStrip.appendChild(btn);
+        });
+      }
+      if (allBtn) {
+        allBtn.classList.toggle('is-active', mobileSubsCategory === '전체');
+      }
+
+      // 2) Sub-Filter Chips Bar inside Selected Category
+      const subFilterDefs = [
+        { key: 'all', label: '전체' },
+        { key: 'today', label: '오늘' },
+        { key: 'video', label: '동영상' },
+        { key: 'shorts', label: 'Shorts' },
+        { key: 'podcast', label: '팟캐스트' },
+        { key: 'resume', label: '이어서 보기' }
+      ];
+      const subBar = document.getElementById('mSubsSubFilterBar');
+      if (subBar) {
+        subBar.innerHTML = '';
+        subFilterDefs.forEach((def) => {
+          const isAct = mobileSubsSubFilter === def.key;
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.role = 'tab';
+          btn.dataset.subsFilter = def.key;
+          btn.className = `m-chip ${isAct ? 'is-active' : ''}`;
+          btn.setAttribute('aria-selected', String(isAct));
+          btn.textContent = def.label;
+          btn.addEventListener('click', () => {
+            mobileSubsSubFilter = def.key;
+            renderMobileSubsTab(buildMobileEnrichedGroups());
+          });
+          subBar.appendChild(btn);
+        });
+      }
+
+      // 3) Apply Category + Sub-Filter + Search (using unified isVideoGroupShort!)
+      const filtered = allGroups.filter((g) => {
+        if (mobileSubsCategory !== '전체' && g.resolvedCategory !== mobileSubsCategory) return false;
+        if (mobileSubsSubFilter === 'today' && !isGroupTouchedToday(g)) return false;
+        if (mobileSubsSubFilter === 'video' && g.isShortGroup) return false;
+        if (mobileSubsSubFilter === 'shorts' && !g.isShortGroup) return false;
+        if (mobileSubsSubFilter === 'podcast' && !g.isPodcastGroup) return false;
+        if (mobileSubsSubFilter === 'resume' && g.status !== 'watching') return false;
+        if (q) {
+          const hay = `${g.title || ''} ${g.resolvedCategory || ''} ${g.youtubeId || ''}`.toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      });
+
+      const titleEl = document.getElementById('mSubsCarouselTitle');
+      const totalBadge = document.getElementById('mSubsTotalBadge');
+      const carouselSec = document.getElementById('mSubsCarouselSection');
+      const carouselRail = document.getElementById('mSubsCarouselRail');
+      const verticalFeed = document.getElementById('mSubsVerticalFeed');
+
+      const activeFilterObj = subFilterDefs.find(d => d.key === mobileSubsSubFilter);
+      if (titleEl) {
+        if (mobileSubsCategory !== '전체') {
+          titleEl.textContent = `${getCategoryIcon(mobileSubsCategory)} ${mobileSubsCategory}${mobileSubsSubFilter !== 'all' ? ` · ${activeFilterObj.label}` : ''}`;
+        } else if (mobileSubsSubFilter !== 'all') {
+          titleEl.textContent = activeFilterObj.label;
+        } else {
+          titleEl.textContent = '관련성';
+        }
+      }
+      if (totalBadge) totalBadge.textContent = `${filtered.length}개`;
+
+      if (carouselRail) carouselRail.innerHTML = '';
+      if (verticalFeed) verticalFeed.innerHTML = '';
+
+      if (filtered.length === 0) {
+        if (carouselSec) carouselSec.classList.add('hidden');
+        if (verticalFeed) {
+          verticalFeed.innerHTML = `
+            <div class="col-span-full px-5 py-14 text-center space-y-2">
+              <div class="text-3xl opacity-75">🔎</div>
+              <p class="text-sm font-bold text-[#F1F1F1]">조건에 맞는 영상이 없어요</p>
+              <p class="text-xs text-[#9A9A9A]">다른 카테고리나 세부 필터 칩([전체])을 선택해 보세요.</p>
+            </div>
+          `;
+        }
+        return;
+      }
+
+      if (carouselSec) carouselSec.classList.remove('hidden');
+
+      if (mobileSubsSubFilter === 'shorts') {
+        // When Shorts sub-filter is active, showcase crisp vertical 9:16 Shorts cards in the horizontal shelf + feed!
+        filtered.slice(0, 8).forEach((g) => carouselRail.appendChild(createMobileShortCardEl(g)));
+        filtered.forEach((g) => verticalFeed.appendChild(createMobileVideoCardEl(g)));
+      } else {
+        const carouselCount = filtered.length <= 2 ? filtered.length : Math.min(5, Math.ceil(filtered.length / 2));
+        filtered.slice(0, carouselCount).forEach((g) => {
+          carouselRail.appendChild(createMobileVideoCardEl(g, { horizontal: true }));
+        });
+        const rest = filtered.slice(carouselCount);
+        if (rest.length > 0) {
+          rest.forEach((g) => verticalFeed.appendChild(createMobileVideoCardEl(g)));
+        } else {
+          // Keep below-fold vertical preview clean even when filtered count is 1-2
+          filtered.forEach((g) => verticalFeed.appendChild(createMobileVideoCardEl(g)));
+        }
+      }
+    }
+
+    function renderMobileMeTab(allGroups) {
+      const container = document.getElementById('mMeContent');
+      if (!container) return;
+
+      const totalGroups = allGroups.length;
+      const doneCount = allGroups.filter(g => g.status === 'done').length;
+      const watchingList = allGroups.filter(g => g.status === 'watching');
+      const shortsCount = allGroups.filter(g => g.isShortGroup).length;
+      const vocabCount = Array.isArray(savedVocab) ? savedVocab.length : 0;
+      const userLabel = (typeof currentUser !== 'undefined' && currentUser && currentUser.email)
+        ? currentUser.email
+        : '게스트 (클라우드 로그인 필요)';
+      const syncStatusText = (typeof cloudSyncAllowed !== 'undefined' && cloudSyncAllowed)
+        ? '☁️ Firebase 실시간 동기화 ON'
+        : '☁️ 클라우드 로그인하여 기기 간 동기화';
+
+      container.innerHTML = `
+        <!-- Profile & Sync Card -->
+        <div class="rounded-2xl bg-[#181818] border border-white/[0.09] p-4 flex items-center justify-between gap-3">
+          <div class="flex items-center gap-3 min-w-0">
+            <div class="w-12 h-12 rounded-full bg-gradient-to-br from-[#8B7CF6] to-[#6366F1] flex items-center justify-center text-lg font-extrabold text-white shrink-0 shadow-lg">나</div>
+            <div class="min-w-0">
+              <p class="text-[15px] font-extrabold text-white truncate">내 영어 공부방</p>
+              <p class="text-xs text-[#AAAAAA] truncate">${escapeHtml(userLabel)}</p>
+              <p class="text-[11px] font-semibold mt-0.5 ${(typeof cloudSyncAllowed !== 'undefined' && cloudSyncAllowed) ? 'text-emeraldStudio' : 'text-gold'}">${syncStatusText}</p>
+            </div>
+          </div>
+          <button id="mMeAuthBtn" type="button" class="shrink-0 px-3 py-1.5 rounded-full bg-[#272727] hover:bg-[#353535] text-xs font-bold text-white active:scale-95 transition">계정</button>
+        </div>
+
+        <!-- 3-Column Study Metrics -->
+        <div class="grid grid-cols-3 gap-2.5">
+          <div class="rounded-xl bg-[#181818] border border-white/[0.08] p-3 text-center">
+            <p class="text-lg font-mono font-extrabold text-white">${totalGroups}</p>
+            <p class="text-[11px] text-[#AAAAAA] mt-0.5">저장 영상 (쇼츠 ${shortsCount})</p>
+          </div>
+          <div class="rounded-xl bg-[#181818] border border-white/[0.08] p-3 text-center">
+            <p class="text-lg font-mono font-extrabold text-emeraldStudio">${doneCount} / ${watchingList.length}</p>
+            <p class="text-[11px] text-[#AAAAAA] mt-0.5">완료 / 학습 중</p>
+          </div>
+          <a href="./vocab.html" class="rounded-xl bg-[#181818] border border-white/[0.08] p-3 text-center block hover:border-gold/40 transition">
+            <p class="text-lg font-mono font-extrabold text-gold">${vocabCount}</p>
+            <p class="text-[11px] text-[#AAAAAA] mt-0.5">내 단어장 ↗</p>
+          </a>
+        </div>
+
+        ${watchingList.length > 0 ? `
+          <div class="space-y-2">
+            <div class="flex items-center justify-between">
+              <h3 class="text-sm font-extrabold text-white">▶ 이어서 학습하기</h3>
+              <span class="text-[11px] text-[#AAAAAA]">${watchingList.length}개 진행 중</span>
+            </div>
+            <div id="mMeResumeRail" class="m-hscroll gap-3 pb-1"></div>
+          </div>
+        ` : ''}
+
+        <!-- Quick Feature Menu -->
+        <div class="rounded-2xl bg-[#181818] border border-white/[0.08] divide-y divide-white/[0.07] overflow-hidden">
+          <a href="./reader.html" class="flex items-center justify-between px-4 py-3.5 text-sm font-semibold text-[#F1F1F1] active:bg-white/[0.06]">
+            <span class="flex items-center gap-3"><span>📖</span><span>원서 읽기 · 사진 AI 번역</span></span>
+            <span class="text-[#8E8E8E]">›</span>
+          </a>
+          <a href="./vocab.html" class="flex items-center justify-between px-4 py-3.5 text-sm font-semibold text-[#F1F1F1] active:bg-white/[0.06]">
+            <span class="flex items-center gap-3"><span>🗂️</span><span>전체 단어장 (영상 · 원서 분리)</span></span>
+            <span class="text-[#8E8E8E]">›</span>
+          </a>
+          <a href="./writing.html" class="flex items-center justify-between px-4 py-3.5 text-sm font-semibold text-[#F1F1F1] active:bg-white/[0.06]">
+            <span class="flex items-center gap-3"><span>✍️</span><span>영작 작문실</span></span>
+            <span class="text-[#8E8E8E]">›</span>
+          </a>
+          <button id="mMeManageCatsBtn" type="button" class="w-full flex items-center justify-between px-4 py-3.5 text-sm font-semibold text-[#F1F1F1] active:bg-white/[0.06] text-left">
+            <span class="flex items-center gap-3"><span>🏷️</span><span>카테고리 분류 관리</span></span>
+            <span class="text-[#8E8E8E]">›</span>
+          </button>
+          <button id="mMeOpenLibraryBtn" type="button" class="w-full flex items-center justify-between px-4 py-3.5 text-sm font-semibold text-[#F1F1F1] active:bg-white/[0.06] text-left">
+            <span class="flex items-center gap-3"><span>📚</span><span>전체 영상 목록 · 진행률 모달</span></span>
+            <span class="text-[#8E8E8E]">›</span>
+          </button>
+          <button id="mMeRefreshPwaBtn" type="button" class="w-full flex items-center justify-between px-4 py-3.5 text-sm font-semibold text-[#F1F1F1] active:bg-white/[0.06] text-left">
+            <span class="flex items-center gap-3"><span>🔄</span><span>최신 버전 확인 · 캐시 새로고침</span></span>
+            <span class="text-[11px] font-mono text-[#AAAAAA]">v${escapeHtml(typeof APP_VERSION !== 'undefined' ? APP_VERSION : '')}</span>
+          </button>
+        </div>
+      `;
+
+      const resumeRail = document.getElementById('mMeResumeRail');
+      if (resumeRail) {
+        watchingList.slice(0, 6).forEach((g) => {
+          resumeRail.appendChild(createMobileVideoCardEl(g, { horizontal: true }));
+        });
+      }
+      const authBtn = document.getElementById('mMeAuthBtn');
+      if (authBtn) {
+        authBtn.addEventListener('click', () => {
+          const trigger = document.getElementById('mobileAuthBtn') || document.getElementById('cloudSyncBadge');
+          if (trigger) trigger.click();
+        });
+      }
+      const catsBtn = document.getElementById('mMeManageCatsBtn');
+      if (catsBtn) catsBtn.addEventListener('click', openCategoryManagerModal);
+      const libBtn = document.getElementById('mMeOpenLibraryBtn');
+      if (libBtn) {
+        libBtn.addEventListener('click', () => {
+          const trigger = document.getElementById('openLibraryModalBtn');
+          if (trigger) trigger.click();
+        });
+      }
+      const refBtn = document.getElementById('mMeRefreshPwaBtn');
+      if (refBtn) {
+        refBtn.addEventListener('click', () => {
+          const trigger = document.getElementById('pwaRefreshBtn');
+          if (trigger) trigger.click();
+        });
+      }
+    }
+
+    function renderMobileYouTubeApp() {
+      const shell = document.getElementById('mobileYouTubeHomeShell');
+      if (!shell) return;
+
+      const allGroups = buildMobileEnrichedGroups();
+
+      // Update bottom nav active state
+      document.querySelectorAll('#mobileBottomNav [data-m-tab]').forEach((btn) => {
+        const isAct = btn.dataset.mTab === mobileActiveTab;
+        btn.classList.toggle('is-active', isAct);
+        if (isAct) btn.setAttribute('aria-current', 'page');
+        else btn.removeAttribute('aria-current');
+      });
+
+      // Toggle the 4 tab views
+      const views = {
+        home: document.getElementById('mViewHome'),
+        shorts: document.getElementById('mViewShorts'),
+        subs: document.getElementById('mViewSubs'),
+        me: document.getElementById('mViewMe')
+      };
+      Object.keys(views).forEach((k) => {
+        if (views[k]) views[k].classList.toggle('hidden', k !== mobileActiveTab);
+      });
+
+      // Notification dot indicator (pending links or update banner visible)
+      const notifDot = document.getElementById('mHeaderNotifDot');
+      if (notifDot) {
+        const pwaBanner = document.getElementById('pwaUpdateBanner');
+        const hasUpdate = Boolean(pwaBanner && !pwaBanner.classList.contains('hidden'));
+        notifDot.classList.toggle('hidden', !hasUpdate);
+      }
+
+      if (mobileActiveTab === 'home') {
+        renderMobileHomeTab(allGroups);
+      } else if (mobileActiveTab === 'shorts') {
+        renderMobileShortsTab(allGroups);
+      } else if (mobileActiveTab === 'subs') {
+        renderMobileSubsTab(allGroups);
+      } else if (mobileActiveTab === 'me') {
+        renderMobileMeTab(allGroups);
+      }
+    }
+
+    function initMobileYouTubeAppEvents() {
+      const brandBtn = document.getElementById('mBrandHomeBtn');
+      if (brandBtn) {
+        brandBtn.addEventListener('click', () => {
+          mobileHomeCategory = '전체';
+          mobileSearchQuery = '';
+          const sIn = document.getElementById('mHomeSearchInput');
+          if (sIn) sIn.value = '';
+          setMobileActiveTab('home');
+        });
+      }
+
+      const notifBtn = document.getElementById('mHeaderNotifBtn');
+      if (notifBtn) {
+        notifBtn.addEventListener('click', () => {
+          const trigger = document.getElementById('mobileAuthBtn') || document.getElementById('cloudSyncBadge');
+          if (trigger) trigger.click();
+        });
+      }
+
+      const searchBtn = document.getElementById('mHeaderSearchBtn');
+      const searchBar = document.getElementById('mHeaderSearchBar');
+      const searchCloseBtn = document.getElementById('mHeaderSearchCloseBtn');
+      const searchInput = document.getElementById('mHomeSearchInput');
+      const searchClearBtn = document.getElementById('mHeaderSearchClearBtn');
+
+      const openSearch = () => {
+        if (!searchBar) return;
+        searchBar.classList.remove('hidden');
+        if (searchInput) setTimeout(() => searchInput.focus(), 40);
+      };
+      const closeSearch = () => {
+        if (!searchBar) return;
+        searchBar.classList.add('hidden');
+        if (mobileSearchQuery) {
+          mobileSearchQuery = '';
+          if (searchInput) searchInput.value = '';
+          if (searchClearBtn) searchClearBtn.classList.add('hidden');
+          renderMobileYouTubeApp();
+        }
+      };
+
+      if (searchBtn) {
+        searchBtn.addEventListener('click', () => {
+          if (searchBar && !searchBar.classList.contains('hidden')) closeSearch();
+          else openSearch();
+        });
+      }
+      if (searchCloseBtn) searchCloseBtn.addEventListener('click', closeSearch);
+      if (searchClearBtn) {
+        searchClearBtn.addEventListener('click', () => {
+          mobileSearchQuery = '';
+          if (searchInput) { searchInput.value = ''; searchInput.focus(); }
+          searchClearBtn.classList.add('hidden');
+          renderMobileYouTubeApp();
+        });
+      }
+      if (searchInput) {
+        searchInput.addEventListener('input', (e) => {
+          mobileSearchQuery = e.target.value || '';
+          if (searchClearBtn) searchClearBtn.classList.toggle('hidden', !mobileSearchQuery);
+          if (mobileActiveTab === 'shorts' || mobileActiveTab === 'me') {
+            mobileActiveTab = 'home';
+          }
+          renderMobileYouTubeApp();
+        });
+      }
+
+      // Home Shorts "랜덤 보기 →" shortcut
+      const shortsMoreBtn = document.getElementById('mHomeShortsMoreBtn');
+      if (shortsMoreBtn) {
+        shortsMoreBtn.addEventListener('click', () => setMobileActiveTab('shorts'));
+      }
+
+      // Random Shorts reshuffle button
+      const reshuffleBtn = document.getElementById('mShortsReshuffleBtn');
+      if (reshuffleBtn) {
+        reshuffleBtn.addEventListener('click', () => {
+          const allGroups = buildMobileEnrichedGroups();
+          const shortsList = allGroups.filter(g => g.isShortGroup);
+          if (shortsList.length === 0) return;
+          const lastKey = mobileShortsQueue[mobileShortsCursor] || '';
+          syncMobileShortsQueue(shortsList, { forceReshuffle: true, avoidFirstKey: lastKey });
+          renderMobileShortsTab(allGroups);
+          showToast('🔀 Shorts 순서를 랜덤으로 다시 섞었어요!', 1800);
+        });
+      }
+
+      // Subscriptions right-side '전체' button
+      const subsAllBtn = document.getElementById('mSubsCatAllBtn');
+      if (subsAllBtn) {
+        subsAllBtn.addEventListener('click', () => {
+          mobileSubsCategory = '전체';
+          renderMobileSubsTab(buildMobileEnrichedGroups());
+        });
+      }
+
+      // Bottom 5-Tab Navigation Bar
+      document.querySelectorAll('#mobileBottomNav [data-m-tab]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const tab = btn.dataset.mTab || 'home';
+          if (tab === 'shorts' && mobileActiveTab === 'shorts') {
+            stepMobileRandomShort(1);
+            return;
+          }
+          setMobileActiveTab(tab);
+        });
+      });
+
+      const navAddBtn = document.getElementById('mNavAddBtn');
+      if (navAddBtn) {
+        navAddBtn.addEventListener('click', () => {
+          const trigger = document.getElementById('openAddModalBtn');
+          if (trigger) trigger.click();
+        });
+      }
     }
 
     function initPcYouTubeHomeEvents() {
@@ -5142,7 +6968,6 @@
 
       if (brandBtn) {
         brandBtn.addEventListener('click', () => {
-          if (!isPcDesktopViewport()) return;
           pcHomeNavMode = 'home';
           pcHomeCategoryFilter = '전체';
           enterPcHomeView();
@@ -5150,8 +6975,7 @@
       }
       if (headerHomeBtn) {
         headerHomeBtn.addEventListener('click', () => {
-          if (!isPcDesktopViewport()) return;
-          if (isPcHomeViewActive()) {
+          if (isPcHomeViewActive() || isMobileHomeViewActive()) {
             pcHomeNavMode = 'home';
             pcHomeCategoryFilter = '전체';
             renderPcYouTubeHome();
@@ -5204,6 +7028,8 @@
         });
       }
 
+      initMobileYouTubeAppEvents();
+
       // Close card category popover on outside click, scroll, or Escape
       document.addEventListener('click', (e) => {
         const pop = document.getElementById('pcCardCategoryPopover');
@@ -5221,14 +7047,13 @@
         }
       });
 
-      // Stamp initial Home history state on PC so browser Back from Player returns to Home
-      if (isPcDesktopViewport() && isPcHomeViewActive()) {
+      // Stamp initial Home history state on both PC and Mobile so browser Back from Player returns to Home
+      if (isPcHomeViewActive() || isMobileHomeViewActive()) {
         syncPcViewHistoryState('home', { push: false });
       }
 
-      // Handle browser Back / Forward between PC Home view and Player/Script view
+      // Handle browser Back / Forward between Home view and Player/Script view (both PC & Mobile!)
       window.addEventListener('popstate', (e) => {
-        if (!isPcDesktopViewport()) return;
         const st = e.state;
         let urlWatch = null;
         try {
@@ -5248,7 +7073,7 @@
               applyResume: true
             });
           }
-        } else if (!isPcHomeViewActive()) {
+        } else if (!isPcHomeViewActive() && !isMobileHomeViewActive()) {
           enterPcHomeView({ fromPopstate: true });
         }
       });
@@ -11393,7 +13218,7 @@ expressions에는 놓치기 쉬운 표현이나 숙어를 1~3개만 넣어.`;
     }
 
     // ==================== PWA Auto-Update & Cache-Bypass Refresh ====================
-    const APP_VERSION = '2026.12.23.51';
+    const APP_VERSION = '2026.12.23.52';
     const STORAGE_APP_VERSION_KEY = 'dual_sub_room_app_version_v1';
     const STORAGE_SESSION_RELOADED_VER_KEY = 'dual_sub_room_session_reloaded_ver_v1';
     let pwaSwRegistration = null;

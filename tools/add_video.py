@@ -642,6 +642,7 @@ def build_video_entries(
     category: str = "",
     added_at: int | None = None,
     is_short: bool = False,
+    source_url: str = "",
 ) -> list[dict[str, Any]]:
     """추출된 자막을 단일 엔트리 또는 10분 단위 멀티파트 엔트리 목록으로 구성합니다."""
     subs = transcript.subtitles
@@ -659,13 +660,28 @@ def build_video_entries(
     def _stamp_meta(entry: dict[str, Any], *, short_flag: bool = False) -> dict[str, Any]:
         entry["category"] = resolved_category
         entry["addedAt"] = resolved_added_at
+        if source_url and "/shorts/" in source_url.lower():
+            entry["sourceUrl"] = source_url.strip()
         if short_flag:
             entry["isShort"] = True
         return entry
 
     # 짧은 영상이거나 분할 비활성화 시 기존 단일 스키마 그대로 반환
     if split_minutes <= 0 or total_sec <= split_threshold_minutes * 60:
-        detected_short = bool(is_short or total_sec <= 70)
+        title_low = base_title.lower()
+        has_short_tag = bool(
+            re.search(r"(#shorts?\b|\byoutube\s+shorts\b|\[\s*shorts?\s*\]|\(\s*shorts?\s*\)|#쇼츠|\[쇼츠\])", title_low)
+        )
+        has_short_cue = bool(
+            re.search(r"(#short\b|#reels?\b|#tiktok\b|\bshorts?\b|쇼츠|릴스|1분)", title_low)
+        )
+        detected_short = bool(
+            is_short
+            or ("/shorts/" in str(source_url or "").lower())
+            or has_short_tag
+            or (0 < total_sec <= 65)
+            or (0 < total_sec <= 180 and has_short_cue)
+        )
         return [
             _stamp_meta(
                 {
@@ -1189,6 +1205,7 @@ def process_single_url(
             category=resolved_category,
             added_at=added_at_ms,
             is_short=is_shorts_url,
+            source_url=url,
         )
         print(
             f"  [분할/분류] 총 {len(transcript.subtitles)}문장 → "
