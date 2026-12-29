@@ -2,7 +2,7 @@
 <html lang="ko" class="dark">
 <head>
   <!-- PWA App Manifest & Icons -->
-  <link rel="manifest" href="./manifest.json?v=2026.12.23.47" />
+  <link rel="manifest" href="./manifest.json?v=2026.12.23.48" />
   <meta name="theme-color" content="#0B0D11" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black" />
@@ -510,8 +510,9 @@
     .toast-anim { animation: toastIn 0.2s cubic-bezier(0.22, 1, 0.36, 1) forwards; }
 
     @keyframes popIn {
-      from { opacity: 0; transform: translate(-50%, 6px) scale(0.95); }
-      to { opacity: 1; transform: translate(-50%, 0) scale(1); }
+      /* Individual translate/scale so the fill-forwards state never overrides the inline positioning transform */
+      from { opacity: 0; translate: 0 6px; scale: 0.95; }
+      to { opacity: 1; translate: 0 0; scale: 1; }
     }
     .selection-pop { animation: popIn 0.16s cubic-bezier(0.22, 1, 0.36, 1) forwards; }
 
@@ -926,6 +927,35 @@
     #selectionPopup .word-popover-header {
       background-color: #222631 !important;
       border-bottom: 1px solid rgba(255, 255, 255, 0.12) !important;
+      /* Drag handle: finger/pen drags move the popover instead of scrolling the page */
+      position: relative;
+      padding-top: 13px !important;
+      cursor: grab;
+      touch-action: none;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-touch-callout: none;
+    }
+    #selectionPopup .word-popover-header::before {
+      content: '';
+      position: absolute;
+      top: 5px;
+      left: 50%;
+      width: 30px;
+      height: 3px;
+      margin-left: -15px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.24);
+    }
+    #selectionPopup.is-dragging .word-popover-header,
+    #selectionPopup.is-dragging .word-popover-header * {
+      cursor: grabbing !important;
+    }
+    #selectionPopup.is-dragging .word-popover-header::before {
+      background: rgba(245, 196, 81, 0.8);
+    }
+    #selectionPopup.is-dragging .word-popover-card {
+      border-color: rgba(245, 196, 81, 0.5) !important;
     }
     #selectionPopup .word-popover-footer {
       background-color: #14171D !important;
@@ -1254,6 +1284,19 @@
       border-color: rgba(251, 113, 133, 0.55);
       color: #FDA4AF;
       box-shadow: 0 0 0 1px rgba(251, 113, 133, 0.16);
+    }
+    /* Key-expression card: difficulty row under the word/meaning */
+    .vocab-card-diff-row {
+      margin-top: 10px;
+      padding-top: 9px;
+      border-top: 1px solid rgba(255, 255, 255, 0.07);
+    }
+    @media (max-width: 1023px), (any-pointer: coarse) {
+      .vocab-card-diff-row .diff-choice-btn {
+        min-height: 32px;
+        padding: 6px 13px;
+        font-size: 12px;
+      }
     }
     .diff-badge-btn {
       display: inline-flex;
@@ -3738,7 +3781,8 @@
 
     function persistSavedVocab() {
       try { localStorage.setItem(STORAGE_VOCAB_KEY, JSON.stringify(savedVocab)); } catch (e) {}
-      syncSubpathToCloud('savedVocab', savedVocab, { notifyOnError: true });
+      // User-initiated only: must reach the cloud even right after a remote snapshot was applied
+      syncSubpathToCloud('savedVocab', savedVocab, { notifyOnError: true, force: true });
     }
 
     function normalizeBookmarksMap(raw) {
@@ -5852,14 +5896,112 @@
         popoverOpenedByHover = false;
         openWordLookupPopover(phrase, rangeObj.anchorRect, rangeObj.segTime, rangeObj.segIdx, {
           triggeredByHover: false,
-          phraseRange: rangeObj
+          phraseRange: rangeObj,
+          keepPosition: true
         });
       }
+    }
+
+    // Popover drag state: once dragged, the position sticks until the popover closes or another word opens
+    const POPOVER_VIEWPORT_MARGIN = 8;
+    const POPOVER_DRAG_THRESHOLD = 4;
+    let isPopoverUserPositioned = false;
+    let popoverDrag = null; // { pointerId, startX, startY, originLeft, originTop, moved }
+    let suppressHoverOpenUntil = 0;
+
+    function placePopoverAt(left, top) {
+      const popup = document.getElementById('selectionPopup');
+      if (!popup) return;
+      const m = POPOVER_VIEWPORT_MARGIN;
+      const viewW = document.documentElement.clientWidth || window.innerWidth;
+      const maxLeft = viewW - popup.offsetWidth - m;
+      const maxTop = window.innerHeight - popup.offsetHeight - m;
+      // Outer Math.max wins when the popover is larger than the viewport, so the header stays reachable
+      popup.style.left = `${Math.max(m, Math.min(left, maxLeft))}px`;
+      popup.style.top = `${Math.max(m, Math.min(top, maxTop))}px`;
+      popup.style.transform = 'none';
+    }
+
+    function keepPopoverInViewport() {
+      const popup = document.getElementById('selectionPopup');
+      if (!popup || popup.classList.contains('hidden')) return;
+      const rect = popup.getBoundingClientRect();
+      placePopoverAt(rect.left, rect.top);
+    }
+
+    function endPopoverDrag() {
+      if (!popoverDrag) return;
+      if (popoverDrag.moved) suppressHoverOpenUntil = Date.now() + 400;
+      popoverDrag = null;
+      const popup = document.getElementById('selectionPopup');
+      if (popup) popup.classList.remove('is-dragging');
+    }
+
+    function resetPopoverPosition() {
+      endPopoverDrag();
+      isPopoverUserPositioned = false;
+    }
+
+    function initPopoverDrag() {
+      const popup = document.getElementById('selectionPopup');
+      const handle = popup && popup.querySelector('.word-popover-header');
+      if (!handle) return;
+
+      handle.addEventListener('pointerdown', (e) => {
+        if (popoverDrag || !e.isPrimary || e.button !== 0) return;
+        if (e.target.closest('button, a, input, select, textarea')) return;
+        const rect = popup.getBoundingClientRect();
+        popoverDrag = {
+          pointerId: e.pointerId,
+          startX: e.clientX,
+          startY: e.clientY,
+          originLeft: rect.left,
+          originTop: rect.top,
+          moved: false
+        };
+        try { handle.setPointerCapture(e.pointerId); } catch (err) {}
+      });
+
+      handle.addEventListener('pointermove', (e) => {
+        if (!popoverDrag || e.pointerId !== popoverDrag.pointerId) return;
+        const dx = e.clientX - popoverDrag.startX;
+        const dy = e.clientY - popoverDrag.startY;
+        if (!popoverDrag.moved) {
+          if (Math.hypot(dx, dy) < POPOVER_DRAG_THRESHOLD) return;
+          popoverDrag.moved = true;
+          isPopoverUserPositioned = true;
+          popoverOpenedByHover = false; // a moved popover stays open like a clicked one
+          clearWordHoverTimers();
+          popup.classList.add('is-dragging');
+        }
+        placePopoverAt(popoverDrag.originLeft + dx, popoverDrag.originTop + dy);
+      });
+
+      ['pointerup', 'pointercancel', 'lostpointercapture'].forEach((evName) => {
+        handle.addEventListener(evName, (e) => {
+          if (popoverDrag && e.pointerId === popoverDrag.pointerId) endPopoverDrag();
+        });
+      });
+
+      // Without this, a quick release counts as a scroll fling and Chrome swallows the next tap (e.g. on ✕)
+      handle.addEventListener('touchmove', (e) => {
+        if (popoverDrag && e.cancelable) e.preventDefault();
+      }, { passive: false });
+
+      // Window resize & phone/tablet rotation
+      window.addEventListener('resize', () => {
+        endPopoverDrag();
+        keepPopoverInViewport();
+      }, { passive: true });
     }
 
     function positionWordLookupPopover(anchorRect) {
       const popup = document.getElementById('selectionPopup');
       if (!popup || !anchorRect) return;
+      if (isPopoverUserPositioned) {
+        keepPopoverInViewport(); // content height may have changed after the lookup finished
+        return;
+      }
       const popWidth = popup.offsetWidth || Math.min(316, window.innerWidth * 0.92);
       const popHeight = popup.offsetHeight || 190;
       const halfW = popWidth / 2;
@@ -5970,15 +6112,20 @@
       return order[(idx + 1) % order.length];
     }
 
-    function syncDifficultyPickerEl(containerId, activeDiff) {
-      const wrap = document.getElementById(containerId);
-      if (!wrap) return;
+    function syncDifficultyButtons(wrap, activeDiff) {
       const norm = normalizeVocabDifficulty(activeDiff);
       wrap.querySelectorAll('.diff-choice-btn[data-diff]').forEach((btn) => {
         const isOn = btn.dataset.diff === norm;
         btn.classList.toggle('is-active', isOn);
         btn.setAttribute('aria-pressed', String(isOn));
       });
+    }
+
+    function syncDifficultyPickerEl(containerId, activeDiff) {
+      const wrap = document.getElementById(containerId);
+      if (!wrap) return;
+      const norm = normalizeVocabDifficulty(activeDiff);
+      syncDifficultyButtons(wrap, norm);
       const labelMap = {
         selDiffPicker: 'selDiffStateLabel',
         cwDiffPicker: 'cwDiffStateLabel',
@@ -5998,7 +6145,7 @@
     }
 
     async function openWordLookupPopover(rawWord, anchorRect, segTime, segIdx, options = {}) {
-      const { triggeredByHover = false, phraseRange = null } = options;
+      const { triggeredByHover = false, phraseRange = null, keepPosition = false } = options;
       const clean = cleanPhraseEdges(rawWord);
       if (!clean || clean.length > 90 || !/[a-zA-Z]/.test(clean)) {
         hideSelectionPopup();
@@ -6015,6 +6162,7 @@
         wordHoverOpenTimer = null;
       }
       popoverOpenedByHover = Boolean(triggeredByHover);
+      if (!keepPosition) resetPopoverPosition();
 
       const seq = ++activeWordLookupSeq;
       currentSelectionText = clean;
@@ -7430,6 +7578,7 @@
       persistSavedVocab();
       updateSavedVocabBadge();
       renderSavedVocabList();
+      syncActiveVocabCardStates();
     }
 
     function updateSavedVocabBadge() {
@@ -7479,6 +7628,49 @@
       }
     }
 
+    // Difficulty picked on a key-expression card before it is saved (word -> difficulty).
+    // Kept outside the DOM because the cards re-render whenever the active sentence changes.
+    const pendingCardDifficulty = new Map();
+
+    function getVocabCardDifficulty(word) {
+      const saved = findSavedVocabByWord(word);
+      const key = String(word || '').trim().toLowerCase();
+      if (saved) {
+        pendingCardDifficulty.delete(key);
+        return normalizeVocabDifficulty(saved.difficulty);
+      }
+      return pendingCardDifficulty.get(key) || '';
+    }
+
+    function syncVocabCardState(card) {
+      const word = card.dataset.cardWord;
+      const saved = isVocabSaved(word);
+      const diff = getVocabCardDifficulty(word);
+      const starBtn = card.querySelector('.star-btn');
+      starBtn.className = `star-btn shrink-0 w-8 h-8 rounded-lg border transition flex items-center justify-center text-sm ${saved ? 'bg-gold/20 border-gold/40 text-gold' : 'bg-white/[0.04] border-white/[0.09] text-inkMuted hover:bg-gold/10 hover:text-gold'}`;
+      starBtn.textContent = saved ? '⭐' : '☆';
+      starBtn.title = saved ? '내 단어장에서 빼기' : '내 단어장에 저장';
+      starBtn.setAttribute('aria-label', starBtn.title);
+      syncDifficultyButtons(card, diff);
+      card.querySelector('.vocab-card-diff-label').textContent = `· ${getVocabDifficultyMeta(diff).label}`;
+    }
+
+    function syncActiveVocabCardStates() {
+      document.querySelectorAll('#activeVocabContainer [data-card-word]').forEach(syncVocabCardState);
+    }
+
+    function pickVocabCardDifficulty(word, clickedDiff) {
+      const clicked = normalizeVocabDifficulty(clickedDiff);
+      const next = getVocabCardDifficulty(word) === clicked ? '' : clicked;
+      if (isVocabSaved(word)) {
+        updateSavedVocabItemStatus(word, { difficulty: next });
+        showToast(`'${word}' 난이도 → ${getVocabDifficultyMeta(next).label}`, 1600);
+      } else {
+        pendingCardDifficulty.set(String(word).trim().toLowerCase(), next);
+        syncActiveVocabCardStates();
+      }
+    }
+
     function renderActiveVocabCard() {
       const vid = getCurrentVideo();
       const seg = (vid.subtitles || [])[activeIndex];
@@ -7504,24 +7696,42 @@
       }
 
       listToRender.forEach(item => {
-        const saved = isVocabSaved(item.word);
         const card = document.createElement('div');
-        card.className = 'bg-[#0B0D11]/75 rounded-xl border border-white/[0.08] p-3.5 flex items-start justify-between gap-3';
+        card.className = 'bg-[#0B0D11]/75 rounded-xl border border-white/[0.08] p-3.5';
+        card.dataset.cardWord = item.word;
         card.innerHTML = `
-          <div class="space-y-1.5 min-w-0">
-            <div class="flex items-center gap-2 flex-wrap">
-              <span class="bg-gold/15 border border-gold/25 px-2 py-0.5 rounded-md font-en text-[13.5px] font-bold text-[#F8D97B]">${escapeHtml(item.word)}</span>
-              <span class="text-[13.5px] font-medium text-inkPrimary">${escapeHtml(item.meaning || '')}</span>
-              <button class="speak-inline-btn text-xs px-1.5 py-0.5 rounded-md bg-white/[0.06] hover:bg-white/[0.14] text-inkSecondary hover:text-inkPrimary transition" title="발음 듣기">🔊</button>
+          <div class="flex items-start justify-between gap-3">
+            <div class="space-y-1.5 min-w-0">
+              <div class="flex items-center gap-2 flex-wrap">
+                <span class="bg-gold/15 border border-gold/25 px-2 py-0.5 rounded-md font-en text-[13.5px] font-bold text-[#F8D97B]">${escapeHtml(item.word)}</span>
+                <span class="text-[13.5px] font-medium text-inkPrimary">${escapeHtml(item.meaning || '')}</span>
+                <button class="speak-inline-btn text-xs px-1.5 py-0.5 rounded-md bg-white/[0.06] hover:bg-white/[0.14] text-inkSecondary hover:text-inkPrimary transition" title="발음 듣기">🔊</button>
+              </div>
+              ${item.note ? `<p class="text-xs text-inkSecondary leading-relaxed">${escapeHtml(item.note)}</p>` : ''}
             </div>
-            ${item.note ? `<p class="text-xs text-inkSecondary leading-relaxed">${escapeHtml(item.note)}</p>` : ''}
+            <button type="button" class="star-btn"></button>
           </div>
-          <button class="star-btn shrink-0 w-8 h-8 rounded-lg border transition flex items-center justify-center text-sm ${saved ? 'bg-gold/20 border-gold/40 text-gold' : 'bg-white/[0.04] border-white/[0.09] text-inkMuted hover:bg-gold/10 hover:text-gold'}">
-            ${saved ? '⭐' : '☆'}
-          </button>
+          <div class="vocab-card-diff-row diff-picker-row">
+            <span class="text-[11px] font-semibold text-inkMuted">난이도 <span class="vocab-card-diff-label font-normal text-inkSecondary"></span></span>
+            <div class="diff-picker-group" role="group" aria-label="${escapeHtml(item.word)} 난이도 선택">
+              <button type="button" class="diff-choice-btn" data-diff="basic">하급</button>
+              <button type="button" class="diff-choice-btn" data-diff="intermediate">중급</button>
+              <button type="button" class="diff-choice-btn" data-diff="advanced">고급</button>
+            </div>
+          </div>
         `;
+        syncVocabCardState(card);
         card.querySelector('.speak-inline-btn').addEventListener('click', (e) => { e.stopPropagation(); speakEnglish(item.word); });
-        card.querySelector('.star-btn').addEventListener('click', (e) => { e.stopPropagation(); toggleSaveVocab(item, timeRef); });
+        card.querySelector('.star-btn').addEventListener('click', (e) => {
+          e.stopPropagation();
+          toggleSaveVocab({ ...item, difficulty: getVocabCardDifficulty(item.word) }, timeRef);
+        });
+        card.querySelector('.diff-picker-group').addEventListener('click', (e) => {
+          const btn = e.target.closest('.diff-choice-btn[data-diff]');
+          if (!btn) return;
+          e.stopPropagation();
+          pickVocabCardDifficulty(item.word, btn.dataset.diff);
+        });
         container.appendChild(card);
       });
     }
@@ -8620,6 +8830,7 @@ expressions에는 놓치기 쉬운 표현이나 숙어를 1~3개만 넣어.`;
       activeHoverWordEl = null;
       popoverOpenedByHover = false;
       isPointerInsidePopover = false;
+      resetPopoverPosition();
       const popup = document.getElementById('selectionPopup');
       if (popup) popup.classList.add('hidden');
     }
@@ -9357,6 +9568,7 @@ expressions에는 놓치기 쉬운 표현이나 숙어를 1~3개만 넣어.`;
 
       const selCloseBtn = document.getElementById('selCloseBtn');
       if (selCloseBtn) selCloseBtn.addEventListener('click', hideSelectionPopup);
+      initPopoverDrag();
 
       // PC-Only Hover Intent (300ms enter delay, 220ms leave grace, stays open inside popover)
       const selectionPopupEl = document.getElementById('selectionPopup');
@@ -9382,6 +9594,7 @@ expressions에는 놓치기 쉬운 표현이나 숙어를 1~3개만 넣어.`;
         if (!isFinePointerHoverEnv()) return;
         const dragFloat = document.getElementById('phraseDragFloat');
         if (dragFloat && !dragFloat.classList.contains('hidden')) return;
+        if (popoverDrag || Date.now() < suppressHoverOpenUntil) return;
         const wordEl = e.target && e.target.closest
           ? e.target.closest('.selectable-en .karaoke-word, .selectable-en .word-token, .selectable-en .inline-vocab-pill')
           : null;
@@ -10199,8 +10412,8 @@ expressions에는 놓치기 쉬운 표현이나 숙어를 1~3개만 넣어.`;
     }
 
     async function syncSubpathToCloud(subpath, value, options = {}) {
-      const { notifyOnError = false } = options;
-      if (isApplyingRemote) return { ok: true, skipped: true };
+      const { notifyOnError = false, force = false } = options;
+      if (isApplyingRemote && !force) return { ok: true, skipped: true };
       if (!cloudDb) {
         const msg = '오프라인 상태라 클라우드에 저장하지 못했어요.';
         if (notifyOnError) showToast(`⚠️ ${msg}`, 3800);
@@ -10881,6 +11094,7 @@ expressions에는 놓치기 쉬운 표현이나 숙어를 1~3개만 넣어.`;
           updateBookmarkFilterUI();
           updateSavedVocabBadge();
           renderSavedVocabList();
+          syncActiveVocabCardStates();
           if (typeof renderPcYouTubeHome === 'function') renderPcYouTubeHome();
           const libModal = document.getElementById('videoLibraryModal');
           if (libModal && !libModal.classList.contains('hidden')) {
@@ -11152,7 +11366,7 @@ expressions에는 놓치기 쉬운 표현이나 숙어를 1~3개만 넣어.`;
     }
 
     // ==================== PWA Auto-Update & Cache-Bypass Refresh ====================
-    const APP_VERSION = '2026.12.23.47';
+    const APP_VERSION = '2026.12.23.48';
     const STORAGE_APP_VERSION_KEY = 'dual_sub_room_app_version_v1';
     const STORAGE_SESSION_RELOADED_VER_KEY = 'dual_sub_room_session_reloaded_ver_v1';
     let pwaSwRegistration = null;
