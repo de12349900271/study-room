@@ -2,7 +2,7 @@
 <html lang="ko" class="dark">
 <head>
   <!-- PWA App Manifest & Icons -->
-  <link rel="manifest" href="./manifest.json?v=2026.12.23.48" />
+  <link rel="manifest" href="./manifest.json?v=2026.12.23.50" />
   <meta name="theme-color" content="#0B0D11" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black" />
@@ -1923,6 +1923,18 @@
           <span class="hidden lg:inline">작문실</span>
         </a>
 
+        <!-- Book Reader Page Shortcut -->
+        <a
+          id="headerReaderPageLink"
+          href="./reader.html"
+          title="원서 읽기 (이중 번역 · AI 팁) 페이지 열기"
+          aria-label="원서 읽기 페이지 열기"
+          class="shrink-0 h-8 lg:h-9 px-2 lg:px-2.5 rounded-lg lg:rounded-xl bg-[#141821] hover:bg-[#1E2432] border border-white/[0.09] text-inkSecondary hover:text-gold flex items-center justify-center gap-1 active:scale-95 transition text-[12px] lg:text-[13px] font-medium"
+        >
+          <span>📖</span>
+          <span class="hidden lg:inline">원서</span>
+        </a>
+
         <!-- 1-Tap Latest Version Force Refresh (bypasses PWA cache without reinstalling) -->
         <button
           id="pwaRefreshBtn"
@@ -2069,6 +2081,9 @@
         </a>
         <a href="./writing.html" class="pc-sidebar-item">
           <span class="pc-sidebar-label"><span>✍️</span><span>작문실</span></span>
+        </a>
+        <a href="./reader.html" class="pc-sidebar-item">
+          <span class="pc-sidebar-label"><span>📖</span><span>원서 읽기</span></span>
         </a>
       </nav>
 
@@ -11366,7 +11381,7 @@ expressions에는 놓치기 쉬운 표현이나 숙어를 1~3개만 넣어.`;
     }
 
     // ==================== PWA Auto-Update & Cache-Bypass Refresh ====================
-    const APP_VERSION = '2026.12.23.48';
+    const APP_VERSION = '2026.12.23.50';
     const STORAGE_APP_VERSION_KEY = 'dual_sub_room_app_version_v1';
     const STORAGE_SESSION_RELOADED_VER_KEY = 'dual_sub_room_session_reloaded_ver_v1';
     let pwaSwRegistration = null;

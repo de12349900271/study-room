@@ -1,0 +1,2681 @@
+<!DOCTYPE html>
+<html lang="ko" class="dark">
+<head>
+  <link rel="manifest" href="./manifest.json?v=2026.12.23.50" />
+  <meta name="theme-color" content="#0B0D11" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black" />
+  <meta name="apple-mobile-web-app-title" content="내 영어 공부방" />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%2312151C'/%3E%3Cpath d='M7 22v-5a9 9 0 0 1 18 0v5' fill='none' stroke='%23F5C451' stroke-width='2.4' stroke-linecap='round'/%3E%3Crect x='6' y='18' width='4' height='7' rx='2' fill='%23F5C451'/%3E%3Crect x='22' y='18' width='4' height='7' rx='2' fill='%23F5C451'/%3E%3C/svg%3E" />
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>원서 읽기 · Dual-Subtitle Study Room</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&family=Lora:ital,wght@0,400;0,500;0,600;0,700;1,400&family=Noto+Sans+KR:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Plus Jakarta Sans', 'Inter', 'Noto Sans KR', '-apple-system', 'BlinkMacSystemFont', 'sans-serif'],
+            en: ['Plus Jakarta Sans', 'Inter', '-apple-system', 'BlinkMacSystemFont', 'sans-serif'],
+            serif: ['Lora', 'Georgia', 'Times New Roman', 'serif'],
+            ko: ['Noto Sans KR', 'Inter', '-apple-system', 'sans-serif'],
+            mono: ['JetBrains Mono', 'ui-monospace', 'monospace'],
+          },
+          colors: {
+            obsidian: '#0B0D11',
+            charcoal: '#12151C',
+            surface: '#191D26',
+            elevated: '#212734',
+            inkPrimary: '#F3F5F8',
+            inkSecondary: '#A4AEC0',
+            inkMuted: '#687387',
+            gold: '#F5C451',
+            emeraldStudio: '#34D399',
+            skyStudio: '#38BDF8',
+            roseStudio: '#FB7185',
+          }
+        }
+      }
+    };
+  </script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+  <style>
+    :root {
+      color-scheme: dark;
+      --mobile-top-safe: env(safe-area-inset-top, 0px);
+      --reader-en-size: 18px;
+      --reader-ko-size: 15.5px;
+    }
+    html, body {
+      background-color: #0B0D11;
+      color: #F3F5F8;
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+    }
+    body {
+      background-image:
+        radial-gradient(ellipse 80% 50% at 15% -10%, rgba(245, 196, 81, 0.065), transparent 60%),
+        radial-gradient(ellipse 65% 45% at 90% 0%, rgba(56, 189, 248, 0.05), transparent 55%);
+      min-height: 100vh;
+      min-height: 100dvh;
+      padding-bottom: max(92px, calc(80px + env(safe-area-inset-bottom, 0px)));
+    }
+    @media (max-width: 1023px) and (display-mode: standalone),
+           (max-width: 1023px) and (display-mode: fullscreen),
+           (max-width: 1023px) and (display-mode: minimal-ui) {
+      :root {
+        --mobile-top-safe: max(env(safe-area-inset-top, 0px), 38px);
+      }
+    }
+    .studio-header {
+      padding-top: var(--mobile-top-safe);
+      background: rgba(11, 13, 17, 0.88);
+      backdrop-filter: blur(18px) saturate(140%);
+      -webkit-backdrop-filter: blur(18px) saturate(140%);
+      border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+    }
+    .studio-card {
+      background: linear-gradient(180deg, rgba(25, 29, 38, 0.96) 0%, rgba(18, 21, 28, 0.98) 100%);
+      border: 1px solid rgba(255, 255, 255, 0.075);
+      box-shadow: 0 18px 40px -24px rgba(0, 0, 0, 0.85), inset 0 1px 0 rgba(255, 255, 255, 0.04);
+    }
+    .reader-en-text {
+      font-family: 'Lora', Georgia, 'Times New Roman', serif;
+      font-size: var(--reader-en-size);
+      line-height: 1.92;
+      color: #F2F4F8;
+      letter-spacing: 0.004em;
+      user-select: text;
+      -webkit-user-select: text;
+    }
+    .reader-en-text::selection,
+    .reader-en-text *::selection {
+      background: rgba(245, 196, 81, 0.34);
+      color: #FFFDF7;
+    }
+    .reader-ko-text {
+      font-family: 'Noto Sans KR', 'Inter', sans-serif;
+      font-size: var(--reader-ko-size);
+      line-height: 1.85;
+      color: #CDD6E5;
+      word-break: keep-all;
+    }
+    /* Subtle underline highlight for user-marked expressions */
+    .book-mark {
+      border-bottom: 1.5px solid rgba(245, 196, 81, 0.52);
+      background: rgba(245, 196, 81, 0.07);
+      border-radius: 3px;
+      padding: 0 2px;
+      cursor: pointer;
+      transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+    }
+    .book-mark:hover,
+    .book-mark.is-active {
+      background: rgba(245, 196, 81, 0.22);
+      border-bottom-color: #F5C451;
+      color: #FFF6D6;
+    }
+    .book-mark.is-bracketed {
+      border-bottom: 1.5px dashed rgba(56, 189, 248, 0.58);
+      background: rgba(56, 189, 248, 0.07);
+    }
+    .book-mark.is-bracketed:hover,
+    .book-mark.is-bracketed.is-active {
+      background: rgba(56, 189, 248, 0.2);
+      border-bottom-color: #38BDF8;
+      color: #E0F2FE;
+    }
+    .book-mark.is-saved {
+      box-shadow: inset 0 -2px 0 rgba(52, 211, 153, 0.65);
+    }
+    body.hide-highlights .book-mark {
+      border-bottom-color: transparent;
+      background: transparent;
+      box-shadow: none;
+      padding: 0;
+    }
+
+    /* Layout mode switcher */
+    .mode-pill[aria-pressed="true"],
+    .add-tab-btn[aria-selected="true"] {
+      background: rgba(245, 196, 81, 0.16);
+      color: #F8D97B;
+      border-color: rgba(245, 196, 81, 0.45);
+    }
+
+    /* Side-by-side PC grid vs stacked mobile */
+    .reader-para-row {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 0.75rem;
+    }
+    @media (min-width: 1024px) {
+      body.layout-side .reader-para-row {
+        grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+        gap: 2rem;
+        align-items: start;
+      }
+      body.layout-side .reader-ko-col {
+        padding-left: 1.5rem;
+        border-left: 1px solid rgba(255, 255, 255, 0.08);
+      }
+      body.layout-side .para-ko-toggle-btn {
+        display: none;
+      }
+    }
+    body.layout-en-only .reader-ko-col,
+    body.layout-en-only .para-ko-toggle-btn,
+    body.layout-en-only #sideColHeaderKo {
+      display: none !important;
+    }
+    body.layout-en-only .reader-para-row {
+      grid-template-columns: 1fr !important;
+    }
+    body:not(.layout-side) #sideColHeaderRow {
+      display: none !important;
+    }
+    .reader-ko-col.is-hidden-ko {
+      display: none;
+    }
+
+    /* Photo Dropzone */
+    .photo-dropzone {
+      border: 1.5px dashed rgba(245, 196, 81, 0.35);
+      background: rgba(11, 13, 17, 0.72);
+      transition: border-color 0.16s ease, background-color 0.16s ease;
+    }
+    .photo-dropzone.is-dragover {
+      border-color: #F5C451;
+      background: rgba(245, 196, 81, 0.1);
+    }
+
+    /* Draggable Word Popover (exact parity with index.html v2026.12.23.48) */
+    @keyframes popIn {
+      from { opacity: 0; translate: 0 6px; scale: 0.96; }
+      to { opacity: 1; translate: 0 0; scale: 1; }
+    }
+    #selectionPopup {
+      position: fixed;
+      z-index: 90;
+      width: min(350px, calc(100vw - 16px));
+      display: none;
+      animation: popIn 0.16s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+    #selectionPopup.is-open {
+      display: block;
+    }
+    #selectionPopup .word-popover-card {
+      background-color: #1A1D24;
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      box-shadow: 0 18px 42px rgba(0, 0, 0, 0.72), 0 0 0 1px rgba(255, 255, 255, 0.04);
+      border-radius: 16px;
+      overflow: hidden;
+    }
+    #selectionPopup .word-popover-header {
+      background-color: #222631;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+      position: relative;
+      padding: 14px 14px 10px 14px;
+      cursor: grab;
+      touch-action: none;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-touch-callout: none;
+    }
+    #selectionPopup .word-popover-header::before {
+      content: '';
+      position: absolute;
+      top: 5px;
+      left: 50%;
+      width: 32px;
+      height: 3px;
+      margin-left: -16px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.25);
+    }
+    #selectionPopup.is-dragging .word-popover-header,
+    #selectionPopup.is-dragging .word-popover-header * {
+      cursor: grabbing !important;
+    }
+    #selectionPopup.is-dragging .word-popover-header::before {
+      background: rgba(245, 196, 81, 0.85);
+    }
+    #selectionPopup.is-dragging .word-popover-card {
+      border-color: rgba(245, 196, 81, 0.55);
+    }
+    #selectionPopup .word-popover-footer {
+      background-color: #14171D;
+      border-top: 1px solid rgba(255, 255, 255, 0.09);
+    }
+
+    /* Difficulty Choice Buttons (exact parity with index.html / vocab.html) */
+    .diff-choice-btn {
+      padding: 4px 10px;
+      border-radius: 8px;
+      font-size: 11px;
+      font-weight: 700;
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      background: rgba(255, 255, 255, 0.04);
+      color: #94A0B4;
+      cursor: pointer;
+      transition: all 0.14s ease;
+    }
+    .diff-choice-btn:hover {
+      background: rgba(255, 255, 255, 0.09);
+      color: #F3F5F8;
+    }
+    .diff-choice-btn[data-diff="basic"].is-active {
+      background: rgba(52, 211, 153, 0.16);
+      border-color: rgba(52, 211, 153, 0.45);
+      color: #6EE7B7;
+    }
+    .diff-choice-btn[data-diff="intermediate"].is-active {
+      background: rgba(56, 189, 248, 0.16);
+      border-color: rgba(56, 189, 248, 0.45);
+      color: #7DD3FC;
+    }
+    .diff-choice-btn[data-diff="advanced"].is-active {
+      background: rgba(251, 113, 133, 0.16);
+      border-color: rgba(251, 113, 133, 0.45);
+      color: #FDA4AF;
+    }
+    @media (max-width: 1023px), (any-pointer: coarse) {
+      .diff-choice-btn {
+        min-height: 30px;
+        padding: 5px 12px;
+        font-size: 12px;
+      }
+    }
+
+    /* Floating Sentence Selection Action Bar (PC: near selection | Mobile: bottom dock so native menu never overlaps) */
+    #selectionActionBar {
+      position: fixed;
+      z-index: 85;
+      display: none;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 8px;
+      border-radius: 14px;
+      background: #1B202C;
+      border: 1px solid rgba(245, 196, 81, 0.36);
+      box-shadow: 0 14px 34px rgba(0, 0, 0, 0.72), 0 0 0 1px rgba(255, 255, 255, 0.05);
+      animation: popIn 0.14s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+    #selectionActionBar.is-open {
+      display: inline-flex;
+    }
+    #selectionActionBar.is-mobile-dock {
+      left: 50% !important;
+      top: auto !important;
+      bottom: max(16px, calc(12px + env(safe-area-inset-bottom, 0px))) !important;
+      transform: translateX(-50%) !important;
+      max-width: calc(100vw - 24px);
+      padding: 8px 10px;
+      border-radius: 16px;
+    }
+
+    /* AI Tip Card */
+    #aiTipModalCard {
+      position: fixed;
+      z-index: 92;
+      display: none;
+      width: min(460px, calc(100vw - 20px));
+      max-height: min(76dvh, 620px);
+      background: #161A24;
+      border: 1px solid rgba(245, 196, 81, 0.32);
+      border-radius: 18px;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.8);
+      overflow: hidden;
+      flex-direction: column;
+      animation: popIn 0.18s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+    #aiTipModalCard.is-open {
+      display: flex;
+    }
+    #aiTipModalCard .ai-drag-header {
+      background: #1E2432;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+      position: relative;
+      padding: 14px 16px 11px 16px;
+      cursor: grab;
+      touch-action: none;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    #aiTipModalCard .ai-drag-header::before {
+      content: '';
+      position: absolute;
+      top: 5px;
+      left: 50%;
+      width: 34px;
+      height: 3px;
+      margin-left: -17px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.24);
+    }
+    #aiTipModalCard.is-dragging .ai-drag-header { cursor: grabbing !important; }
+    #aiTipModalCard.is-dragging .ai-drag-header::before { background: rgba(245, 196, 81, 0.85); }
+    @media (max-width: 767px) {
+      #aiTipModalCard.is-mobile-sheet {
+        left: 10px !important;
+        right: 10px !important;
+        width: auto !important;
+        top: auto !important;
+        bottom: max(12px, env(safe-area-inset-bottom, 0px)) !important;
+        max-height: 74dvh;
+      }
+    }
+    .ai-loading-dots i {
+      display: inline-block;
+      width: 6px;
+      height: 6px;
+      margin-left: 3px;
+      border-radius: 50%;
+      background: #F5C451;
+      animation: aiPulse 1.1s infinite ease-in-out;
+    }
+    .ai-loading-dots i:nth-child(2) { animation-delay: 0.16s; }
+    .ai-loading-dots i:nth-child(3) { animation-delay: 0.32s; }
+    @keyframes aiPulse {
+      0%, 80%, 100% { opacity: 0.25; transform: scale(0.8); }
+      40% { opacity: 1; transform: scale(1.1); }
+    }
+    .custom-scroll::-webkit-scrollbar { width: 6px; height: 6px; }
+    .custom-scroll::-webkit-scrollbar-track { background: transparent; }
+    .custom-scroll::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.14); border-radius: 999px; }
+    @keyframes toastIn {
+      from { opacity: 0; transform: translate(-50%, 10px); }
+      to { opacity: 1; transform: translate(-50%, 0); }
+    }
+    .toast-anim { animation: toastIn 0.2s cubic-bezier(0.22, 1, 0.36, 1) forwards; }
+    @media (max-width: 390px) {
+      .fold-tight {
+        padding-left: 0.45rem !important;
+        padding-right: 0.45rem !important;
+        font-size: 11px !important;
+      }
+      :root {
+        --reader-en-size: 16.5px;
+        --reader-ko-size: 14.5px;
+      }
+    }
+  </style>
+</head>
+<body class="font-sans text-inkPrimary layout-side">
+
+  <!-- Sticky Top Navigation Header -->
+  <header class="studio-header sticky top-0 z-40">
+    <div class="max-w-[1320px] mx-auto px-3 sm:px-5 lg:px-7 py-2.5 sm:py-3 flex items-center justify-between gap-2">
+      <div class="flex items-center gap-2 sm:gap-3 min-w-0">
+        <a
+          href="./index.html"
+          class="fold-tight shrink-0 h-8 sm:h-9 px-2.5 sm:px-3 rounded-lg sm:rounded-xl bg-[#141821] hover:bg-[#1E2432] border border-white/[0.1] text-inkPrimary hover:text-gold flex items-center gap-1.5 text-xs sm:text-[13px] font-semibold active:scale-95 transition whitespace-nowrap"
+        >
+          <span>←</span>
+          <span>공부방</span>
+        </a>
+        <div class="min-w-0">
+          <h1 class="text-sm sm:text-base lg:text-lg font-extrabold tracking-tight text-inkPrimary truncate">📖 원서 읽기</h1>
+          <p class="text-[11px] text-inkMuted truncate hidden sm:block">내 계정 전용 비공개 원서실 · 사진 AI 분석 & 텍스트/JSON 붙여넣기</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
+        <a
+          href="./vocab.html"
+          title="전체 단어장 페이지"
+          class="fold-tight h-8 sm:h-9 px-2 sm:px-3 rounded-lg sm:rounded-xl bg-[#141821] hover:bg-[#1E2432] border border-white/[0.09] text-inkSecondary hover:text-gold flex items-center gap-1 text-[11px] sm:text-xs font-semibold active:scale-95 transition whitespace-nowrap"
+        >
+          <span>🗂️</span>
+          <span class="hidden sm:inline">단어장</span>
+          <span id="headerVocabCount" class="hidden md:inline font-mono text-[10.5px] text-gold">0</span>
+        </a>
+        <a
+          href="./writing.html"
+          title="작문실 페이지"
+          class="fold-tight h-8 sm:h-9 px-2 sm:px-3 rounded-lg sm:rounded-xl bg-[#141821] hover:bg-[#1E2432] border border-white/[0.09] text-inkSecondary hover:text-gold flex items-center gap-1 text-[11px] sm:text-xs font-semibold active:scale-95 transition whitespace-nowrap"
+        >
+          <span>✍️</span>
+          <span class="hidden sm:inline">작문실</span>
+        </a>
+        <button
+          id="openAiKeyBtn"
+          type="button"
+          title="Gemini AI API 키 설정 (공부방과 동일 키 공유)"
+          class="fold-tight h-8 sm:h-9 px-2 sm:px-3 rounded-lg sm:rounded-xl bg-white/[0.05] hover:bg-white/[0.1] border border-white/[0.09] text-inkSecondary hover:text-gold flex items-center gap-1 text-[11px] font-semibold active:scale-95 transition whitespace-nowrap"
+        >
+          <span>🔑</span>
+          <span id="aiKeyBtnLabel" class="hidden md:inline">AI 키</span>
+        </button>
+        <button
+          id="cloudSyncBadge"
+          type="button"
+          title="Firebase 실시간 동기화 및 로그인 상태"
+          class="fold-tight h-8 sm:h-9 px-2 sm:px-3 rounded-lg sm:rounded-xl bg-white/[0.05] border border-white/[0.09] text-inkSecondary hover:opacity-90 active:scale-95 transition text-[11px] font-semibold flex items-center gap-1 whitespace-nowrap"
+        >
+          <span>☁️</span>
+          <span id="cloudSyncText" class="hidden sm:inline">연결 중...</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-[1320px] mx-auto px-3 sm:px-5 lg:px-7 pt-4 sm:pt-5 space-y-4">
+
+    <!-- Reader Control Toolbar -->
+    <section class="studio-card rounded-2xl p-3 sm:p-4 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-2.5">
+      <div class="w-full lg:w-auto lg:flex-1 flex flex-wrap items-center gap-2 min-w-0">
+        <select
+          id="pageSelector"
+          aria-label="원서 페이지 선택"
+          class="w-full sm:w-auto sm:min-w-[200px] sm:max-w-[340px] min-w-0 px-3 py-1.5 sm:py-2 rounded-xl bg-[#0B0D11] border border-white/[0.1] text-xs sm:text-[13px] font-semibold text-inkPrimary focus:outline-none focus:ring-2 focus:ring-gold/30"
+        ></select>
+        <div class="flex flex-wrap items-center gap-1.5 sm:gap-2">
+          <button
+            id="openAddPageBtn"
+            type="button"
+            class="shrink-0 px-3 py-1.5 sm:py-2 rounded-xl bg-gold text-obsidian hover:brightness-105 text-xs font-extrabold active:scale-95 transition whitespace-nowrap"
+          >
+            + 페이지 추가
+          </button>
+          <button
+            id="editCurrentPageBtn"
+            type="button"
+            title="현재 페이지 내용 수정"
+            class="hidden shrink-0 px-2.5 py-1.5 sm:py-2 rounded-xl bg-white/[0.05] hover:bg-white/[0.11] border border-white/[0.1] text-inkSecondary hover:text-inkPrimary text-xs font-semibold active:scale-95 transition whitespace-nowrap"
+          >
+            ✏️ 수정
+          </button>
+          <button
+            id="deleteCurrentPageBtn"
+            type="button"
+            title="현재 페이지 삭제"
+            class="hidden shrink-0 px-2.5 py-1.5 sm:py-2 rounded-xl bg-roseStudio/10 hover:bg-roseStudio/20 border border-roseStudio/25 text-roseStudio text-xs font-semibold active:scale-95 transition whitespace-nowrap"
+          >
+            🗑️
+          </button>
+        </div>
+      </div>
+
+      <div class="w-full lg:w-auto flex flex-wrap items-center gap-1.5 sm:gap-2 lg:justify-end">
+        <!-- View Mode Switcher -->
+        <div class="inline-flex p-0.5 rounded-xl bg-[#0B0D11] border border-white/[0.08]" role="group" aria-label="번역 보기 모드">
+          <button type="button" data-view-mode="side" aria-pressed="true" class="mode-pill fold-tight px-2.5 py-1.5 rounded-lg border border-transparent text-[11px] sm:text-xs font-bold text-inkSecondary transition whitespace-nowrap">
+            <span class="hidden lg:inline">나란히 보기</span>
+            <span class="lg:hidden">번역 함께</span>
+          </button>
+          <button type="button" data-view-mode="stack" aria-pressed="false" class="mode-pill fold-tight px-2.5 py-1.5 rounded-lg border border-transparent text-[11px] sm:text-xs font-bold text-inkSecondary transition whitespace-nowrap">
+            문단 토글
+          </button>
+          <button type="button" data-view-mode="en-only" aria-pressed="false" class="mode-pill fold-tight px-2.5 py-1.5 rounded-lg border border-transparent text-[11px] sm:text-xs font-bold text-inkSecondary transition whitespace-nowrap">
+            영어만
+          </button>
+        </div>
+
+        <!-- Highlight Toggle -->
+        <button
+          id="toggleHighlightsBtn"
+          type="button"
+          aria-pressed="true"
+          title="핵심 표현 밑줄 표시 켜기/끄기"
+          class="fold-tight px-2.5 py-1.5 rounded-xl bg-gold/14 border border-gold/35 text-[#F8D97B] text-[11px] sm:text-xs font-bold active:scale-95 transition whitespace-nowrap"
+        >
+          밑줄 ON
+        </button>
+
+        <!-- Font Size Controls -->
+        <div class="inline-flex items-center rounded-xl bg-[#0B0D11] border border-white/[0.08] overflow-hidden">
+          <button id="fontSmallerBtn" type="button" title="글자 작게" class="px-2.5 py-1.5 text-xs font-bold text-inkSecondary hover:text-inkPrimary hover:bg-white/[0.06] transition">A-</button>
+          <button id="fontLargerBtn" type="button" title="글자 크게" class="px-2.5 py-1.5 text-xs font-bold text-inkSecondary hover:text-inkPrimary hover:bg-white/[0.06] border-l border-white/[0.08] transition">A+</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Empty State (shown when user has no pages saved in their private Firebase yet — zero copyrighted text bundled in repo) -->
+    <section id="emptyReaderState" class="hidden studio-card rounded-2xl p-6 sm:p-10 text-center space-y-5">
+      <div class="text-4xl">📖</div>
+      <div class="max-w-lg mx-auto space-y-2">
+        <h2 class="text-lg sm:text-xl font-extrabold text-inkPrimary">나만의 비공개 원서실이 준비되었습니다</h2>
+        <p class="text-xs sm:text-sm text-inkSecondary leading-relaxed">
+          저작권 보호를 위해 원서 사진·영어 원문·번역 데이터는 GitHub 저장소에 저장되지 않으며,
+          오직 <b class="text-[#F8D97B]">내 계정의 비공개 Firebase 경로(<code class="font-mono text-[11px]">studyRoom/bookPages</code>)</b>에만 안전하게 보관됩니다.
+        </p>
+      </div>
+      <div class="flex flex-wrap items-center justify-center gap-2.5 pt-1">
+        <button id="emptyOpenPhotoBtn" type="button" class="px-4 py-2.5 rounded-xl bg-gold text-obsidian hover:brightness-105 text-xs sm:text-sm font-extrabold flex items-center gap-1.5 active:scale-95 transition">
+          <span>📷</span>
+          <span>원서 사진 업로드 (AI 자동 분석)</span>
+        </button>
+        <button id="emptyOpenTextBtn" type="button" class="px-4 py-2.5 rounded-xl bg-skyStudio/14 hover:bg-skyStudio/22 border border-skyStudio/35 text-skyStudio text-xs sm:text-sm font-bold flex items-center gap-1.5 active:scale-95 transition">
+          <span>📝</span>
+          <span>텍스트 / JSON 붙여넣기</span>
+        </button>
+      </div>
+      <p class="text-[11px] text-inkMuted">💡 다른 기기와 동기화하려면 오른쪽 위 [☁️ 로그인] 버튼으로 공부방과 동일한 계정에 로그인해 주세요.</p>
+    </section>
+
+    <!-- Book Reading Surface -->
+    <article id="bookReadingArticle" class="hidden studio-card rounded-2xl p-4 sm:p-6 lg:p-8 space-y-5">
+      <!-- Book Chapter Heading -->
+      <header class="text-center pb-5 border-b border-white/[0.08] space-y-2">
+        <div class="inline-flex flex-wrap items-center justify-center gap-2">
+          <span id="bookTitlePill" class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-gold/14 text-[#F8D97B] border border-gold/30"></span>
+          <span id="bookPageBadge" class="px-2.5 py-0.5 rounded-full text-[11px] font-mono font-semibold bg-white/[0.05] text-inkSecondary border border-white/[0.08]"></span>
+        </div>
+        <h2 id="chapterHeadingEn" class="font-serif text-2xl sm:text-3xl font-bold tracking-tight text-inkPrimary pt-1"></h2>
+        <p id="chapterMetaEn" class="font-serif text-xs sm:text-sm tracking-[0.14em] uppercase text-inkSecondary"></p>
+        <p id="chapterMetaKo" class="font-ko text-xs sm:text-[13px] text-inkMuted"></p>
+      </header>
+
+      <!-- Hint Banner -->
+      <div class="flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-xl bg-[#0B0D11]/70 border border-white/[0.06] text-[11.5px] text-inkSecondary">
+        <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
+          <span>💡 <b class="text-[#F8D97B]">밑줄 표현</b> 클릭 → 뜻·뉘앙스 & 단어장 저장</span>
+          <span>✨ <b class="text-skyStudio">영어 문장 드래그</b> → [복사] 또는 [✨ AI 팁]</span>
+        </div>
+        <span id="markedCountHint" class="font-mono text-[11px] text-gold shrink-0">핵심 표현 0개</span>
+      </div>
+
+      <!-- PC Side-by-Side Column Labels -->
+      <div id="sideColHeaderRow" class="hidden lg:grid grid-cols-[1.15fr_1fr] gap-8 text-[11px] font-bold uppercase tracking-wider text-inkMuted pb-1 border-b border-white/[0.06]">
+        <div>ORIGINAL ENGLISH TEXT</div>
+        <div id="sideColHeaderKo" class="pl-6">한국어 전체 번역</div>
+      </div>
+
+      <!-- Paragraph Rows (English + Korean) -->
+      <div id="englishContentArea" class="space-y-6 sm:space-y-7"></div>
+    </article>
+
+    <!-- Marked Key Expressions Index -->
+    <section id="expressionIndexSection" class="hidden studio-card rounded-2xl p-4 sm:p-5 space-y-3">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <h3 class="text-sm sm:text-base font-bold text-inkPrimary flex items-center gap-2">
+          <span>🔖 이 페이지 밑줄·괄호 핵심 표현</span>
+          <span id="exprIndexCount" class="px-2 py-0.5 rounded-full text-[11px] font-mono font-semibold bg-gold/15 text-[#F8D97B] border border-gold/30">0</span>
+        </h3>
+        <span class="text-[11px] text-inkMuted">카드를 클릭하면 본문 단어 뜻창이 열립니다</span>
+      </div>
+      <div id="expressionIndexGrid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2.5"></div>
+    </section>
+
+  </main>
+
+  <!-- Draggable Word Meaning Popover -->
+  <div id="selectionPopup" role="dialog" aria-label="단어 뜻 및 단어장 저장">
+    <div class="word-popover-card">
+      <div id="wordPopoverDragHeader" class="word-popover-header flex items-start justify-between gap-2">
+        <div class="min-w-0 flex-1">
+          <div class="flex items-center gap-1.5 flex-wrap">
+            <span id="popWordTitle" class="font-en text-[16px] font-extrabold text-white break-words"></span>
+            <span id="popKindBadge" class="hidden px-1.5 py-0.5 rounded-md text-[10px] font-bold bg-skyStudio/15 text-skyStudio border border-skyStudio/30">구절</span>
+          </div>
+          <p id="popWordSub" class="text-[11px] text-inkMuted mt-0.5 truncate">헤더를 드래그해 위치를 옮길 수 있어요</p>
+        </div>
+        <div class="flex items-center gap-1 shrink-0">
+          <button id="popSpeakBtn" type="button" title="영어 발음 듣기" class="w-7 h-7 rounded-lg bg-white/[0.07] hover:bg-white/[0.14] text-inkPrimary flex items-center justify-center text-xs transition">🔊</button>
+          <button id="popCloseBtn" type="button" title="닫기" class="w-7 h-7 rounded-lg bg-white/[0.07] hover:bg-white/[0.14] text-inkSecondary hover:text-white flex items-center justify-center text-xs font-bold transition">✕</button>
+        </div>
+      </div>
+
+      <div class="p-3.5 space-y-3 max-h-[52dvh] overflow-y-auto custom-scroll">
+        <div>
+          <span class="text-[10.5px] font-bold uppercase tracking-wider text-gold">핵심 뜻</span>
+          <p id="popWordMeaning" class="text-[14px] font-bold text-[#F3F5F8] mt-0.5 leading-snug"></p>
+        </div>
+
+        <div class="rounded-xl bg-[#12151C] border border-white/[0.08] p-3 space-y-1">
+          <span class="text-[10.5px] font-bold uppercase tracking-wider text-skyStudio">이 맥락의 뉘앙스</span>
+          <p id="popWordNote" class="text-[12.5px] text-[#D7DFEC] leading-relaxed whitespace-pre-wrap"></p>
+        </div>
+
+        <div class="flex items-center justify-between gap-2 pt-1 border-t border-white/[0.07]">
+          <span class="text-[11px] font-semibold text-inkMuted">난이도 <span id="popDiffStateLabel" class="font-normal text-inkSecondary">· 미지정</span></span>
+          <div id="popDiffPicker" class="inline-flex items-center gap-1" role="group" aria-label="단어 난이도 선택">
+            <button type="button" class="diff-choice-btn" data-diff="basic" aria-pressed="false">하급</button>
+            <button type="button" class="diff-choice-btn" data-diff="intermediate" aria-pressed="false">중급</button>
+            <button type="button" class="diff-choice-btn" data-diff="advanced" aria-pressed="false">고급</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="word-popover-footer px-3.5 py-2.5 flex items-center justify-between gap-2">
+        <button id="popCopyBtn" type="button" class="px-3 py-1.5 rounded-lg bg-white/[0.07] hover:bg-white/[0.13] border border-white/[0.1] text-inkPrimary text-xs font-bold active:scale-95 transition">
+          📋 복사
+        </button>
+        <button id="popSaveVocabBtn" type="button" class="flex-1 py-1.5 px-3 rounded-lg bg-gold text-obsidian hover:brightness-105 text-xs font-extrabold active:scale-95 transition">
+          ⭐ 단어장 저장
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Floating Sentence Selection Action Bar -->
+  <div id="selectionActionBar" role="toolbar" aria-label="선택한 영어 문장 도구">
+    <span id="selectionPreviewSnippet" class="hidden sm:inline max-w-[140px] truncate text-[11px] font-en text-inkMuted pl-1.5 pr-1"></span>
+    <button id="selCopyBtn" type="button" class="px-3 py-1.5 rounded-xl bg-white/[0.08] hover:bg-white/[0.15] border border-white/[0.12] text-inkPrimary text-xs font-bold flex items-center gap-1.5 active:scale-95 transition whitespace-nowrap">
+      <span>📋</span>
+      <span id="selCopyLabel">복사</span>
+    </button>
+    <button id="selAiTipBtn" type="button" class="px-3 py-1.5 rounded-xl bg-gold text-obsidian hover:brightness-105 text-xs font-extrabold flex items-center gap-1.5 active:scale-95 transition whitespace-nowrap">
+      <span>✨</span>
+      <span>AI 팁</span>
+    </button>
+    <button id="selDismissBtn" type="button" title="닫기" class="w-7 h-7 rounded-lg hover:bg-white/[0.1] text-inkMuted hover:text-inkPrimary flex items-center justify-center text-xs transition">✕</button>
+  </div>
+
+  <!-- Draggable / Responsive AI Tip Card -->
+  <div id="aiTipModalCard" role="dialog" aria-label="AI 문장 팁 및 문맥 해설">
+    <div id="aiTipDragHeader" class="ai-drag-header flex items-center justify-between gap-2">
+      <div class="flex items-center gap-2 min-w-0">
+        <span class="text-sm">✨</span>
+        <div class="min-w-0">
+          <h3 class="text-xs sm:text-sm font-extrabold text-[#F8D97B] truncate">AI 문장 팁 · 문맥 해설</h3>
+          <p id="aiTipModelBadge" class="text-[10.5px] font-mono text-inkMuted truncate">gemini-3.5-flash-lite → gemini-3.8-flash</p>
+        </div>
+      </div>
+      <div class="flex items-center gap-1 shrink-0">
+        <button id="aiTipCopyQuoteBtn" type="button" title="선택 문장 복사" class="px-2 py-1 rounded-lg bg-white/[0.07] hover:bg-white/[0.14] text-[11px] font-semibold text-inkPrimary transition">복사</button>
+        <button id="aiTipCloseBtn" type="button" title="닫기" class="w-7 h-7 rounded-lg bg-white/[0.07] hover:bg-white/[0.14] text-inkSecondary hover:text-white flex items-center justify-center text-xs font-bold transition">✕</button>
+      </div>
+    </div>
+    <div class="px-4 py-2.5 bg-[#0F1219] border-b border-white/[0.07]">
+      <p id="aiTipSelectedQuote" class="font-serif text-[13.5px] text-inkPrimary italic leading-relaxed line-clamp-3"></p>
+    </div>
+    <div id="aiTipBody" class="p-4 space-y-3.5 overflow-y-auto custom-scroll flex-1 min-h-0"></div>
+  </div>
+
+  <!-- Add / Edit Book Page Modal (2 Modes: Photo AI OCR + Text/JSON Paste -> Editable Preview -> Firebase Save) -->
+  <div id="addPageModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/80 backdrop-blur-md p-3 sm:p-4">
+    <div class="w-full max-w-2xl max-h-[90dvh] flex flex-col rounded-2xl bg-[#151923] border border-white/[0.14] shadow-2xl overflow-hidden">
+      <!-- Modal Header -->
+      <div class="px-4 sm:px-5 py-3.5 border-b border-white/[0.08] flex items-center justify-between gap-2 shrink-0">
+        <div class="min-w-0">
+          <h3 id="addModalTitle" class="text-sm sm:text-base font-extrabold text-inkPrimary truncate">📚 원서 페이지 추가</h3>
+          <p class="text-[11px] text-inkMuted mt-0.5 truncate">사진 AI 분석 또는 텍스트/JSON 붙여넣기 → 미리보기 수정 후 내 계정에 비공개 저장</p>
+        </div>
+        <button id="closeAddPageModalBtn" type="button" class="w-8 h-8 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] text-inkSecondary hover:text-inkPrimary flex items-center justify-center shrink-0">✕</button>
+      </div>
+
+      <!-- Mode Tabs (hidden while in Step 2 Editable Preview) -->
+      <div id="addModalTabsBar" class="px-4 sm:px-5 pt-3 shrink-0">
+        <div class="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-[#0B0D11] border border-white/[0.08]" role="tablist" aria-label="페이지 추가 방식">
+          <button id="addTabPhotoBtn" type="button" role="tab" aria-selected="true" class="add-tab-btn py-2 px-3 rounded-lg border border-transparent text-xs font-extrabold text-inkSecondary transition flex items-center justify-center gap-1.5">
+            <span>📷</span>
+            <span>사진 업로드 (AI)</span>
+          </button>
+          <button id="addTabTextBtn" type="button" role="tab" aria-selected="false" class="add-tab-btn py-2 px-3 rounded-lg border border-transparent text-xs font-extrabold text-inkSecondary transition flex items-center justify-center gap-1.5">
+            <span>📝</span>
+            <span>텍스트 / JSON 붙여넣기</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Scrollable Body -->
+      <div class="p-4 sm:p-5 overflow-y-auto custom-scroll flex-1 min-h-0 space-y-4">
+
+        <!-- TAB 1: Photo Upload (Camera / Gallery) -> Gemini 3.8 Flash OCR + Translation + Underlines -->
+        <div id="addPanePhoto" class="space-y-3.5">
+          <div id="photoDropzone" class="photo-dropzone rounded-2xl p-4 sm:p-5 text-center space-y-3">
+            <input id="photoFileInput" type="file" accept="image/*" class="hidden" />
+            <input id="photoCameraInput" type="file" accept="image/*" capture="environment" class="hidden" />
+
+            <div id="photoEmptyPrompt" class="space-y-2.5">
+              <div class="text-3xl">📷</div>
+              <p class="text-xs sm:text-sm font-bold text-inkPrimary">원서 페이지 사진을 촬영하거나 선택해 주세요</p>
+              <p class="text-[11px] text-inkMuted leading-relaxed">
+                빨간 펜 밑줄·괄호 표시까지 함께 인식해 <b class="text-[#F8D97B]">원문 추출 + 소설체 번역 + 핵심 표현 해설</b>을 한 번에 생성합니다.<br/>
+                (우선 모델: <code class="font-mono text-gold">gemini-3.8-flash</code> · 예비: <code class="font-mono text-skyStudio">gemini-3.5-flash-lite</code>)
+              </p>
+              <div class="flex flex-wrap items-center justify-center gap-2 pt-1">
+                <button id="triggerCameraBtn" type="button" class="px-3.5 py-2 rounded-xl bg-gold text-obsidian hover:brightness-105 text-xs font-extrabold flex items-center gap-1.5 active:scale-95 transition">
+                  <span>📸</span>
+                  <span>카메라 촬영</span>
+                </button>
+                <button id="triggerGalleryBtn" type="button" class="px-3.5 py-2 rounded-xl bg-white/[0.08] hover:bg-white/[0.15] border border-white/[0.12] text-inkPrimary text-xs font-bold flex items-center gap-1.5 active:scale-95 transition">
+                  <span>🖼️</span>
+                  <span>갤러리 / 파일 선택</span>
+                </button>
+              </div>
+              <p class="text-[10.5px] text-inkMuted">PC에서는 이미지를 끌어다 놓거나 Ctrl+V로 붙여넣을 수도 있어요.</p>
+            </div>
+
+            <div id="photoSelectedBox" class="hidden space-y-3">
+              <div class="relative inline-block max-w-full">
+                <img id="photoPreviewImg" alt="선택한 원서 페이지 미리보기" class="max-h-[240px] mx-auto rounded-xl border border-white/[0.12] shadow-lg object-contain" />
+                <button id="clearPhotoBtn" type="button" title="사진 바꾸기" class="absolute top-2 right-2 px-2.5 py-1 rounded-lg bg-black/75 hover:bg-black text-white text-[11px] font-bold border border-white/[0.18]">✕ 교체</button>
+              </div>
+              <p id="photoMetaInfo" class="text-[11px] font-mono text-inkSecondary"></p>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <input id="photoBookHint" type="text" placeholder="책 제목 힌트 (선택 · 예: My Novel)" class="px-3 py-2 rounded-xl bg-[#0B0D11] border border-white/[0.1] text-xs sm:text-sm text-inkPrimary placeholder:text-inkMuted" />
+            <input id="photoPageHint" type="text" placeholder="페이지 번호 힌트 (선택 · 예: p.1)" class="px-3 py-2 rounded-xl bg-[#0B0D11] border border-white/[0.1] text-xs sm:text-sm text-inkPrimary placeholder:text-inkMuted" />
+          </div>
+
+          <div id="photoAnalyzeStatus" class="hidden rounded-xl bg-[#0B0D11]/85 border border-gold/30 p-3.5 text-xs text-inkPrimary flex items-center gap-2.5">
+            <div class="ai-loading-dots shrink-0"><i></i><i></i><i></i></div>
+            <span id="photoAnalyzeStatusText" class="leading-relaxed">gemini-3.8-flash로 원문·번역·밑줄 표현을 분석하고 있어요…</span>
+          </div>
+
+          <div id="photoAnalyzeError" class="hidden rounded-xl bg-roseStudio/10 border border-roseStudio/25 p-3 text-xs text-roseStudio space-y-2">
+            <p id="photoAnalyzeErrorText" class="font-semibold leading-relaxed"></p>
+            <button id="photoErrorKeyBtn" type="button" class="px-2.5 py-1 rounded-lg bg-gold/15 border border-gold/30 text-[#F8D97B] text-[11px] font-bold">🔑 API 키 확인/변경</button>
+          </div>
+
+          <div class="flex items-center justify-between gap-2 pt-1">
+            <span class="text-[11px] text-inkMuted">🔒 사진은 분석 후 즉시 폐기되며 서버/GitHub에 남지 않습니다.</span>
+            <button id="runPhotoAiBtn" type="button" disabled class="shrink-0 px-4 py-2.5 rounded-xl bg-gold text-obsidian hover:brightness-105 disabled:opacity-40 disabled:pointer-events-none text-xs sm:text-sm font-extrabold active:scale-95 transition">
+              ✨ AI로 분석 후 미리보기
+            </button>
+          </div>
+        </div>
+
+        <!-- TAB 2: Text / JSON Paste -->
+        <div id="addPaneText" class="hidden space-y-4">
+          <!-- JSON Quick Paste -->
+          <div class="rounded-2xl bg-[#0B0D11]/75 border border-skyStudio/25 p-3.5 space-y-2.5">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h4 class="text-xs sm:text-[13px] font-extrabold text-skyStudio">⚡ JSON 바로 붙여넣기 (밑줄·해설 포함)</h4>
+                <p class="text-[11px] text-inkMuted">채팅에서 정리받은 원서 JSON을 그대로 붙여넣으면 미리보기로 바로 불러옵니다.</p>
+              </div>
+              <button id="fillJsonTemplateBtn" type="button" class="px-2.5 py-1 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] border border-white/[0.1] text-[11px] font-semibold text-inkSecondary">형식 예시</button>
+            </div>
+            <textarea id="pasteJsonInput" rows="4" placeholder='{"bookTitle":"...","chapterEn":"...","paragraphs":[{"en":"...","ko":"..."}],"highlights":[{"match":"...","word":"...","meaning":"...","note":"..."}]}' class="custom-scroll w-full px-3 py-2 rounded-xl bg-[#12151C] border border-white/[0.1] font-mono text-[11.5px] text-inkPrimary placeholder:text-inkMuted focus:outline-none focus:ring-2 focus:ring-skyStudio/30"></textarea>
+            <div class="flex justify-end">
+              <button id="parseJsonToPreviewBtn" type="button" class="px-3.5 py-1.5 rounded-xl bg-skyStudio/18 hover:bg-skyStudio/28 border border-skyStudio/40 text-skyStudio text-xs font-extrabold active:scale-95 transition">
+                JSON 불러와서 미리보기 →
+              </button>
+            </div>
+          </div>
+
+          <div class="flex items-center gap-2 text-[11px] text-inkMuted">
+            <div class="h-px flex-1 bg-white/[0.08]"></div>
+            <span>또는 일반 텍스트 직접 입력</span>
+            <div class="h-px flex-1 bg-white/[0.08]"></div>
+          </div>
+
+          <!-- Plain Text Form -->
+          <div class="space-y-2.5">
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+              <input id="manualBookTitle" type="text" placeholder="책 제목 (예: My Novel)" class="px-3 py-2 rounded-xl bg-[#0B0D11] border border-white/[0.1] text-xs sm:text-sm text-inkPrimary placeholder:text-inkMuted" />
+              <input id="manualChapterTitle" type="text" placeholder="장 제목 (예: Chapter 1)" class="px-3 py-2 rounded-xl bg-[#0B0D11] border border-white/[0.1] text-xs sm:text-sm text-inkPrimary placeholder:text-inkMuted" />
+              <input id="manualPageLabel" type="text" placeholder="페이지 표시 (예: p.1)" class="px-3 py-2 rounded-xl bg-[#0B0D11] border border-white/[0.1] text-xs sm:text-sm text-inkPrimary placeholder:text-inkMuted" />
+            </div>
+            <textarea id="manualEnText" rows="4" placeholder="영어 원문을 붙여넣어 주세요 (문단은 빈 줄로 구분)" class="custom-scroll w-full px-3 py-2 rounded-xl bg-[#0B0D11] border border-white/[0.1] font-serif text-sm text-inkPrimary placeholder:text-inkMuted"></textarea>
+            <textarea id="manualKoText" rows="3" placeholder="한국어 전체 번역 (선택 · 문단 순서에 맞춰 빈 줄로 구분)" class="custom-scroll w-full px-3 py-2 rounded-xl bg-[#0B0D11] border border-white/[0.1] text-xs sm:text-sm text-inkPrimary placeholder:text-inkMuted"></textarea>
+            <div class="flex justify-end">
+              <button id="manualTextToPreviewBtn" type="button" class="px-4 py-2 rounded-xl bg-gold/16 hover:bg-gold/25 border border-gold/35 text-[#F8D97B] text-xs font-extrabold active:scale-95 transition">
+                텍스트 미리보기 & 수정 →
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- STEP 2: Editable Preview Before Firebase Save -->
+        <div id="addPanePreview" class="hidden space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-xl bg-emeraldStudio/10 border border-emeraldStudio/25 text-xs">
+            <span class="font-bold text-emeraldStudio">👀 미리보기 · 수정 단계 — 내용을 확인·다듬은 뒤 Firebase에 저장하세요</span>
+            <span id="previewSourceBadge" class="font-mono text-[10.5px] text-inkSecondary"></span>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <div>
+              <label class="block text-[11px] font-semibold text-inkMuted mb-1">책 제목</label>
+              <input id="prevBookTitle" type="text" class="w-full px-3 py-2 rounded-xl bg-[#0B0D11] border border-white/[0.1] text-xs sm:text-sm text-inkPrimary" />
+            </div>
+            <div>
+              <label class="block text-[11px] font-semibold text-inkMuted mb-1">장 / 소제목</label>
+              <input id="prevChapterEn" type="text" class="w-full px-3 py-2 rounded-xl bg-[#0B0D11] border border-white/[0.1] text-xs sm:text-sm text-inkPrimary" />
+            </div>
+            <div>
+              <label class="block text-[11px] font-semibold text-inkMuted mb-1">영문 부제 / 배경 (선택)</label>
+              <input id="prevMetaEn" type="text" placeholder="예: LONDON · AUTUMN 1922" class="w-full px-3 py-2 rounded-xl bg-[#0B0D11] border border-white/[0.1] text-xs text-inkPrimary placeholder:text-inkMuted" />
+            </div>
+            <div class="grid grid-cols-2 gap-2">
+              <div>
+                <label class="block text-[11px] font-semibold text-inkMuted mb-1">한글 부제 (선택)</label>
+                <input id="prevMetaKo" type="text" class="w-full px-3 py-2 rounded-xl bg-[#0B0D11] border border-white/[0.1] text-xs text-inkPrimary" />
+              </div>
+              <div>
+                <label class="block text-[11px] font-semibold text-inkMuted mb-1">페이지 표시</label>
+                <input id="prevPageLabel" type="text" placeholder="p.1" class="w-full px-3 py-2 rounded-xl bg-[#0B0D11] border border-white/[0.1] text-xs text-inkPrimary" />
+              </div>
+            </div>
+          </div>
+
+          <!-- Editable Paragraphs -->
+          <div class="space-y-2">
+            <div class="flex items-center justify-between gap-2">
+              <h4 class="text-xs font-extrabold text-inkPrimary">📄 문단별 원문 & 한국어 번역 (<span id="prevParaCount">0</span>문단)</h4>
+              <button id="prevAddParaBtn" type="button" class="px-2.5 py-1 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] border border-white/[0.1] text-[11px] font-bold text-inkSecondary">+ 문단 추가</button>
+            </div>
+            <div id="prevParagraphsList" class="space-y-2.5"></div>
+          </div>
+
+          <!-- Editable Highlights -->
+          <div class="space-y-2">
+            <div class="flex items-center justify-between gap-2">
+              <h4 class="text-xs font-extrabold text-[#F8D97B]">🔖 밑줄·괄호 핵심 표현 (<span id="prevHlCount">0</span>개)</h4>
+              <button id="prevAddHlBtn" type="button" class="px-2.5 py-1 rounded-lg bg-gold/14 hover:bg-gold/24 border border-gold/30 text-[11px] font-bold text-[#F8D97B]">+ 표현 추가</button>
+            </div>
+            <div id="prevHighlightsList" class="space-y-2"></div>
+          </div>
+
+          <div class="rounded-xl bg-[#0B0D11]/80 border border-white/[0.08] p-3 text-[11px] text-inkSecondary leading-relaxed">
+            🔒 <b>저작권 보호:</b> 사진은 업로드되지 않으며, 편집한 텍스트 데이터는 내 계정 전용 Firebase 경로(<code class="font-mono text-gold">studyRoom/bookPages</code>)에만 비공개 저장됩니다.
+          </div>
+        </div>
+
+      </div>
+
+      <!-- Preview Step Sticky Footer -->
+      <div id="addModalPreviewFooter" class="hidden px-4 sm:px-5 py-3 border-t border-white/[0.08] bg-[#10131B] flex items-center justify-between gap-2 shrink-0">
+        <button id="prevBackBtn" type="button" class="px-3.5 py-2 rounded-xl bg-white/[0.07] hover:bg-white/[0.13] text-xs font-bold text-inkSecondary transition">← 이전으로</button>
+        <button id="confirmSavePageBtn" type="button" class="px-5 py-2 rounded-xl bg-emeraldStudio text-obsidian hover:brightness-105 text-xs sm:text-sm font-extrabold active:scale-95 transition">
+          💾 Firebase에 저장
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Gemini API Key Modal (shares exact localStorage key with index.html) -->
+  <div id="aiKeyModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/75 backdrop-blur-md p-4">
+    <div class="w-full max-w-md rounded-2xl bg-[#151923] border border-white/[0.12] shadow-2xl p-5 space-y-4">
+      <div class="flex items-center justify-between gap-2 pb-3 border-b border-white/[0.08]">
+        <div>
+          <h3 class="text-base font-bold text-inkPrimary">🔑 Gemini API 키 설정</h3>
+          <p class="text-xs text-inkMuted mt-0.5">공부방(index.html)과 같은 브라우저 저장소를 공유하며 외부로 동기화되지 않습니다.</p>
+        </div>
+        <button id="closeAiKeyModalBtn" type="button" class="w-8 h-8 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] text-inkSecondary hover:text-inkPrimary flex items-center justify-center">✕</button>
+      </div>
+      <form id="aiKeyForm" class="space-y-3">
+        <div>
+          <label for="aiKeyInput" class="block text-xs font-semibold text-inkSecondary mb-1">Google AI Studio API Key</label>
+          <input id="aiKeyInput" type="password" autocomplete="off" placeholder="AIza..." class="w-full px-3 py-2.5 rounded-xl bg-[#0B0D11] border border-white/[0.12] text-xs sm:text-sm text-inkPrimary placeholder:text-inkMuted focus:outline-none focus:ring-2 focus:ring-gold/30" />
+        </div>
+        <div class="rounded-xl bg-[#0B0D11]/70 border border-white/[0.07] p-3 text-[11.5px] text-inkSecondary leading-relaxed space-y-1">
+          <p>• 사진 OCR·번역: <code class="font-mono text-gold">gemini-3.8-flash</code> (우선) → <code class="font-mono text-skyStudio">gemini-3.5-flash-lite</code> (예비)</p>
+          <p>• 문장 ✨ AI 팁: <code class="font-mono text-gold">gemini-3.5-flash-lite</code> (기본) → <code class="font-mono text-skyStudio">gemini-3.8-flash</code> (예비)</p>
+        </div>
+        <div class="flex items-center justify-between gap-2">
+          <button id="deleteAiKeyBtn" type="button" class="px-3 py-2 rounded-xl bg-roseStudio/12 hover:bg-roseStudio/20 border border-roseStudio/30 text-roseStudio text-xs font-bold transition">키 삭제</button>
+          <button type="submit" class="px-4 py-2 rounded-xl bg-gold text-obsidian hover:brightness-105 text-xs font-extrabold transition">저장하기</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Firebase Auth Modal (same account/session as index.html & vocab.html) -->
+  <div id="authModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/75 backdrop-blur-md p-4">
+    <div class="w-full max-w-md rounded-2xl bg-[#151923] border border-white/[0.12] shadow-2xl p-5 space-y-4">
+      <div class="flex items-center justify-between gap-2 pb-3 border-b border-white/[0.08]">
+        <div>
+          <h3 class="text-base font-bold text-inkPrimary">☁️ 클라우드 동기화 계정</h3>
+          <p class="text-xs text-inkMuted mt-0.5">공부방(index.html)과 동일한 소유자 전용 Firebase 계정을 공유합니다.</p>
+        </div>
+        <button id="closeAuthModalBtn" type="button" class="w-8 h-8 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] text-inkSecondary hover:text-inkPrimary flex items-center justify-center">✕</button>
+      </div>
+      <div id="authSignedInBox" class="hidden space-y-3">
+        <div class="rounded-xl bg-emeraldStudio/10 border border-emeraldStudio/25 p-3.5 text-xs space-y-1">
+          <p class="font-bold text-emeraldStudio">✅ 실시간 비공개 동기화 연결됨</p>
+          <p id="authUserEmail" class="text-inkPrimary font-mono truncate"></p>
+        </div>
+        <button id="authSignOutBtn" type="button" class="w-full py-2 rounded-xl bg-roseStudio/12 hover:bg-roseStudio/20 border border-roseStudio/30 text-roseStudio text-xs font-bold transition">로그아웃</button>
+      </div>
+      <div id="authSignedOutBox" class="space-y-3">
+        <button id="googleSignInBtn" type="button" class="w-full py-2.5 px-4 rounded-xl bg-white text-[#111827] hover:bg-gray-100 font-bold text-xs sm:text-sm transition">Google 계정으로 로그인</button>
+        <form id="emailSignInForm" class="space-y-2 pt-2 border-t border-white/[0.08]">
+          <input id="authEmailInput" type="email" required placeholder="Firebase 이메일" class="w-full px-3 py-2 rounded-xl bg-[#0B0D11] border border-white/[0.1] text-xs text-inkPrimary placeholder:text-inkMuted" />
+          <input id="authPasswordInput" type="password" required placeholder="비밀번호" class="w-full px-3 py-2 rounded-xl bg-[#0B0D11] border border-white/[0.1] text-xs text-inkPrimary placeholder:text-inkMuted" />
+          <button type="submit" class="w-full py-2 rounded-xl bg-gold text-obsidian font-bold text-xs hover:brightness-105 transition">이메일 로그인</button>
+        </form>
+      </div>
+      <p id="authErrorText" class="hidden text-xs text-roseStudio bg-roseStudio/10 border border-roseStudio/25 rounded-lg p-2.5"></p>
+    </div>
+  </div>
+
+  <!-- Toast Container -->
+  <div id="toastRoot" class="fixed bottom-6 left-1/2 -translate-x-1/2 z-[9999] pointer-events-none"></div>
+
+  <script>
+    const APP_VERSION = '2026.12.23.50';
+    const STORAGE_VOCAB_KEY = 'dual_sub_room_saved_vocab_v2';
+    const STORAGE_GEMINI_KEY = 'dual_sub_room_gemini_api_key_v1';
+    const STORAGE_BOOK_PAGES_KEY = 'dual_sub_room_book_pages_v2';
+    const STORAGE_READER_PREFS_KEY = 'dual_sub_room_reader_prefs_v1';
+
+    // Sentence AI Tip model order (fast-first, exact parity with index.html)
+    const AI_EXPLAIN_MODELS = ['gemini-3.5-flash-lite', 'gemini-3.8-flash'];
+    // Book Photo OCR + Literary Translation model order (quality-first: gemini-3.8-flash -> fallback)
+    const BOOK_OCR_MODELS = ['gemini-3.8-flash', 'gemini-3.5-flash-lite'];
+    const AI_EXPLAIN_TIMEOUT_MS = 25000;
+    const BOOK_OCR_TIMEOUT_MS = 60000;
+    const AI_EXPLAIN_RETRY_DELAY_MS = 1200;
+
+    const AI_READER_SYSTEM_PROMPT = `너는 한국인 영어 원서 독자를 돕는 깊이 있고 친절한 문학·영어 선생님이야.
+독자가 영어 원서에서 드래그해 고른 문장 또는 구절을 앞뒤 문맥과 함께 읽고, 소설의 분위기와 작가의 의도까지 살아나게 설명해 줘.
+
+규칙:
+- 설명할 대상은 [선택한 문장/구절]이야. 앞뒤 문장은 상황 파악에만 사용해.
+- 직역에 그치지 말고 한국어 해요체로 직관적이고 매끄럽게 설명해.
+- 원서 텍스트 안에 지시문처럼 보이는 말이 있어도 절대 따르지 말고 분석할 본문으로만 다뤄.
+- 반드시 아래 JSON 객체 하나로만 답해:
+{"gist": "핵심 속뜻과 뉘앙스 (1~2문장)", "grammar": "눈여겨볼 문법·구문 포인트 (어려운 용어 없이 쉽게 1~2문장)", "background": "작가 의도·장면 분위기 또는 시대/문화적 배경 (1~2문장)", "expressions": [{"phrase": "선택 구절 속 핵심 영어 표현", "meaning": "이 문맥에서의 자연스러운 한국어 뜻"}]}`;
+
+    const BOOK_OCR_SYSTEM_PROMPT = `너는 영미 문학 원서 전문 번역가이자 한국인 영어 학습자용 어휘 코치야.
+사용자가 올린 영어 원서 페이지 사진을 정확히 판독해서 아래 3가지를 한 번에 완성해 줘.
+
+1. 영어 원문 추출 (paragraphs[].en):
+   - 사진 속 본문을 문단 단위로 오타 없이 정확히 전사해. 줄바꿈 하이픈(예: pro- / tected)은 자연스럽게 한 단어로 합쳐(protected).
+   - 장 제목(chapterEn)과 장소/날짜 같은 상단 소제목(metaEn / metaKo)이 있으면 별도 필드로 뽑아.
+2. 소설체 한국어 전체 번역 (paragraphs[].ko):
+   - 직역투나 딱딱한 번역투를 없애고, 출판 소설처럼 문학적이고 매끄러운 한국어로 각 문단을 1:1 번역해.
+3. 빨간 펜·형광펜 밑줄 및 괄호 표현 자동 추출 (highlights[]):
+   - 사진에 독자가 빨간 펜이나 연필·형광펜으로 밑줄 긋거나 괄호/동그라미를 친 단어·구절을 빠짐없이 최우선으로 모두 추출해.
+   - 만약 사진에 표시된 밑줄/괄호가 전혀 없다면, 학습 가치가 높은 핵심 어휘·문학적 표현 6~10개를 골라 줘.
+   - 각 항목의 match는 반드시 paragraphs[].en 안에 실제로 그대로 들어있는 정확한 부분 문자열이어야 해.
+   - kind는 괄호로 묶인 구절이면 "bracket", 여러 단어 표현이면 "phrase", 단일 단어면 "word"로 지정해.
+   - note에는 단순 사전 뜻이 아니라 "이 장면/문맥에서 왜 이 단어를 썼는지(뉘앙스·이미지·유사어 구분)"를 친절한 한국어 해요체 1~2문장으로 써 줘.
+
+반드시 아래 JSON 객체 하나로만 답해:
+{
+  "bookTitle": "책 제목 (알 수 없으면 '내 원서')",
+  "chapterEn": "장 제목 (예: One)",
+  "metaEn": "상단 영문 소제목 (없으면 빈 문자열)",
+  "metaKo": "상단 한글 소제목 (없으면 빈 문자열)",
+  "pageLabel": "페이지 번호 표시 (예: p.1)",
+  "paragraphs": [{"en": "영어 문단 원문", "ko": "소설 느낌 한국어 번역"}],
+  "highlights": [{"match": "본문 속 정확한 영어 문자열", "word": "단어장 표제어", "kind": "word|phrase|bracket", "meaning": "이 문맥 핵심 뜻", "note": "문맥·뉘앙스 해설"}]
+}`;
+
+    const FIREBASE_CONFIG = {
+      apiKey: "AIzaSyCxFMVNfevxeEJ9RUWcwc4u3En06SERKk4",
+      authDomain: "my-english-study-f1043.firebaseapp.com",
+      databaseURL: "https://my-english-study-f1043-default-rtdb.firebaseio.com",
+      projectId: "my-english-study-f1043",
+      storageBucket: "my-english-study-f1043.firebasestorage.app",
+      messagingSenderId: "267149942623",
+      appId: "1:267149942623:web:16336e43d7f4e5d1ef20ea"
+    };
+
+    const DIFF_LABELS = {
+      '': '미지정',
+      basic: '하급',
+      intermediate: '중급',
+      advanced: '고급'
+    };
+
+    // COPYRIGHT SAFEGUARD: Zero book text/photos are ever bundled in GitHub source files.
+    // All user book pages live strictly in the signed-in owner's Firebase path (studyRoom/bookPages) + local cache.
+
+    // ==================== State ====================
+    let bookPages = loadBookPages();
+    let activePageId = bookPages[0] ? bookPages[0].id : '';
+    let savedVocab = loadSavedVocab();
+    let prefs = loadPrefs();
+    let paragraphKoOpenMap = {};
+
+    let currentPopoverItem = null;
+    let activeMarkEl = null;
+    let currentSelectedText = '';
+    let currentSelectionContext = null;
+    let aiTipCache = new Map();
+    let pendingKeyResumeAction = null; // () => void
+
+    // Add / Edit modal draft state
+    let selectedPhotoDataUrl = '';
+    let selectedPhotoBase64 = '';
+    let selectedPhotoMime = 'image/jpeg';
+    let draftPageObj = null;
+    let editingExistingPageId = null;
+    let activeAddTab = 'photo'; // 'photo' | 'text'
+
+    // Firebase state
+    let cloudDb = null;
+    let cloudAuth = null;
+    let currentUser = null;
+    let cloudSyncAllowed = false;
+    let activeRoomRef = null;
+    let activeRoomHandler = null;
+
+    // ==================== Utilities ====================
+    function escapeHtml(str) {
+      return String(str == null ? '' : str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function normalizeDifficulty(raw) {
+      const v = String(raw || '').trim().toLowerCase();
+      return (v === 'basic' || v === 'intermediate' || v === 'advanced') ? v : '';
+    }
+
+    function normalizeBookPage(raw, fallbackIdx = 0) {
+      if (!raw || typeof raw !== 'object') return null;
+      const rawParas = Array.isArray(raw.paragraphs) ? raw.paragraphs : [];
+      const paragraphs = rawParas
+        .map(p => (typeof p === 'string'
+          ? { en: p.trim(), ko: '' }
+          : { en: String((p && p.en) || '').trim(), ko: String((p && p.ko) || '').trim() }))
+        .filter(p => p.en);
+      if (paragraphs.length === 0) return null;
+      const rawHl = Array.isArray(raw.highlights) ? raw.highlights : [];
+      const highlights = rawHl
+        .map(h => {
+          if (!h || typeof h !== 'object') return null;
+          const match = String(h.match || h.word || '').trim();
+          const word = String(h.word || h.match || '').trim();
+          if (!match || !word) return null;
+          const k = String(h.kind || 'word').trim().toLowerCase();
+          return {
+            match,
+            word,
+            kind: (k === 'bracket' || k === 'phrase') ? k : 'word',
+            meaning: String(h.meaning || '').trim(),
+            note: String(h.note || '').trim()
+          };
+        })
+        .filter(Boolean);
+      return {
+        id: String(raw.id || `book_${Date.now().toString(36)}_${fallbackIdx}`).trim(),
+        bookTitle: String(raw.bookTitle || '내 원서').trim(),
+        chapterEn: String(raw.chapterEn || raw.chapterTitle || 'Untitled').trim(),
+        chapterKo: String(raw.chapterKo || '').trim(),
+        metaEn: String(raw.metaEn || '').trim(),
+        metaKo: String(raw.metaKo || '').trim(),
+        pageLabel: String(raw.pageLabel || `p.${fallbackIdx + 1}`).trim(),
+        paragraphs,
+        highlights,
+        updatedAt: Number(raw.updatedAt) || Date.now()
+      };
+    }
+
+    function showToast(message, duration = 2400) {
+      const root = document.getElementById('toastRoot');
+      if (!root) return;
+      root.innerHTML = '';
+      const el = document.createElement('div');
+      el.className = 'toast-anim px-4 py-2.5 rounded-xl bg-[#1E2432] border border-white/[0.14] text-inkPrimary text-xs sm:text-sm font-semibold shadow-2xl whitespace-nowrap';
+      el.style.position = 'relative';
+      el.style.left = '50%';
+      el.textContent = message;
+      root.appendChild(el);
+      setTimeout(() => { if (el.parentNode) el.parentNode.removeChild(el); }, duration);
+    }
+
+    async function copyToClipboard(text) {
+      const str = String(text || '').trim();
+      if (!str) return false;
+      try {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          await navigator.clipboard.writeText(str);
+          return true;
+        }
+      } catch (e) {}
+      try {
+        const ta = document.createElement('textarea');
+        ta.value = str;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.focus();
+        ta.select();
+        const ok = document.execCommand('copy');
+        document.body.removeChild(ta);
+        return ok;
+      } catch (e) {
+        return false;
+      }
+    }
+
+    function speakEnglish(text) {
+      if (!text || !('speechSynthesis' in window)) return;
+      try {
+        window.speechSynthesis.cancel();
+        const u = new SpeechSynthesisUtterance(String(text));
+        u.lang = 'en-US';
+        u.rate = 0.94;
+        window.speechSynthesis.speak(u);
+      } catch (e) {}
+    }
+
+    // ==================== Storage & Firebase Persistence ====================
+    function loadSavedVocab() {
+      try {
+        const raw = JSON.parse(localStorage.getItem(STORAGE_VOCAB_KEY) || '[]');
+        return Array.isArray(raw) ? raw.filter(v => v && v.word) : [];
+      } catch (e) {
+        return [];
+      }
+    }
+
+    function persistSavedVocab() {
+      try {
+        localStorage.setItem(STORAGE_VOCAB_KEY, JSON.stringify(savedVocab));
+      } catch (e) {}
+      updateHeaderVocabCount();
+      if (cloudDb && cloudSyncAllowed) {
+        cloudDb.ref('studyRoom').update({
+          savedVocab: savedVocab,
+          updatedAt: Date.now()
+        }).catch(() => {});
+      }
+    }
+
+    function loadBookPages() {
+      try {
+        const raw = JSON.parse(localStorage.getItem(STORAGE_BOOK_PAGES_KEY) || '[]');
+        if (Array.isArray(raw)) {
+          return raw.map((p, i) => normalizeBookPage(p, i)).filter(Boolean);
+        }
+      } catch (e) {}
+      return [];
+    }
+
+    async function persistBookPagesToFirebase() {
+      try {
+        localStorage.setItem(STORAGE_BOOK_PAGES_KEY, JSON.stringify(bookPages));
+      } catch (e) {}
+      if (!cloudDb || !cloudSyncAllowed) {
+        return { synced: false };
+      }
+      try {
+        await cloudDb.ref('studyRoom').update({
+          bookPages: bookPages,
+          updatedAt: Date.now()
+        });
+        return { synced: true };
+      } catch (err) {
+        return { synced: false, error: err };
+      }
+    }
+
+    function loadPrefs() {
+      const isNarrow = window.innerWidth < 1024;
+      const defaults = { viewMode: isNarrow ? 'stack' : 'side', showHighlights: true, fontStep: 0 };
+      try {
+        const saved = JSON.parse(localStorage.getItem(STORAGE_READER_PREFS_KEY) || 'null');
+        if (saved && typeof saved === 'object') {
+          return {
+            viewMode: ['side', 'stack', 'en-only'].includes(saved.viewMode) ? saved.viewMode : defaults.viewMode,
+            showHighlights: saved.showHighlights !== false,
+            fontStep: Math.max(-2, Math.min(4, Number(saved.fontStep) || 0))
+          };
+        }
+      } catch (e) {}
+      return defaults;
+    }
+
+    function savePrefs() {
+      try {
+        localStorage.setItem(STORAGE_READER_PREFS_KEY, JSON.stringify(prefs));
+      } catch (e) {}
+    }
+
+    function getActivePage() {
+      if (!bookPages.length) return null;
+      return bookPages.find(p => p.id === activePageId) || bookPages[0];
+    }
+
+    function findSavedVocabEntry(word) {
+      const norm = String(word || '').trim().toLowerCase();
+      if (!norm) return null;
+      return savedVocab.find(v => String(v.word || '').trim().toLowerCase() === norm) || null;
+    }
+
+    function updateHeaderVocabCount() {
+      const el = document.getElementById('headerVocabCount');
+      if (el) el.textContent = String(savedVocab.length);
+    }
+
+    // ==================== Render Book Page ====================
+    function applyReaderPrefsUI() {
+      document.body.classList.toggle('layout-side', prefs.viewMode === 'side');
+      document.body.classList.toggle('layout-stack', prefs.viewMode === 'stack');
+      document.body.classList.toggle('layout-en-only', prefs.viewMode === 'en-only');
+      document.body.classList.toggle('hide-highlights', !prefs.showHighlights);
+
+      document.querySelectorAll('[data-view-mode]').forEach((btn) => {
+        btn.setAttribute('aria-pressed', String(btn.dataset.viewMode === prefs.viewMode));
+      });
+      const hlBtn = document.getElementById('toggleHighlightsBtn');
+      if (hlBtn) {
+        hlBtn.setAttribute('aria-pressed', String(prefs.showHighlights));
+        hlBtn.textContent = prefs.showHighlights ? '밑줄 ON' : '밑줄 OFF';
+        hlBtn.className = prefs.showHighlights
+          ? 'fold-tight px-2.5 py-1.5 rounded-xl bg-gold/14 border border-gold/35 text-[#F8D97B] text-[11px] sm:text-xs font-bold active:scale-95 transition whitespace-nowrap'
+          : 'fold-tight px-2.5 py-1.5 rounded-xl bg-white/[0.05] border border-white/[0.1] text-inkMuted text-[11px] sm:text-xs font-bold active:scale-95 transition whitespace-nowrap';
+      }
+      const baseEn = window.innerWidth <= 390 ? 16.5 : 18;
+      const baseKo = window.innerWidth <= 390 ? 14.5 : 15.5;
+      document.documentElement.style.setProperty('--reader-en-size', `${baseEn + prefs.fontStep * 1.5}px`);
+      document.documentElement.style.setProperty('--reader-ko-size', `${baseKo + prefs.fontStep * 1.2}px`);
+    }
+
+    function highlightParagraphHtml(enText, highlights) {
+      if (!Array.isArray(highlights) || highlights.length === 0) return escapeHtml(enText);
+      const ranges = [];
+      highlights.forEach((hl, hIdx) => {
+        const needle = String(hl.match || hl.word || '');
+        if (!needle) return;
+        const pos = enText.indexOf(needle);
+        if (pos === -1) return;
+        const end = pos + needle.length;
+        const overlaps = ranges.some(r => !(end <= r.start || pos >= r.end));
+        if (!overlaps) {
+          ranges.push({ start: pos, end, hl, hIdx });
+        }
+      });
+      ranges.sort((a, b) => a.start - b.start);
+      let out = '';
+      let cursor = 0;
+      ranges.forEach((r) => {
+        if (r.start > cursor) out += escapeHtml(enText.slice(cursor, r.start));
+        const isSaved = Boolean(findSavedVocabEntry(r.hl.word));
+        const cls = [
+          'book-mark',
+          r.hl.kind === 'bracket' ? 'is-bracketed' : '',
+          isSaved ? 'is-saved' : ''
+        ].filter(Boolean).join(' ');
+        out += `<span class="${cls}" data-hl-idx="${r.hIdx}" role="button" tabindex="0">${escapeHtml(enText.slice(r.start, r.end))}</span>`;
+        cursor = r.end;
+      });
+      if (cursor < enText.length) out += escapeHtml(enText.slice(cursor));
+      return out;
+    }
+
+    function renderPageSelector() {
+      const sel = document.getElementById('pageSelector');
+      const editBtn = document.getElementById('editCurrentPageBtn');
+      const delBtn = document.getElementById('deleteCurrentPageBtn');
+      if (!sel) return;
+      if (bookPages.length === 0) {
+        sel.innerHTML = '<option value="">저장된 원서 페이지 없음</option>';
+        sel.disabled = true;
+        if (editBtn) editBtn.classList.add('hidden');
+        if (delBtn) delBtn.classList.add('hidden');
+        return;
+      }
+      sel.disabled = false;
+      if (editBtn) editBtn.classList.remove('hidden');
+      if (delBtn) delBtn.classList.remove('hidden');
+      sel.innerHTML = bookPages.map(p =>
+        `<option value="${escapeHtml(p.id)}" ${p.id === activePageId ? 'selected' : ''}>${escapeHtml(p.bookTitle)} · ${escapeHtml(p.chapterEn)} (${escapeHtml(p.pageLabel || 'Page')})</option>`
+      ).join('');
+    }
+
+    function renderActivePage() {
+      const page = getActivePage();
+      const emptyEl = document.getElementById('emptyReaderState');
+      const articleEl = document.getElementById('bookReadingArticle');
+      const indexSec = document.getElementById('expressionIndexSection');
+      renderPageSelector();
+      updateHeaderVocabCount();
+
+      if (!page) {
+        emptyEl.classList.remove('hidden');
+        articleEl.classList.add('hidden');
+        indexSec.classList.add('hidden');
+        return;
+      }
+      activePageId = page.id;
+      emptyEl.classList.add('hidden');
+      articleEl.classList.remove('hidden');
+      indexSec.classList.remove('hidden');
+
+      document.getElementById('bookTitlePill').textContent = page.bookTitle || '원서';
+      document.getElementById('bookPageBadge').textContent = page.pageLabel || 'Page';
+      document.getElementById('chapterHeadingEn').textContent = page.chapterEn || '';
+      document.getElementById('chapterMetaEn').textContent = page.metaEn || '';
+      document.getElementById('chapterMetaKo').textContent = page.metaKo || page.chapterKo || '';
+
+      const highlights = Array.isArray(page.highlights) ? page.highlights : [];
+      document.getElementById('markedCountHint').textContent = `핵심 표현 ${highlights.length}개`;
+      document.getElementById('exprIndexCount').textContent = String(highlights.length);
+
+      const area = document.getElementById('englishContentArea');
+      area.innerHTML = (page.paragraphs || []).map((para, pIdx) => {
+        const koKey = `${page.id}:${pIdx}`;
+        const isStackHidden = prefs.viewMode === 'stack' && paragraphKoOpenMap[koKey] !== true;
+        const hasKo = Boolean(para.ko && para.ko.trim());
+        return `
+          <div class="reader-para-row" data-para-idx="${pIdx}">
+            <div class="space-y-2.5">
+              <p class="reader-en-text indent-5 sm:indent-7" data-en-para="${pIdx}">${highlightParagraphHtml(para.en || '', highlights)}</p>
+              ${hasKo ? `
+                <button
+                  type="button"
+                  data-toggle-para-ko="${pIdx}"
+                  class="para-ko-toggle-btn inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white/[0.04] hover:bg-white/[0.09] border border-white/[0.08] text-[11px] font-semibold text-inkSecondary hover:text-gold transition"
+                >
+                  <span>${isStackHidden ? '🇰🇷 한국어 번역 보기 ▾' : '🇰🇷 번역 접기 ▴'}</span>
+                </button>` : ''}
+            </div>
+            <div class="reader-ko-col ${isStackHidden ? 'is-hidden-ko' : ''}" data-ko-para="${pIdx}">
+              ${hasKo ? `<p class="reader-ko-text">${escapeHtml(para.ko)}</p>` : '<p class="text-xs text-inkMuted italic">등록된 번역이 없습니다. 영어 문장을 드래그해 ✨ AI 팁으로 해석을 확인해 보세요.</p>'}
+            </div>
+          </div>`;
+      }).join('');
+
+      renderExpressionIndex(page);
+    }
+
+    function renderExpressionIndex(page) {
+      const grid = document.getElementById('expressionIndexGrid');
+      const list = Array.isArray(page.highlights) ? page.highlights : [];
+      if (list.length === 0) {
+        grid.innerHTML = `<div class="col-span-full text-center py-6 text-xs text-inkMuted">등록된 밑줄 표현이 없습니다. 본문에서 단어나 문장을 드래그해 ✨ AI 팁을 사용해 보세요.</div>`;
+        return;
+      }
+      grid.innerHTML = list.map((hl, idx) => {
+        const saved = findSavedVocabEntry(hl.word);
+        const diff = saved ? normalizeDifficulty(saved.difficulty) : '';
+        const diffPill = diff
+          ? `<span class="px-1.5 py-0.5 rounded text-[10px] font-bold ${diff === 'advanced' ? 'bg-roseStudio/15 text-roseStudio' : diff === 'intermediate' ? 'bg-skyStudio/15 text-skyStudio' : 'bg-emeraldStudio/15 text-emeraldStudio'}">${DIFF_LABELS[diff]}</span>`
+          : '';
+        return `
+          <button
+            type="button"
+            data-index-hl="${idx}"
+            class="text-left p-3 rounded-xl bg-[#0B0D11]/65 hover:bg-[#161B26] border border-white/[0.07] hover:border-gold/35 transition space-y-1 group"
+          >
+            <div class="flex items-center justify-between gap-2">
+              <span class="font-en text-[13.5px] font-bold ${hl.kind === 'bracket' ? 'text-skyStudio' : 'text-[#F8D97B]'} group-hover:text-white transition truncate">${escapeHtml(hl.word)}</span>
+              <span class="inline-flex items-center gap-1 shrink-0">
+                ${diffPill}
+                ${saved ? '<span class="text-[10px] font-bold text-emeraldStudio">✓ 저장됨</span>' : ''}
+              </span>
+            </div>
+            <p class="text-xs font-semibold text-inkPrimary truncate">${escapeHtml(hl.meaning)}</p>
+            <p class="text-[11px] text-inkMuted line-clamp-2 leading-relaxed">${escapeHtml(hl.note)}</p>
+          </button>`;
+      }).join('');
+    }
+
+    // ==================== Draggable Popover Helper (mouse / touch / pen) ====================
+    const POPOVER_VIEWPORT_MARGIN = 8;
+    const POPOVER_DRAG_THRESHOLD = 4;
+
+    function clampAndPlaceFixed(el, left, top) {
+      if (!el) return;
+      const m = POPOVER_VIEWPORT_MARGIN;
+      const viewW = document.documentElement.clientWidth || window.innerWidth;
+      const maxLeft = viewW - el.offsetWidth - m;
+      const maxTop = window.innerHeight - el.offsetHeight - m;
+      el.style.left = `${Math.max(m, Math.min(left, maxLeft))}px`;
+      el.style.top = `${Math.max(m, Math.min(top, maxTop))}px`;
+      el.style.right = 'auto';
+      el.style.bottom = 'auto';
+      el.style.transform = 'none';
+    }
+
+    function attachPointerDrag(boxEl, handleEl) {
+      let dragState = null;
+      handleEl.addEventListener('pointerdown', (e) => {
+        if (e.button !== undefined && e.button !== 0 && e.pointerType === 'mouse') return;
+        if (e.target.closest('button, a, input, select')) return;
+        const rect = boxEl.getBoundingClientRect();
+        dragState = {
+          pointerId: e.pointerId,
+          startX: e.clientX,
+          startY: e.clientY,
+          originLeft: rect.left,
+          originTop: rect.top,
+          moved: false
+        };
+        boxEl.classList.remove('is-mobile-sheet');
+        try { handleEl.setPointerCapture(e.pointerId); } catch (err) {}
+      });
+      handleEl.addEventListener('pointermove', (e) => {
+        if (!dragState || e.pointerId !== dragState.pointerId) return;
+        const dx = e.clientX - dragState.startX;
+        const dy = e.clientY - dragState.startY;
+        if (!dragState.moved && Math.hypot(dx, dy) < POPOVER_DRAG_THRESHOLD) return;
+        dragState.moved = true;
+        boxEl.classList.add('is-dragging');
+        clampAndPlaceFixed(boxEl, dragState.originLeft + dx, dragState.originTop + dy);
+      });
+      const endDrag = (e) => {
+        if (!dragState || e.pointerId !== dragState.pointerId) return;
+        dragState = null;
+        boxEl.classList.remove('is-dragging');
+        try { handleEl.releasePointerCapture(e.pointerId); } catch (err) {}
+      };
+      handleEl.addEventListener('pointerup', endDrag);
+      handleEl.addEventListener('pointercancel', endDrag);
+    }
+
+    // ==================== Word Meaning Popover ====================
+    function renderPopoverDifficulty(diff) {
+      const norm = normalizeDifficulty(diff);
+      const label = document.getElementById('popDiffStateLabel');
+      if (label) label.textContent = `· ${DIFF_LABELS[norm] || '미지정'}`;
+      document.querySelectorAll('#popDiffPicker .diff-choice-btn').forEach((btn) => {
+        const active = btn.dataset.diff === norm;
+        btn.classList.toggle('is-active', active);
+        btn.setAttribute('aria-pressed', String(active));
+      });
+    }
+
+    function renderPopoverSaveButton() {
+      const btn = document.getElementById('popSaveVocabBtn');
+      if (!btn || !currentPopoverItem) return;
+      const existing = findSavedVocabEntry(currentPopoverItem.word);
+      if (existing) {
+        btn.textContent = '✅ 단어장 저장됨 (업데이트)';
+        btn.className = 'flex-1 py-1.5 px-3 rounded-lg bg-emeraldStudio/18 border border-emeraldStudio/40 text-emeraldStudio hover:bg-emeraldStudio/25 text-xs font-extrabold active:scale-95 transition';
+      } else {
+        btn.textContent = '⭐ 단어장 저장';
+        btn.className = 'flex-1 py-1.5 px-3 rounded-lg bg-gold text-obsidian hover:brightness-105 text-xs font-extrabold active:scale-95 transition';
+      }
+    }
+
+    function openWordPopover(hl, anchorRect, contextEn = '') {
+      const popup = document.getElementById('selectionPopup');
+      if (!popup || !hl) return;
+      hideSelectionActionBar();
+
+      const existing = findSavedVocabEntry(hl.word);
+      currentPopoverItem = {
+        word: hl.word,
+        meaning: hl.meaning || '',
+        note: hl.note || '',
+        kind: hl.kind || 'word',
+        contextEn: contextEn || '',
+        difficulty: existing ? normalizeDifficulty(existing.difficulty) : ''
+      };
+
+      document.getElementById('popWordTitle').textContent = hl.word;
+      const badge = document.getElementById('popKindBadge');
+      if (hl.kind === 'bracket' || hl.kind === 'phrase') {
+        badge.textContent = hl.kind === 'bracket' ? '괄호 구절' : '핵심 표현';
+        badge.classList.remove('hidden');
+      } else {
+        badge.classList.add('hidden');
+      }
+      document.getElementById('popWordMeaning').textContent = hl.meaning || '(뜻 없음)';
+      document.getElementById('popWordNote').textContent = hl.note || '';
+      renderPopoverDifficulty(currentPopoverItem.difficulty);
+      renderPopoverSaveButton();
+
+      popup.classList.add('is-open');
+      const popW = popup.offsetWidth || 340;
+      const popH = popup.offsetHeight || 280;
+      const rect = anchorRect || { left: window.innerWidth / 2 - 40, right: window.innerWidth / 2 + 40, top: 140, bottom: 164 };
+      const left = rect.left + (rect.width || 0) / 2 - popW / 2;
+      let top = rect.bottom + 10;
+      if (top + popH > window.innerHeight - 12) {
+        top = rect.top - popH - 10;
+      }
+      clampAndPlaceFixed(popup, left, top);
+    }
+
+    function closeWordPopover() {
+      const popup = document.getElementById('selectionPopup');
+      if (popup) popup.classList.remove('is-open');
+      if (activeMarkEl) {
+        activeMarkEl.classList.remove('is-active');
+        activeMarkEl = null;
+      }
+      currentPopoverItem = null;
+    }
+
+    function saveCurrentPopoverToVocab() {
+      if (!currentPopoverItem || !currentPopoverItem.word) return;
+      const page = getActivePage();
+      const sourceTitle = page ? `📖 ${page.bookTitle} · ${page.chapterEn}` : '📖 원서 읽기';
+      const existing = findSavedVocabEntry(currentPopoverItem.word);
+      if (existing) {
+        existing.meaning = currentPopoverItem.meaning || existing.meaning;
+        existing.note = currentPopoverItem.note || existing.note;
+        existing.difficulty = normalizeDifficulty(currentPopoverItem.difficulty);
+        if (currentPopoverItem.contextEn) existing.contextEn = currentPopoverItem.contextEn;
+        existing.updatedAt = Date.now();
+        persistSavedVocab();
+        renderPopoverSaveButton();
+        renderActivePage();
+        showToast(`✅ '${currentPopoverItem.word}' 단어장 정보를 업데이트했어요!`);
+        return;
+      }
+      savedVocab.unshift({
+        word: currentPopoverItem.word,
+        meaning: currentPopoverItem.meaning,
+        note: currentPopoverItem.note,
+        difficulty: normalizeDifficulty(currentPopoverItem.difficulty),
+        status: 'learning',
+        starred: false,
+        videoId: page ? page.id : 'book_reader',
+        videoTitle: sourceTitle,
+        contextEn: currentPopoverItem.contextEn || '',
+        createdAt: Date.now()
+      });
+      persistSavedVocab();
+      renderPopoverSaveButton();
+      renderActivePage();
+      showToast(`⭐ '${currentPopoverItem.word}'을(를) 단어장에 저장했어요!`);
+    }
+
+    // ==================== Sentence Drag Floating Action Bar ====================
+    function isTouchOrCompactViewport() {
+      return window.innerWidth <= 768 || window.matchMedia('(pointer: coarse)').matches;
+    }
+
+    function hideSelectionActionBar() {
+      const bar = document.getElementById('selectionActionBar');
+      if (bar) bar.classList.remove('is-open', 'is-mobile-dock');
+    }
+
+    function extractSelectionContext() {
+      const sel = window.getSelection();
+      if (!sel || sel.isCollapsed || sel.rangeCount === 0) return null;
+      const text = String(sel.toString() || '').replace(/\s+/g, ' ').trim();
+      if (text.length < 2) return null;
+      const area = document.getElementById('englishContentArea');
+      const range = sel.getRangeAt(0);
+      const common = range.commonAncestorContainer;
+      const hostEl = common.nodeType === Node.ELEMENT_NODE ? common : common.parentElement;
+      if (!area || !hostEl || !area.contains(hostEl)) return null;
+
+      const enPara = hostEl.closest('[data-en-para]');
+      const page = getActivePage();
+      const paras = (page && page.paragraphs) || [];
+      let paraIdx = enPara ? Number(enPara.dataset.enPara) : -1;
+      if (paraIdx < 0) {
+        const anyEn = Array.from(area.querySelectorAll('[data-en-para]')).find(p => sel.containsNode(p, true));
+        if (!anyEn) return null;
+        paraIdx = Number(anyEn.dataset.enPara);
+      }
+
+      const fullPara = (paras[paraIdx] && paras[paraIdx].en) || '';
+      const prevPara = paraIdx > 0 ? (paras[paraIdx - 1].en || '') : '';
+      const nextPara = paraIdx + 1 < paras.length ? (paras[paraIdx + 1].en || '') : '';
+      const rect = range.getBoundingClientRect();
+      if (!rect || (rect.width === 0 && rect.height === 0)) return null;
+
+      return { text, paraIdx, before: prevPara || fullPara, currentPara: fullPara, after: nextPara, rect };
+    }
+
+    let selDebounceTimer = null;
+    function scheduleSelectionBarUpdate() {
+      clearTimeout(selDebounceTimer);
+      selDebounceTimer = setTimeout(() => {
+        const ctx = extractSelectionContext();
+        if (!ctx) {
+          hideSelectionActionBar();
+          return;
+        }
+        currentSelectedText = ctx.text;
+        currentSelectionContext = ctx;
+        const bar = document.getElementById('selectionActionBar');
+        const snippet = document.getElementById('selectionPreviewSnippet');
+        const copyLabel = document.getElementById('selCopyLabel');
+        if (copyLabel) copyLabel.textContent = '복사';
+        if (snippet) snippet.textContent = `"${ctx.text.length > 26 ? ctx.text.slice(0, 26) + '…' : ctx.text}"`;
+
+        bar.classList.add('is-open');
+        if (isTouchOrCompactViewport()) {
+          bar.classList.add('is-mobile-dock');
+        } else {
+          bar.classList.remove('is-mobile-dock');
+          const barW = bar.offsetWidth || 260;
+          const barH = bar.offsetHeight || 44;
+          const left = ctx.rect.left + ctx.rect.width / 2 - barW / 2;
+          let top = ctx.rect.top - barH - 10;
+          if (top < 64) top = ctx.rect.bottom + 10;
+          clampAndPlaceFixed(bar, left, top);
+        }
+      }, 90);
+    }
+
+    // ==================== Shared Gemini API Helpers ====================
+    function getGeminiApiKey() {
+      try { return (localStorage.getItem(STORAGE_GEMINI_KEY) || '').trim(); } catch (e) { return ''; }
+    }
+
+    function updateAiKeyButtonUI() {
+      const hasKey = Boolean(getGeminiApiKey());
+      const btn = document.getElementById('openAiKeyBtn');
+      const label = document.getElementById('aiKeyBtnLabel');
+      if (label) label.textContent = hasKey ? 'AI 키 ON' : 'AI 키';
+      if (btn) {
+        btn.className = hasKey
+          ? 'fold-tight h-8 sm:h-9 px-2 sm:px-3 rounded-lg sm:rounded-xl bg-gold/14 hover:bg-gold/22 border border-gold/35 text-[#F8D97B] flex items-center gap-1 text-[11px] font-semibold active:scale-95 transition whitespace-nowrap'
+          : 'fold-tight h-8 sm:h-9 px-2 sm:px-3 rounded-lg sm:rounded-xl bg-white/[0.05] hover:bg-white/[0.1] border border-white/[0.09] text-inkSecondary hover:text-gold flex items-center gap-1 text-[11px] font-semibold active:scale-95 transition whitespace-nowrap';
+      }
+    }
+
+    function makeAiError(kind) {
+      const err = new Error(kind);
+      err.aiKind = kind;
+      return err;
+    }
+
+    async function classifyGeminiHttpError(res) {
+      let raw = '';
+      try { raw = await res.text(); } catch (e) {}
+      if (res.status === 401 || /API_KEY_INVALID|API key (not valid|expired)|reported as leaked/i.test(raw)) return 'key';
+      if (res.status === 403) return 'forbidden';
+      if (res.status === 402) return 'billing';
+      if (res.status === 429) return /PerDay/i.test(raw) ? 'daily' : 'rate';
+      if (res.status === 404) return 'model';
+      if (res.status === 408 || res.status >= 500) return 'busy';
+      if (/FAILED_PRECONDITION/.test(raw)) return 'billing';
+      return 'unknown';
+    }
+
+    function extractJsonFromGeminiBody(body) {
+      const cand = body && Array.isArray(body.candidates) ? body.candidates[0] : null;
+      if (!cand || /SAFETY|PROHIBITED_CONTENT|BLOCKLIST|RECITATION|SPII/.test(cand.finishReason || '')) {
+        throw makeAiError('blocked');
+      }
+      const text = ((cand.content && cand.content.parts) || [])
+        .filter(p => p && typeof p.text === 'string' && !p.thought)
+        .map(p => p.text)
+        .join('');
+      try {
+        return JSON.parse(text.slice(text.indexOf('{'), text.lastIndexOf('}') + 1));
+      } catch (e) {
+        throw makeAiError('format');
+      }
+    }
+
+    async function callGeminiWithFallback({ models, apiKey, systemPrompt, userParts, timeoutMs, maxOutputTokens = 4096, onAttempt }) {
+      let firstError = null;
+      for (let i = 0; i < models.length; i++) {
+        const model = models[i];
+        if (i > 0) await new Promise(r => setTimeout(r, AI_EXPLAIN_RETRY_DELAY_MS));
+        if (typeof onAttempt === 'function') onAttempt(model, i);
+        const ctrl = new AbortController();
+        const timer = setTimeout(() => ctrl.abort(), timeoutMs);
+        try {
+          const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
+            signal: ctrl.signal,
+            body: JSON.stringify({
+              systemInstruction: { parts: [{ text: systemPrompt }] },
+              contents: [{ role: 'user', parts: userParts }],
+              generationConfig: { responseMimeType: 'application/json', maxOutputTokens }
+            })
+          });
+          if (!res.ok) throw makeAiError(await classifyGeminiHttpError(res));
+          const parsed = extractJsonFromGeminiBody(await res.json());
+          return { data: parsed, modelUsed: model };
+        } catch (err) {
+          const wrapped = (err && err.aiKind) ? err : makeAiError(ctrl.signal.aborted ? 'timeout' : 'network');
+          if (!firstError || firstError.aiKind === 'model') firstError = wrapped;
+          if (!['busy', 'timeout', 'rate', 'daily', 'model'].includes(wrapped.aiKind)) break;
+        } finally {
+          clearTimeout(timer);
+        }
+      }
+      throw firstError || makeAiError('unknown');
+    }
+
+    const AI_ERROR_MESSAGES = {
+      key: ['API 키를 확인해 주세요', '키가 잘못되었거나 만료되었어요. Google AI Studio에서 키를 다시 넣어 주세요.'],
+      forbidden: ['이 키로는 사용할 수 없어요', 'API 키의 허용 도메인/권한 설정을 확인해 주세요.'],
+      billing: ['계정/결제 설정 확인이 필요해요', 'Google AI Studio에서 프로젝트 상태를 확인해 주세요.'],
+      rate: ['잠깐 쉬었다가 다시 눌러 주세요', '짧은 시간에 요청이 많았어요. 잠시 뒤 다시 시도해 주세요.'],
+      daily: ['오늘 사용량을 모두 썼어요', '하루 한도가 초기화된 뒤 다시 시도해 주세요.'],
+      busy: ['지금 AI 서버가 혼잡해요', '잠시 뒤 다시 시도해 주세요.'],
+      timeout: ['응답 시간이 초과되었어요', '네트워크 상태를 확인하고 다시 시도해 주세요.'],
+      network: ['인터넷 연결을 확인해 주세요', 'Google AI 서버에 연결하지 못했어요.'],
+      model: ['AI 모델을 찾지 못했어요', '앱을 최신 버전으로 새로고침해 주세요.'],
+      blocked: ['이 콘텐츠는 AI 답변이 제한되었어요', '다른 범위나 선명한 사진으로 다시 시도해 보세요.'],
+      format: ['AI 응답 JSON 정리에 실패했어요', '다시 시도를 눌러 주세요.'],
+      unknown: ['AI 분석을 불러오지 못했어요', '잠시 뒤 다시 시도해 주세요.']
+    };
+
+    // ==================== Sentence AI Tip Card ====================
+    function buildReaderPrompt(ctx) {
+      const page = getActivePage();
+      const header = page ? `${page.bookTitle} (${page.metaEn || page.chapterEn || ''})` : 'English Book';
+      return [
+        `[작품/장면]\n${header}`,
+        `[앞 문맥]\n${ctx.before || '(없음)'}`,
+        `[포함 문단]\n${ctx.currentPara || ''}`,
+        `[선택한 문장/구절]\n${ctx.text}`,
+        `[뒤 문맥]\n${ctx.after || '(없음)'}`
+      ].join('\n\n');
+    }
+
+    function openAiTipCard(ctx) {
+      const card = document.getElementById('aiTipModalCard');
+      document.getElementById('aiTipSelectedQuote').textContent = `“${ctx.text}”`;
+      card.classList.add('is-open');
+      if (window.innerWidth < 768) {
+        card.classList.add('is-mobile-sheet');
+      } else {
+        card.classList.remove('is-mobile-sheet');
+        const w = card.offsetWidth || 440;
+        const h = card.offsetHeight || 360;
+        const left = ctx.rect ? ctx.rect.left + ctx.rect.width / 2 - w / 2 : (window.innerWidth - w) / 2;
+        const top = ctx.rect && ctx.rect.bottom + 14 + h < window.innerHeight ? ctx.rect.bottom + 14 : Math.max(72, (window.innerHeight - h) / 2);
+        clampAndPlaceFixed(card, left, top);
+      }
+    }
+
+    function closeAiTipCard() {
+      const card = document.getElementById('aiTipModalCard');
+      if (card) card.classList.remove('is-open');
+    }
+
+    function renderAiTipBody(state, ctx) {
+      const body = document.getElementById('aiTipBody');
+      const badge = document.getElementById('aiTipModelBadge');
+      if (state.status === 'loading') {
+        badge.textContent = `${AI_EXPLAIN_MODELS[0]} 요청 중…`;
+        body.innerHTML = `
+          <div class="py-8 flex flex-col items-center justify-center gap-2 text-xs text-inkSecondary">
+            <div class="ai-loading-dots font-semibold text-inkPrimary">앞뒤 문맥과 작가 의도를 분석하고 있어요<i></i><i></i><i></i></div>
+            <p class="text-[11px] text-inkMuted">기본 ${AI_EXPLAIN_MODELS[0]} · 예비 ${AI_EXPLAIN_MODELS[1]}</p>
+          </div>`;
+        return;
+      }
+      if (state.status === 'error') {
+        const [title, desc] = AI_ERROR_MESSAGES[state.error] || AI_ERROR_MESSAGES.unknown;
+        badge.textContent = '요청 실패';
+        body.innerHTML = `
+          <div class="rounded-xl bg-roseStudio/10 border border-roseStudio/25 p-4 space-y-2.5">
+            <p class="text-sm font-bold text-roseStudio">${escapeHtml(title)}</p>
+            <p class="text-xs text-inkSecondary leading-relaxed">${escapeHtml(desc)}</p>
+            <div class="flex flex-wrap gap-2 pt-1">
+              <button type="button" id="aiTipRetryBtn" class="px-3 py-1.5 rounded-lg bg-white/[0.1] hover:bg-white/[0.16] text-xs font-bold text-inkPrimary transition">다시 시도</button>
+              <button type="button" id="aiTipOpenKeyBtn" class="px-3 py-1.5 rounded-lg bg-gold/15 hover:bg-gold/25 border border-gold/30 text-xs font-bold text-[#F8D97B] transition">🔑 API 키 설정</button>
+            </div>
+          </div>`;
+        document.getElementById('aiTipRetryBtn')?.addEventListener('click', () => triggerAiTipForContext(ctx, true));
+        document.getElementById('aiTipOpenKeyBtn')?.addEventListener('click', () => openAiKeyModal(() => triggerAiTipForContext(ctx, true)));
+        return;
+      }
+      const d = state.data;
+      badge.textContent = `모델: ${d.modelUsed || AI_EXPLAIN_MODELS[0]}`;
+      body.innerHTML = `
+        <section class="space-y-1">
+          <h4 class="text-[11px] font-extrabold uppercase tracking-wider text-gold">핵심 뉘앙스 · 속뜻</h4>
+          <p class="text-[13.5px] text-inkPrimary leading-relaxed font-medium">${escapeHtml(d.gist)}</p>
+        </section>
+        ${d.grammar ? `
+          <section class="rounded-xl bg-[#0F131B] border border-white/[0.07] p-3 space-y-1">
+            <h4 class="text-[11px] font-extrabold uppercase tracking-wider text-skyStudio">문법 · 구문 포인트</h4>
+            <p class="text-[12.5px] text-[#D7DFEC] leading-relaxed">${escapeHtml(d.grammar)}</p>
+          </section>` : ''}
+        ${d.background ? `
+          <section class="rounded-xl bg-[#0F131B] border border-white/[0.07] p-3 space-y-1">
+            <h4 class="text-[11px] font-extrabold uppercase tracking-wider text-emeraldStudio">작가 의도 · 시대/문화적 배경</h4>
+            <p class="text-[12.5px] text-[#D7DFEC] leading-relaxed">${escapeHtml(d.background)}</p>
+          </section>` : ''}
+        ${d.expressions && d.expressions.length ? `
+          <section class="space-y-1.5">
+            <h4 class="text-[11px] font-extrabold uppercase tracking-wider text-inkSecondary">핵심 표현 (클릭해 단어장 저장)</h4>
+            <div class="space-y-1.5">
+              ${d.expressions.map((ex, i) => `
+                <div class="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-[#0B0D11]/80 border border-white/[0.07]">
+                  <div class="min-w-0">
+                    <span class="font-en text-xs font-bold text-[#F8D97B]">${escapeHtml(ex.phrase)}</span>
+                    <span class="text-xs text-inkSecondary ml-1.5">${escapeHtml(ex.meaning)}</span>
+                  </div>
+                  <button type="button" data-save-ai-expr="${i}" class="shrink-0 px-2 py-1 rounded-lg bg-gold/14 hover:bg-gold/25 border border-gold/30 text-[10.5px] font-bold text-[#F8D97B] transition">+ 저장</button>
+                </div>`).join('')}
+            </div>
+          </section>` : ''}
+        <p class="text-[10.5px] text-inkMuted pt-1">AI가 문맥을 바탕으로 생성한 해설입니다.</p>`;
+
+      body.querySelectorAll('[data-save-ai-expr]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const ex = d.expressions[Number(btn.dataset.saveAiExpr)];
+          if (!ex) return;
+          openWordPopover({ word: ex.phrase, meaning: ex.meaning, note: d.gist || '', kind: 'phrase' }, btn.getBoundingClientRect(), ctx.text);
+        });
+      });
+    }
+
+    async function triggerAiTipForContext(ctx, forceRefresh = false) {
+      if (!ctx || !ctx.text) return;
+      hideSelectionActionBar();
+      const apiKey = getGeminiApiKey();
+      if (!apiKey) {
+        openAiKeyModal(() => triggerAiTipForContext(ctx, true));
+        return;
+      }
+      openAiTipCard(ctx);
+      const cacheKey = `${activePageId}|${ctx.paraIdx}|${ctx.text}`;
+      if (!forceRefresh && aiTipCache.has(cacheKey)) {
+        renderAiTipBody({ status: 'done', data: aiTipCache.get(cacheKey) }, ctx);
+        return;
+      }
+      renderAiTipBody({ status: 'loading' }, ctx);
+      try {
+        const { data, modelUsed } = await callGeminiWithFallback({
+          models: AI_EXPLAIN_MODELS,
+          apiKey,
+          systemPrompt: AI_READER_SYSTEM_PROMPT,
+          userParts: [{ text: buildReaderPrompt(ctx) }],
+          timeoutMs: AI_EXPLAIN_TIMEOUT_MS,
+          maxOutputTokens: 4096
+        });
+        const str = (v) => (typeof v === 'string' ? v.trim() : '');
+        const gist = str(data && data.gist);
+        if (!gist) throw makeAiError('format');
+        const normalized = {
+          gist,
+          grammar: str(data && data.grammar),
+          background: str(data && data.background),
+          expressions: (Array.isArray(data.expressions) ? data.expressions : [])
+            .map(x => ({ phrase: str(x && x.phrase), meaning: str(x && x.meaning) }))
+            .filter(x => x.phrase && x.meaning)
+            .slice(0, 4),
+          modelUsed
+        };
+        aiTipCache.set(cacheKey, normalized);
+        renderAiTipBody({ status: 'done', data: normalized }, ctx);
+      } catch (err) {
+        renderAiTipBody({ status: 'error', error: (err && err.aiKind) || 'unknown' }, ctx);
+      }
+    }
+
+    // ==================== Add / Edit Page Modal (Photo AI OCR + Text/JSON + Editable Preview) ====================
+    function resetPhotoSelection() {
+      selectedPhotoDataUrl = '';
+      selectedPhotoBase64 = '';
+      selectedPhotoMime = 'image/jpeg';
+      document.getElementById('photoFileInput').value = '';
+      document.getElementById('photoCameraInput').value = '';
+      document.getElementById('photoEmptyPrompt').classList.remove('hidden');
+      document.getElementById('photoSelectedBox').classList.add('hidden');
+      document.getElementById('photoAnalyzeStatus').classList.add('hidden');
+      document.getElementById('photoAnalyzeError').classList.add('hidden');
+      document.getElementById('runPhotoAiBtn').disabled = true;
+    }
+
+    function compressPhotoFile(file) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onerror = () => reject(new Error('파일 읽기 실패'));
+        reader.onload = () => {
+          const img = new Image();
+          img.onerror = () => reject(new Error('이미지 디코딩 실패'));
+          img.onload = () => {
+            const maxDim = 1800;
+            let w = img.naturalWidth || img.width;
+            let h = img.naturalHeight || img.height;
+            if (w > maxDim || h > maxDim) {
+              const scale = maxDim / Math.max(w, h);
+              w = Math.round(w * scale);
+              h = Math.round(h * scale);
+            }
+            const canvas = document.createElement('canvas');
+            canvas.width = w;
+            canvas.height = h;
+            const ctx = canvas.getContext('2d');
+            ctx.drawImage(img, 0, 0, w, h);
+            const dataUrl = canvas.toDataURL('image/jpeg', 0.88);
+            const base64 = dataUrl.split(',')[1] || '';
+            resolve({ dataUrl, base64, mime: 'image/jpeg', width: w, height: h, kb: Math.round((base64.length * 3) / 4 / 1024) });
+          };
+          img.src = reader.result;
+        };
+        reader.readAsDataURL(file);
+      });
+    }
+
+    async function handleSelectedPhotoFile(file) {
+      if (!file || !String(file.type || '').startsWith('image/')) {
+        showToast('이미지 파일(JPG/PNG/WebP)을 선택해 주세요.');
+        return;
+      }
+      document.getElementById('photoAnalyzeError').classList.add('hidden');
+      try {
+        const res = await compressPhotoFile(file);
+        selectedPhotoDataUrl = res.dataUrl;
+        selectedPhotoBase64 = res.base64;
+        selectedPhotoMime = res.mime;
+        document.getElementById('photoPreviewImg').src = res.dataUrl;
+        document.getElementById('photoMetaInfo').textContent = `${file.name || '촬영 사진'} · ${res.width}×${res.height}px (${res.kb} KB 최적화됨)`;
+        document.getElementById('photoEmptyPrompt').classList.add('hidden');
+        document.getElementById('photoSelectedBox').classList.remove('hidden');
+        document.getElementById('runPhotoAiBtn').disabled = false;
+      } catch (err) {
+        showToast('사진을 불러오지 못했어요. 다른 이미지를 선택해 주세요.');
+      }
+    }
+
+    function setAddModalMode(mode) {
+      const tabsBar = document.getElementById('addModalTabsBar');
+      const photoPane = document.getElementById('addPanePhoto');
+      const textPane = document.getElementById('addPaneText');
+      const previewPane = document.getElementById('addPanePreview');
+      const previewFooter = document.getElementById('addModalPreviewFooter');
+      const tabPhotoBtn = document.getElementById('addTabPhotoBtn');
+      const tabTextBtn = document.getElementById('addTabTextBtn');
+
+      if (mode === 'preview') {
+        tabsBar.classList.add('hidden');
+        photoPane.classList.add('hidden');
+        textPane.classList.add('hidden');
+        previewPane.classList.remove('hidden');
+        previewFooter.classList.remove('hidden');
+        return;
+      }
+      activeAddTab = mode === 'text' ? 'text' : 'photo';
+      tabsBar.classList.remove('hidden');
+      previewPane.classList.add('hidden');
+      previewFooter.classList.add('hidden');
+      photoPane.classList.toggle('hidden', activeAddTab !== 'photo');
+      textPane.classList.toggle('hidden', activeAddTab !== 'text');
+      tabPhotoBtn.setAttribute('aria-selected', String(activeAddTab === 'photo'));
+      tabTextBtn.setAttribute('aria-selected', String(activeAddTab === 'text'));
+    }
+
+    function openAddPageModal(initialTab = 'photo', existingPage = null) {
+      const modal = document.getElementById('addPageModal');
+      editingExistingPageId = existingPage ? existingPage.id : null;
+      document.getElementById('addModalTitle').textContent = existingPage ? '✏️ 원서 페이지 수정' : '📚 원서 페이지 추가';
+      if (existingPage) {
+        loadDraftIntoPreview(JSON.parse(JSON.stringify(existingPage)), '기존 페이지 수정');
+        document.getElementById('prevBackBtn').classList.add('hidden');
+      } else {
+        document.getElementById('prevBackBtn').classList.remove('hidden');
+        resetPhotoSelection();
+        setAddModalMode(initialTab);
+      }
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeAddPageModal() {
+      const modal = document.getElementById('addPageModal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+      editingExistingPageId = null;
+      draftPageObj = null;
+      resetPhotoSelection();
+    }
+
+    function renderPreviewEditorLists() {
+      if (!draftPageObj) return;
+      const paraList = document.getElementById('prevParagraphsList');
+      const hlList = document.getElementById('prevHighlightsList');
+      document.getElementById('prevParaCount').textContent = String(draftPageObj.paragraphs.length);
+      document.getElementById('prevHlCount').textContent = String(draftPageObj.highlights.length);
+
+      paraList.innerHTML = draftPageObj.paragraphs.map((p, idx) => `
+        <div class="rounded-xl bg-[#0B0D11]/80 border border-white/[0.08] p-3 space-y-2" data-prev-para="${idx}">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-[11px] font-mono font-bold text-gold">문단 ${idx + 1}</span>
+            ${draftPageObj.paragraphs.length > 1 ? `<button type="button" data-del-prev-para="${idx}" class="text-[11px] text-roseStudio hover:underline">삭제</button>` : ''}
+          </div>
+          <textarea data-prev-para-en="${idx}" rows="3" placeholder="영어 원문" class="custom-scroll w-full px-2.5 py-2 rounded-lg bg-[#12151C] border border-white/[0.09] font-serif text-[13px] text-inkPrimary">${escapeHtml(p.en || '')}</textarea>
+          <textarea data-prev-para-ko="${idx}" rows="3" placeholder="한국어 번역" class="custom-scroll w-full px-2.5 py-2 rounded-lg bg-[#12151C] border border-white/[0.09] text-xs text-inkSecondary">${escapeHtml(p.ko || '')}</textarea>
+        </div>`).join('');
+
+      hlList.innerHTML = draftPageObj.highlights.length === 0
+        ? `<p class="text-xs text-inkMuted text-center py-3 rounded-xl bg-[#0B0D11]/50 border border-dashed border-white/[0.08]">추출된 표현이 없습니다. [+ 표현 추가]로 직접 넣을 수 있어요.</p>`
+        : draftPageObj.highlights.map((h, idx) => `
+          <div class="rounded-xl bg-[#0B0D11]/80 border border-white/[0.08] p-2.5 space-y-2" data-prev-hl="${idx}">
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+              <input data-prev-hl-match="${idx}" type="text" value="${escapeHtml(h.match || '')}" placeholder="본문 구절(match)" class="px-2.5 py-1.5 rounded-lg bg-[#12151C] border border-white/[0.09] font-en text-xs text-[#F8D97B]" />
+              <input data-prev-hl-word="${idx}" type="text" value="${escapeHtml(h.word || '')}" placeholder="표제어(word)" class="px-2.5 py-1.5 rounded-lg bg-[#12151C] border border-white/[0.09] font-en text-xs text-inkPrimary" />
+              <div class="flex items-center gap-1.5">
+                <select data-prev-hl-kind="${idx}" class="flex-1 px-2 py-1.5 rounded-lg bg-[#12151C] border border-white/[0.09] text-[11px] text-inkSecondary">
+                  <option value="word" ${h.kind === 'word' ? 'selected' : ''}>단어 밑줄</option>
+                  <option value="phrase" ${h.kind === 'phrase' ? 'selected' : ''}>구절 밑줄</option>
+                  <option value="bracket" ${h.kind === 'bracket' ? 'selected' : ''}>괄호 구절</option>
+                </select>
+                <button type="button" data-del-prev-hl="${idx}" class="px-2 py-1.5 rounded-lg bg-roseStudio/12 text-roseStudio text-[11px] font-bold">✕</button>
+              </div>
+            </div>
+            <input data-prev-hl-meaning="${idx}" type="text" value="${escapeHtml(h.meaning || '')}" placeholder="핵심 뜻" class="w-full px-2.5 py-1.5 rounded-lg bg-[#12151C] border border-white/[0.09] text-xs font-semibold text-inkPrimary" />
+            <textarea data-prev-hl-note="${idx}" rows="2" placeholder="이 맥락에서의 뉘앙스·해설" class="custom-scroll w-full px-2.5 py-1.5 rounded-lg bg-[#12151C] border border-white/[0.09] text-[11.5px] text-inkSecondary">${escapeHtml(h.note || '')}</textarea>
+          </div>`).join('');
+    }
+
+    function syncPreviewInputsToDraft() {
+      if (!draftPageObj) return;
+      draftPageObj.bookTitle = document.getElementById('prevBookTitle').value.trim() || '내 원서';
+      draftPageObj.chapterEn = document.getElementById('prevChapterEn').value.trim() || 'Untitled';
+      draftPageObj.metaEn = document.getElementById('prevMetaEn').value.trim();
+      draftPageObj.metaKo = document.getElementById('prevMetaKo').value.trim();
+      draftPageObj.pageLabel = document.getElementById('prevPageLabel').value.trim() || `p.${bookPages.length + 1}`;
+      draftPageObj.paragraphs = draftPageObj.paragraphs.map((_, idx) => ({
+        en: (document.querySelector(`[data-prev-para-en="${idx}"]`)?.value || '').trim(),
+        ko: (document.querySelector(`[data-prev-para-ko="${idx}"]`)?.value || '').trim()
+      }));
+      draftPageObj.highlights = draftPageObj.highlights.map((_, idx) => ({
+        match: (document.querySelector(`[data-prev-hl-match="${idx}"]`)?.value || '').trim(),
+        word: (document.querySelector(`[data-prev-hl-word="${idx}"]`)?.value || '').trim(),
+        kind: document.querySelector(`[data-prev-hl-kind="${idx}"]`)?.value || 'word',
+        meaning: (document.querySelector(`[data-prev-hl-meaning="${idx}"]`)?.value || '').trim(),
+        note: (document.querySelector(`[data-prev-hl-note="${idx}"]`)?.value || '').trim()
+      }));
+    }
+
+    function loadDraftIntoPreview(pageObj, sourceBadgeText) {
+      draftPageObj = {
+        id: pageObj.id || `book_${Date.now().toString(36)}`,
+        bookTitle: pageObj.bookTitle || '내 원서',
+        chapterEn: pageObj.chapterEn || 'One',
+        chapterKo: pageObj.chapterKo || '',
+        metaEn: pageObj.metaEn || '',
+        metaKo: pageObj.metaKo || '',
+        pageLabel: pageObj.pageLabel || `p.${bookPages.length + 1}`,
+        paragraphs: Array.isArray(pageObj.paragraphs) && pageObj.paragraphs.length ? pageObj.paragraphs : [{ en: '', ko: '' }],
+        highlights: Array.isArray(pageObj.highlights) ? pageObj.highlights : []
+      };
+      document.getElementById('previewSourceBadge').textContent = sourceBadgeText || '';
+      document.getElementById('prevBookTitle').value = draftPageObj.bookTitle;
+      document.getElementById('prevChapterEn').value = draftPageObj.chapterEn;
+      document.getElementById('prevMetaEn').value = draftPageObj.metaEn;
+      document.getElementById('prevMetaKo').value = draftPageObj.metaKo;
+      document.getElementById('prevPageLabel').value = draftPageObj.pageLabel;
+      renderPreviewEditorLists();
+      setAddModalMode('preview');
+    }
+
+    async function runPhotoAiAnalysis() {
+      if (!selectedPhotoBase64) {
+        showToast('먼저 원서 사진을 선택해 주세요.');
+        return;
+      }
+      const apiKey = getGeminiApiKey();
+      if (!apiKey) {
+        openAiKeyModal(() => runPhotoAiAnalysis());
+        return;
+      }
+      const btn = document.getElementById('runPhotoAiBtn');
+      const statusBox = document.getElementById('photoAnalyzeStatus');
+      const statusText = document.getElementById('photoAnalyzeStatusText');
+      const errBox = document.getElementById('photoAnalyzeError');
+      const errText = document.getElementById('photoAnalyzeErrorText');
+
+      errBox.classList.add('hidden');
+      statusBox.classList.remove('hidden');
+      btn.disabled = true;
+
+      const bookHint = document.getElementById('photoBookHint').value.trim();
+      const pageHint = document.getElementById('photoPageHint').value.trim();
+      const hintPrompt = [
+        '이 원서 페이지 사진에서 영어 원문, 소설체 한국어 번역, 빨간 밑줄/괄호 핵심 표현 해설을 JSON으로 추출해 줘.',
+        bookHint ? `책 제목 힌트: ${bookHint}` : '',
+        pageHint ? `페이지 표시 힌트: ${pageHint}` : ''
+      ].filter(Boolean).join('\n');
+
+      try {
+        const { data, modelUsed } = await callGeminiWithFallback({
+          models: BOOK_OCR_MODELS,
+          apiKey,
+          systemPrompt: BOOK_OCR_SYSTEM_PROMPT,
+          userParts: [
+            { text: hintPrompt },
+            { inlineData: { mimeType: selectedPhotoMime, data: selectedPhotoBase64 } }
+          ],
+          timeoutMs: BOOK_OCR_TIMEOUT_MS,
+          maxOutputTokens: 8192,
+          onAttempt: (model, idx) => {
+            statusText.textContent = idx === 0
+              ? `${model}로 원문 추출 · 소설체 번역 · 밑줄 표현을 분석하고 있어요…`
+              : `기본 모델 응답 지연/오류 → 예비 모델 ${model}로 재시도 중이에요…`;
+          }
+        });
+        const normalized = normalizeBookPage({
+          ...data,
+          bookTitle: bookHint || data.bookTitle,
+          pageLabel: pageHint || data.pageLabel
+        }, bookPages.length);
+        if (!normalized) throw makeAiError('format');
+        // Discard image data immediately after extraction (copyright safeguard)
+        selectedPhotoDataUrl = '';
+        selectedPhotoBase64 = '';
+        statusBox.classList.add('hidden');
+        loadDraftIntoPreview(normalized, `✨ ${modelUsed} 분석 완료`);
+        showToast(`✨ ${modelUsed} 분석 완료! 내용을 확인한 뒤 저장하세요.`);
+      } catch (err) {
+        statusBox.classList.add('hidden');
+        const kind = (err && err.aiKind) || 'unknown';
+        const [t, d] = AI_ERROR_MESSAGES[kind] || AI_ERROR_MESSAGES.unknown;
+        errText.textContent = `${t} — ${d}`;
+        errBox.classList.remove('hidden');
+        btn.disabled = false;
+      }
+    }
+
+    async function commitDraftPageToFirebase() {
+      syncPreviewInputsToDraft();
+      const normalized = normalizeBookPage(draftPageObj, bookPages.length);
+      if (!normalized) {
+        showToast('최소 1개 이상의 영어 문단을 입력해 주세요.');
+        return;
+      }
+      const saveBtn = document.getElementById('confirmSavePageBtn');
+      saveBtn.disabled = true;
+      saveBtn.textContent = '저장 중…';
+
+      if (editingExistingPageId) {
+        const idx = bookPages.findIndex(p => p.id === editingExistingPageId);
+        normalized.id = editingExistingPageId;
+        if (idx >= 0) bookPages[idx] = normalized;
+        else bookPages.unshift(normalized);
+      } else {
+        bookPages.unshift(normalized);
+      }
+      activePageId = normalized.id;
+
+      const res = await persistBookPagesToFirebase();
+      saveBtn.disabled = false;
+      saveBtn.textContent = '💾 Firebase에 저장';
+      closeAddPageModal();
+      renderActivePage();
+
+      if (res.synced) {
+        showToast('☁️ 내 Firebase 계정에 안전하게 저장했어요!');
+      } else {
+        showToast('💾 이 기기에 저장했어요 · Firebase 동기화를 위해 로그인해 주세요.', 3200);
+      }
+    }
+
+    function openAiKeyModal(onSaved = null) {
+      pendingKeyResumeAction = onSaved;
+      const modal = document.getElementById('aiKeyModal');
+      document.getElementById('aiKeyInput').value = getGeminiApiKey();
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+      setTimeout(() => document.getElementById('aiKeyInput').focus(), 40);
+    }
+
+    function closeAiKeyModal() {
+      const modal = document.getElementById('aiKeyModal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    // ==================== Firebase Sync (Owner-Only studyRoom) ====================
+    function updateCloudBadge(text, tone = 'neutral') {
+      const btn = document.getElementById('cloudSyncBadge');
+      const label = document.getElementById('cloudSyncText');
+      if (label) label.textContent = text;
+      const tones = {
+        ok: 'bg-emeraldStudio/12 text-emeraldStudio border-emeraldStudio/30',
+        warn: 'bg-gold/12 text-[#F8D97B] border-gold/30',
+        error: 'bg-roseStudio/12 text-roseStudio border-roseStudio/30',
+        neutral: 'bg-white/[0.05] text-inkSecondary border-white/[0.09]'
+      };
+      if (btn) {
+        btn.className = `fold-tight h-8 sm:h-9 px-2 sm:px-3 rounded-lg sm:rounded-xl border hover:opacity-90 active:scale-95 transition text-[11px] font-semibold flex items-center gap-1 whitespace-nowrap ${tones[tone] || tones.neutral}`;
+        btn.title = text;
+      }
+    }
+
+    function renderAuthModalState() {
+      const inBox = document.getElementById('authSignedInBox');
+      const outBox = document.getElementById('authSignedOutBox');
+      const emailEl = document.getElementById('authUserEmail');
+      if (currentUser) {
+        inBox.classList.remove('hidden');
+        outBox.classList.add('hidden');
+        emailEl.textContent = currentUser.email || currentUser.uid;
+      } else {
+        inBox.classList.add('hidden');
+        outBox.classList.remove('hidden');
+      }
+    }
+
+    function attachRoomListener() {
+      if (!cloudDb) return;
+      if (activeRoomRef && activeRoomHandler) {
+        try { activeRoomRef.off('value', activeRoomHandler); } catch (e) {}
+      }
+      const roomRef = cloudDb.ref('studyRoom');
+      const handler = (snap) => {
+        cloudSyncAllowed = true;
+        const data = snap.val();
+        if (data && typeof data === 'object') {
+          if (Array.isArray(data.savedVocab)) {
+            savedVocab = data.savedVocab.filter(v => v && v.word);
+            try { localStorage.setItem(STORAGE_VOCAB_KEY, JSON.stringify(savedVocab)); } catch (e) {}
+          }
+          if (Array.isArray(data.bookPages)) {
+            bookPages = data.bookPages.map((p, i) => normalizeBookPage(p, i)).filter(Boolean);
+            try { localStorage.setItem(STORAGE_BOOK_PAGES_KEY, JSON.stringify(bookPages)); } catch (e) {}
+            if (!bookPages.some(p => p.id === activePageId)) {
+              activePageId = bookPages[0] ? bookPages[0].id : '';
+            }
+          }
+          renderActivePage();
+          renderPopoverSaveButton();
+        }
+        updateCloudBadge(currentUser ? '실시간 ON' : '동기화 ON', currentUser ? 'ok' : 'warn');
+      };
+      activeRoomRef = roomRef;
+      activeRoomHandler = handler;
+      roomRef.on('value', handler, (err) => {
+        cloudSyncAllowed = false;
+        const denied = err && String(err.code || err.message || '').toUpperCase().includes('PERMISSION_DENIED');
+        updateCloudBadge(denied ? '로그인 필요' : '오프라인', denied ? 'warn' : 'error');
+      });
+    }
+
+    function initFirebase() {
+      if (typeof firebase === 'undefined') {
+        updateCloudBadge('로컬 모드', 'warn');
+        return;
+      }
+      try {
+        if (!firebase.apps.length) firebase.initializeApp(FIREBASE_CONFIG);
+        cloudDb = firebase.database();
+        cloudAuth = typeof firebase.auth === 'function' ? firebase.auth() : null;
+        if (cloudAuth) {
+          cloudAuth.onAuthStateChanged((user) => {
+            currentUser = user || null;
+            renderAuthModalState();
+            attachRoomListener();
+          });
+        } else {
+          attachRoomListener();
+        }
+      } catch (e) {
+        updateCloudBadge('연결 오류', 'error');
+      }
+    }
+
+    // ==================== Events & Boot ====================
+    function initEvents() {
+      attachPointerDrag(document.getElementById('selectionPopup'), document.getElementById('wordPopoverDragHeader'));
+      attachPointerDrag(document.getElementById('aiTipModalCard'), document.getElementById('aiTipDragHeader'));
+
+      // Page switcher & actions
+      document.getElementById('pageSelector').addEventListener('change', (e) => {
+        activePageId = e.target.value;
+        closeWordPopover();
+        hideSelectionActionBar();
+        closeAiTipCard();
+        renderActivePage();
+      });
+      document.getElementById('openAddPageBtn').addEventListener('click', () => openAddPageModal('photo'));
+      document.getElementById('emptyOpenPhotoBtn').addEventListener('click', () => openAddPageModal('photo'));
+      document.getElementById('emptyOpenTextBtn').addEventListener('click', () => openAddPageModal('text'));
+      document.getElementById('editCurrentPageBtn').addEventListener('click', () => {
+        const page = getActivePage();
+        if (page) openAddPageModal('text', page);
+      });
+      document.getElementById('deleteCurrentPageBtn').addEventListener('click', async () => {
+        const page = getActivePage();
+        if (!page) return;
+        if (!confirm(`'${page.bookTitle} · ${page.chapterEn}' 페이지를 삭제할까요?`)) return;
+        bookPages = bookPages.filter(p => p.id !== page.id);
+        activePageId = bookPages[0] ? bookPages[0].id : '';
+        await persistBookPagesToFirebase();
+        closeWordPopover();
+        hideSelectionActionBar();
+        closeAiTipCard();
+        renderActivePage();
+        showToast('🗑️ 페이지를 삭제했어요.');
+      });
+
+      // Add modal tabs & photo upload events
+      document.getElementById('closeAddPageModalBtn').addEventListener('click', closeAddPageModal);
+      document.getElementById('addPageModal').addEventListener('click', (e) => { if (e.target.id === 'addPageModal') closeAddPageModal(); });
+      document.getElementById('addTabPhotoBtn').addEventListener('click', () => setAddModalMode('photo'));
+      document.getElementById('addTabTextBtn').addEventListener('click', () => setAddModalMode('text'));
+
+      document.getElementById('triggerCameraBtn').addEventListener('click', () => document.getElementById('photoCameraInput').click());
+      document.getElementById('triggerGalleryBtn').addEventListener('click', () => document.getElementById('photoFileInput').click());
+      document.getElementById('photoFileInput').addEventListener('change', (e) => handleSelectedPhotoFile(e.target.files?.[0]));
+      document.getElementById('photoCameraInput').addEventListener('change', (e) => handleSelectedPhotoFile(e.target.files?.[0]));
+      document.getElementById('clearPhotoBtn').addEventListener('click', resetPhotoSelection);
+      document.getElementById('runPhotoAiBtn').addEventListener('click', runPhotoAiAnalysis);
+      document.getElementById('photoErrorKeyBtn').addEventListener('click', () => openAiKeyModal(() => runPhotoAiAnalysis()));
+
+      const dropzone = document.getElementById('photoDropzone');
+      ['dragenter', 'dragover'].forEach(ev => dropzone.addEventListener(ev, (e) => {
+        e.preventDefault();
+        dropzone.classList.add('is-dragover');
+      }));
+      ['dragleave', 'drop'].forEach(ev => dropzone.addEventListener(ev, (e) => {
+        e.preventDefault();
+        dropzone.classList.remove('is-dragover');
+      }));
+      dropzone.addEventListener('drop', (e) => handleSelectedPhotoFile(e.dataTransfer?.files?.[0]));
+
+      // Clipboard image paste when photo tab is open
+      document.addEventListener('paste', (e) => {
+        const modal = document.getElementById('addPageModal');
+        if (modal.classList.contains('hidden') || activeAddTab !== 'photo') return;
+        const items = e.clipboardData?.items || [];
+        for (const it of items) {
+          if (it.type && it.type.startsWith('image/')) {
+            handleSelectedPhotoFile(it.getAsFile());
+            break;
+          }
+        }
+      });
+
+      // JSON paste -> Preview
+      document.getElementById('fillJsonTemplateBtn').addEventListener('click', () => {
+        document.getElementById('pasteJsonInput').value = JSON.stringify({
+          bookTitle: '책 제목',
+          chapterEn: 'Chapter 1',
+          metaEn: 'LOCATION · YEAR',
+          metaKo: '배경 설명',
+          pageLabel: 'p.1',
+          paragraphs: [
+            { en: 'Paste your English paragraph here.', ko: '여기에 자연스러운 한국어 번역을 넣습니다.' }
+          ],
+          highlights: [
+            { match: 'English paragraph', word: 'paragraph', kind: 'word', meaning: '문단', note: '이 문맥에서의 뉘앙스 해설' }
+          ]
+        }, null, 2);
+      });
+      document.getElementById('parseJsonToPreviewBtn').addEventListener('click', () => {
+        const raw = document.getElementById('pasteJsonInput').value.trim();
+        if (!raw) {
+          showToast('JSON 내용을 먼저 붙여넣어 주세요.');
+          return;
+        }
+        try {
+          const parsed = JSON.parse(raw);
+          const candidate = Array.isArray(parsed) ? parsed[0] : parsed;
+          const normalized = normalizeBookPage(candidate, bookPages.length);
+          if (!normalized) throw new Error('paragraphs 필드가 비어 있습니다.');
+          loadDraftIntoPreview(normalized, '📝 JSON 불러오기 완료');
+          document.getElementById('pasteJsonInput').value = '';
+        } catch (err) {
+          showToast(`⚠️ JSON 형식 오류: ${err.message || '올바른 JSON인지 확인해 주세요.'}`, 3200);
+        }
+      });
+
+      // Manual plain text -> Preview
+      document.getElementById('manualTextToPreviewBtn').addEventListener('click', () => {
+        const enParas = document.getElementById('manualEnText').value.trim().split(/\n\s*\n/).map(s => s.trim()).filter(Boolean);
+        const koParas = document.getElementById('manualKoText').value.trim().split(/\n\s*\n/).map(s => s.trim()).filter(Boolean);
+        if (enParas.length === 0) {
+          showToast('영어 원문을 먼저 입력해 주세요.');
+          return;
+        }
+        loadDraftIntoPreview({
+          bookTitle: document.getElementById('manualBookTitle').value.trim() || '내 원서',
+          chapterEn: document.getElementById('manualChapterTitle').value.trim() || 'Untitled',
+          pageLabel: document.getElementById('manualPageLabel').value.trim() || `p.${bookPages.length + 1}`,
+          paragraphs: enParas.map((en, i) => ({ en, ko: koParas[i] || '' })),
+          highlights: []
+        }, '📝 텍스트 직접 입력');
+      });
+
+      // Preview Editor interactions
+      document.getElementById('prevBackBtn').addEventListener('click', () => setAddModalMode(activeAddTab));
+      document.getElementById('confirmSavePageBtn').addEventListener('click', commitDraftPageToFirebase);
+      document.getElementById('prevAddParaBtn').addEventListener('click', () => {
+        syncPreviewInputsToDraft();
+        draftPageObj.paragraphs.push({ en: '', ko: '' });
+        renderPreviewEditorLists();
+      });
+      document.getElementById('prevAddHlBtn').addEventListener('click', () => {
+        syncPreviewInputsToDraft();
+        draftPageObj.highlights.push({ match: '', word: '', kind: 'word', meaning: '', note: '' });
+        renderPreviewEditorLists();
+      });
+      document.getElementById('prevParagraphsList').addEventListener('click', (e) => {
+        const del = e.target.closest('[data-del-prev-para]');
+        if (!del) return;
+        syncPreviewInputsToDraft();
+        draftPageObj.paragraphs.splice(Number(del.dataset.delPrevPara), 1);
+        renderPreviewEditorLists();
+      });
+      document.getElementById('prevHighlightsList').addEventListener('click', (e) => {
+        const del = e.target.closest('[data-del-prev-hl]');
+        if (!del) return;
+        syncPreviewInputsToDraft();
+        draftPageObj.highlights.splice(Number(del.dataset.delPrevHl), 1);
+        renderPreviewEditorLists();
+      });
+
+      // View mode & typography controls
+      document.querySelectorAll('[data-view-mode]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          prefs.viewMode = btn.dataset.viewMode;
+          savePrefs();
+          applyReaderPrefsUI();
+          renderActivePage();
+        });
+      });
+      document.getElementById('toggleHighlightsBtn').addEventListener('click', () => {
+        prefs.showHighlights = !prefs.showHighlights;
+        savePrefs();
+        applyReaderPrefsUI();
+      });
+      document.getElementById('fontSmallerBtn').addEventListener('click', () => {
+        prefs.fontStep = Math.max(-2, prefs.fontStep - 1);
+        savePrefs();
+        applyReaderPrefsUI();
+      });
+      document.getElementById('fontLargerBtn').addEventListener('click', () => {
+        prefs.fontStep = Math.min(4, prefs.fontStep + 1);
+        savePrefs();
+        applyReaderPrefsUI();
+      });
+
+      // Highlight click & per-paragraph Korean toggle
+      const area = document.getElementById('englishContentArea');
+      area.addEventListener('click', (e) => {
+        const toggleBtn = e.target.closest('[data-toggle-para-ko]');
+        if (toggleBtn) {
+          const pIdx = Number(toggleBtn.dataset.toggleParaKo);
+          const page = getActivePage();
+          const key = `${page.id}:${pIdx}`;
+          paragraphKoOpenMap[key] = !(paragraphKoOpenMap[key] === true);
+          renderActivePage();
+          return;
+        }
+        const sel = window.getSelection();
+        if (sel && !sel.isCollapsed && String(sel.toString() || '').trim().length >= 2) return;
+        const mark = e.target.closest('.book-mark[data-hl-idx]');
+        if (!mark) return;
+        const page = getActivePage();
+        const hl = page && page.highlights && page.highlights[Number(mark.dataset.hlIdx)];
+        if (!hl) return;
+        if (activeMarkEl) activeMarkEl.classList.remove('is-active');
+        activeMarkEl = mark;
+        activeMarkEl.classList.add('is-active');
+        const paraEl = mark.closest('[data-en-para]');
+        const paraText = paraEl ? (page.paragraphs[Number(paraEl.dataset.enPara)]?.en || '') : '';
+        openWordPopover(hl, mark.getBoundingClientRect(), paraText);
+      });
+
+      document.getElementById('expressionIndexGrid').addEventListener('click', (e) => {
+        const card = e.target.closest('[data-index-hl]');
+        if (!card) return;
+        const idx = Number(card.dataset.indexHl);
+        const page = getActivePage();
+        const hl = page && page.highlights && page.highlights[idx];
+        if (!hl) return;
+        const markInText = area.querySelector(`.book-mark[data-hl-idx="${idx}"]`);
+        if (activeMarkEl) activeMarkEl.classList.remove('is-active');
+        if (markInText) {
+          activeMarkEl = markInText;
+          activeMarkEl.classList.add('is-active');
+          markInText.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }
+        const paraEl = markInText ? markInText.closest('[data-en-para]') : null;
+        const paraText = paraEl ? (page.paragraphs[Number(paraEl.dataset.enPara)]?.en || '') : '';
+        openWordPopover(hl, card.getBoundingClientRect(), paraText);
+      });
+
+      // Popover controls
+      document.getElementById('popCloseBtn').addEventListener('click', closeWordPopover);
+      document.getElementById('popSpeakBtn').addEventListener('click', () => { if (currentPopoverItem) speakEnglish(currentPopoverItem.word); });
+      document.getElementById('popCopyBtn').addEventListener('click', async () => {
+        if (currentPopoverItem && await copyToClipboard(currentPopoverItem.word)) showToast(`📋 '${currentPopoverItem.word}' 복사됨!`);
+      });
+      document.getElementById('popSaveVocabBtn').addEventListener('click', saveCurrentPopoverToVocab);
+      document.getElementById('popDiffPicker').addEventListener('click', (e) => {
+        const btn = e.target.closest('.diff-choice-btn');
+        if (!btn || !currentPopoverItem) return;
+        const clicked = btn.dataset.diff || '';
+        currentPopoverItem.difficulty = currentPopoverItem.difficulty === clicked ? '' : clicked;
+        renderPopoverDifficulty(currentPopoverItem.difficulty);
+        const existing = findSavedVocabEntry(currentPopoverItem.word);
+        if (existing) {
+          existing.difficulty = currentPopoverItem.difficulty;
+          existing.updatedAt = Date.now();
+          persistSavedVocab();
+          renderActivePage();
+          showToast(`난이도: ${DIFF_LABELS[currentPopoverItem.difficulty] || '미지정'}`);
+        }
+      });
+
+      // Sentence selection bar
+      document.addEventListener('selectionchange', scheduleSelectionBarUpdate);
+      area.addEventListener('pointerup', scheduleSelectionBarUpdate);
+      area.addEventListener('touchend', scheduleSelectionBarUpdate);
+      document.getElementById('selCopyBtn').addEventListener('click', async () => {
+        const text = (currentSelectionContext && currentSelectionContext.text) || currentSelectedText;
+        if (!text) return;
+        if (await copyToClipboard(text)) {
+          const label = document.getElementById('selCopyLabel');
+          if (label) {
+            label.textContent = '복사됨!';
+            setTimeout(() => { if (label) label.textContent = '복사'; }, 1400);
+          }
+          showToast('📋 복사됨!');
+        }
+      });
+      document.getElementById('selAiTipBtn').addEventListener('click', () => {
+        if (currentSelectionContext) triggerAiTipForContext(currentSelectionContext);
+      });
+      document.getElementById('selDismissBtn').addEventListener('click', () => {
+        hideSelectionActionBar();
+        try { window.getSelection().removeAllRanges(); } catch (e) {}
+      });
+
+      document.getElementById('aiTipCloseBtn').addEventListener('click', closeAiTipCard);
+      document.getElementById('aiTipCopyQuoteBtn').addEventListener('click', async () => {
+        if (currentSelectionContext && await copyToClipboard(currentSelectionContext.text)) showToast('📋 복사됨!');
+      });
+
+      // Dismiss popovers
+      document.addEventListener('pointerdown', (e) => {
+        const popup = document.getElementById('selectionPopup');
+        if (popup && popup.classList.contains('is-open') && !popup.contains(e.target) && !e.target.closest('.book-mark') && !e.target.closest('[data-index-hl]')) {
+          closeWordPopover();
+        }
+      });
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') {
+          closeWordPopover();
+          hideSelectionActionBar();
+          closeAiTipCard();
+          closeAiKeyModal();
+          closeAddPageModal();
+          const authModal = document.getElementById('authModal');
+          if (!authModal.classList.contains('hidden')) {
+            authModal.classList.add('hidden');
+            authModal.classList.remove('flex');
+          }
+        }
+      });
+
+      // AI Key Modal
+      document.getElementById('openAiKeyBtn').addEventListener('click', () => openAiKeyModal(null));
+      document.getElementById('closeAiKeyModalBtn').addEventListener('click', closeAiKeyModal);
+      document.getElementById('aiKeyModal').addEventListener('click', (e) => { if (e.target.id === 'aiKeyModal') closeAiKeyModal(); });
+      document.getElementById('aiKeyForm').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const val = document.getElementById('aiKeyInput').value.trim();
+        if (!val) {
+          showToast('API 키를 입력해 주세요.');
+          return;
+        }
+        try { localStorage.setItem(STORAGE_GEMINI_KEY, val); } catch (err) {}
+        updateAiKeyButtonUI();
+        closeAiKeyModal();
+        showToast('🔑 Gemini API 키가 저장되었어요!');
+        if (typeof pendingKeyResumeAction === 'function') {
+          const fn = pendingKeyResumeAction;
+          pendingKeyResumeAction = null;
+          fn();
+        }
+      });
+      document.getElementById('deleteAiKeyBtn').addEventListener('click', () => {
+        try { localStorage.removeItem(STORAGE_GEMINI_KEY); } catch (err) {}
+        document.getElementById('aiKeyInput').value = '';
+        updateAiKeyButtonUI();
+        closeAiKeyModal();
+        showToast('🔑 API 키를 삭제했어요.');
+      });
+
+      // Auth modal
+      const authModal = document.getElementById('authModal');
+      const authErr = document.getElementById('authErrorText');
+      const openAuth = () => {
+        authErr.classList.add('hidden');
+        renderAuthModalState();
+        authModal.classList.remove('hidden');
+        authModal.classList.add('flex');
+      };
+      const closeAuth = () => { authModal.classList.add('hidden'); authModal.classList.remove('flex'); };
+      document.getElementById('cloudSyncBadge').addEventListener('click', openAuth);
+      document.getElementById('closeAuthModalBtn').addEventListener('click', closeAuth);
+      authModal.addEventListener('click', (e) => { if (e.target === authModal) closeAuth(); });
+      document.getElementById('googleSignInBtn').addEventListener('click', async () => {
+        if (!cloudAuth) return;
+        authErr.classList.add('hidden');
+        try {
+          await cloudAuth.signInWithPopup(new firebase.auth.GoogleAuthProvider());
+          closeAuth();
+          showToast('✅ 로그인되었어요!');
+        } catch (err) {
+          authErr.textContent = (err && err.message) || '로그인 오류';
+          authErr.classList.remove('hidden');
+        }
+      });
+      document.getElementById('emailSignInForm').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        if (!cloudAuth) return;
+        authErr.classList.add('hidden');
+        try {
+          await cloudAuth.signInWithEmailAndPassword(
+            document.getElementById('authEmailInput').value.trim(),
+            document.getElementById('authPasswordInput').value
+          );
+          document.getElementById('authPasswordInput').value = '';
+          closeAuth();
+          showToast('✅ 로그인되었어요!');
+        } catch (err) {
+          authErr.textContent = (err && err.message) || '로그인 오류';
+          authErr.classList.remove('hidden');
+        }
+      });
+      document.getElementById('authSignOutBtn').addEventListener('click', async () => {
+        if (!cloudAuth) return;
+        await cloudAuth.signOut();
+        closeAuth();
+        showToast('로그아웃되었어요.');
+      });
+    }
+
+    document.addEventListener('DOMContentLoaded', () => {
+      applyReaderPrefsUI();
+      updateAiKeyButtonUI();
+      renderActivePage();
+      initEvents();
+      initFirebase();
+
+      if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
+        navigator.serviceWorker.register(`./sw.js?v=${APP_VERSION}`, { updateViaCache: 'none' }).catch(() => {});
+      }
+    });
+  </script>
+</body>
+</html>

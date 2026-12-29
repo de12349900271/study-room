@@ -1,5 +1,5 @@
 {
-  "version": "2026.12.23.48",
-  "updatedAt": "2026-12-29T05:14:04Z",
-  "notes": "단어 뜻창을 끌어서 옮기고, 핵심 표현에서 난이도를 바로 선택"
+  "version": "2026.12.23.50",
+  "updatedAt": "2026-12-29T09:37:00Z",
+  "notes": "원서 읽기(reader.html) 사진 업로드 AI 분석(gemini-3.8-flash 우선) + 미리보기 수정, 텍스트/JSON 붙여넣기 지원 및 저작권 보호(GitHub 원문 미포함 · Firebase 전용 저장)"
 }

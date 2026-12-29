@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ko" class="dark">
 <head>
-  <link rel="manifest" href="./manifest.json?v=2026.12.23.48" />
+  <link rel="manifest" href="./manifest.json?v=2026.12.23.50" />
   <meta name="theme-color" content="#0B0D11" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black" />
@@ -153,6 +153,14 @@
           <span>🗂️</span>
           <span class="hidden sm:inline">단어장</span>
         </a>
+        <a
+          href="./reader.html"
+          title="원서 읽기 페이지"
+          class="fold-tight h-8 sm:h-9 px-2 sm:px-3 rounded-lg sm:rounded-xl bg-[#141821] hover:bg-[#1E2432] border border-white/[0.09] text-inkSecondary hover:text-gold flex items-center gap-1 text-[11px] sm:text-xs font-semibold active:scale-95 transition whitespace-nowrap"
+        >
+          <span>📖</span>
+          <span class="hidden sm:inline">원서</span>
+        </a>
         <button
           id="cloudSyncBadge"
           type="button"
@@ -290,7 +298,7 @@
   <div id="toastRoot" class="fixed bottom-6 left-1/2 -translate-x-1/2 z-[9999] pointer-events-none"></div>
 
   <script>
-    const APP_VERSION = '2026.12.23.48';
+    const APP_VERSION = '2026.12.23.50';
     const STORAGE_WRITINGS_KEY = 'study_room_writing_logs_v1';
     const STORAGE_DRAFT_KEY = 'study_room_writing_draft_v1';
     const CLOUD_WRITINGS_PATH = 'writingLogs';
