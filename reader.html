@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ko" class="dark">
 <head>
-  <link rel="manifest" href="./manifest.json?v=2026.12.23.57" />
+  <link rel="manifest" href="./manifest.json?v=2026.12.23.58" />
   <meta name="theme-color" content="#0B0D11" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black" />
@@ -324,6 +324,50 @@
     @media (max-width: 380px) {
       #selectionActionBar.is-mobile-dock { gap: 4px; padding: 8px 6px; }
       #selectionActionBar.is-mobile-dock > button:not(#selDismissBtn) { padding-left: 8px; padding-right: 8px; gap: 4px; }
+    }
+
+    /* Key expression cards: phone sizes first, larger from unfolded phones / tablets up */
+    .expr-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+    .expr-card {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      min-width: 0;
+      padding: 14px;
+      text-align: left;
+      overflow-wrap: anywhere;
+      border-radius: 14px;
+      background: #0E1219;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      transition: background-color 0.15s ease, border-color 0.15s ease;
+    }
+    .expr-card:hover { background: #161B26; border-color: rgba(245, 196, 81, 0.5); }
+    .expr-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 10px; }
+    .expr-word { min-width: 0; font-size: 16px; font-weight: 800; line-height: 1.4; color: #FFDF85; }
+    .expr-word.is-bracket { color: #7DD3FC; }
+    .expr-tags { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+    .expr-tag { font-size: 12px; font-weight: 700; line-height: 1.5; white-space: nowrap; }
+    .expr-tag.is-diff { padding: 1px 7px; border-radius: 6px; }
+    .expr-meaning { font-size: 14.5px; font-weight: 700; line-height: 1.55; color: #FFFFFF; word-break: keep-all; }
+    .expr-note { font-size: 13.5px; font-weight: 500; line-height: 1.65; color: #DCE3EF; word-break: keep-all; }
+    .expr-hint { font-size: 12px; color: #C3CCDB; }
+    @media (min-width: 600px) {
+      .expr-grid { gap: 16px; }
+      .expr-card { padding: 18px 20px; gap: 9px; }
+      .expr-word { font-size: 19px; }
+      .expr-meaning { font-size: 16.5px; line-height: 1.6; }
+      .expr-note { font-size: 15.5px; line-height: 1.7; }
+      .expr-tag, .expr-hint { font-size: 13.5px; }
+    }
+    @media (min-width: 768px) {
+      .expr-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+    @media (min-width: 1280px) {
+      .expr-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; }
+      .expr-card { padding: 20px 22px; }
+      .expr-word { font-size: 20px; }
+      .expr-meaning { font-size: 17px; }
+      .expr-note { font-size: 16px; }
     }
 
     /* Tappable plain words */
@@ -757,9 +801,9 @@
           <span>🔖 이 페이지 밑줄·괄호 핵심 표현</span>
           <span id="exprIndexCount" class="px-2 py-0.5 rounded-full text-[11px] font-mono font-semibold bg-gold/15 text-[#F8D97B] border border-gold/30">0</span>
         </h3>
-        <span class="text-[11px] text-inkMuted">카드를 클릭하면 본문 단어 뜻창이 열립니다</span>
+        <span class="expr-hint">카드를 클릭하면 본문 단어 뜻창이 열립니다</span>
       </div>
-      <div id="expressionIndexGrid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2.5"></div>
+      <div id="expressionIndexGrid" class="expr-grid"></div>
     </section>
 
   </main>
@@ -1218,7 +1262,7 @@
   <div id="toastRoot" class="fixed bottom-6 left-1/2 -translate-x-1/2 z-[9999] pointer-events-none"></div>
 
   <script>
-    const APP_VERSION = '2026.12.23.57';
+    const APP_VERSION = '2026.12.23.58';
     const STORAGE_VOCAB_KEY = 'dual_sub_room_saved_vocab_v2';
     const STORAGE_GEMINI_KEY = 'dual_sub_room_gemini_api_key_v1';
     const STORAGE_BOOK_PAGES_KEY = 'dual_sub_room_book_pages_v2';
@@ -2239,30 +2283,30 @@
       const grid = document.getElementById('expressionIndexGrid');
       const list = Array.isArray(page.highlights) ? page.highlights : [];
       if (list.length === 0) {
-        grid.innerHTML = `<div class="col-span-full text-center py-6 text-xs text-inkMuted">등록된 밑줄 표현이 없습니다. 본문에서 단어나 문장을 드래그해 ✨ AI 팁을 사용해 보세요.</div>`;
+        grid.innerHTML = `<div class="col-span-full text-center py-6 expr-hint">등록된 밑줄 표현이 없습니다. 본문에서 단어나 문장을 드래그해 ✨ AI 팁을 사용해 보세요.</div>`;
         return;
       }
       grid.innerHTML = list.map((hl, idx) => {
         const saved = findSavedVocabEntry(hl.word);
         const diff = saved ? normalizeDifficulty(saved.difficulty) : '';
         const diffPill = diff
-          ? `<span class="px-1.5 py-0.5 rounded text-[10px] font-bold ${diff === 'advanced' ? 'bg-roseStudio/15 text-roseStudio' : diff === 'intermediate' ? 'bg-skyStudio/15 text-skyStudio' : 'bg-emeraldStudio/15 text-emeraldStudio'}">${DIFF_LABELS[diff]}</span>`
+          ? `<span class="expr-tag is-diff ${diff === 'advanced' ? 'bg-roseStudio/15 text-roseStudio' : diff === 'intermediate' ? 'bg-skyStudio/15 text-skyStudio' : 'bg-emeraldStudio/15 text-emeraldStudio'}">${DIFF_LABELS[diff]}</span>`
           : '';
         return `
           <button
             type="button"
             data-index-hl="${idx}"
-            class="text-left p-3 rounded-xl bg-[#0B0D11]/65 hover:bg-[#161B26] border border-white/[0.07] hover:border-gold/35 transition space-y-1 group"
+            class="expr-card"
           >
-            <div class="flex items-center justify-between gap-2">
-              <span class="font-en text-[13.5px] font-bold ${hl.kind === 'bracket' ? 'text-skyStudio' : 'text-[#F8D97B]'} group-hover:text-white transition truncate">${escapeHtml(hl.word)}</span>
-              <span class="inline-flex items-center gap-1 shrink-0">
+            <span class="expr-head">
+              <span class="expr-word font-en ${hl.kind === 'bracket' ? 'is-bracket' : ''}">${escapeHtml(hl.word)}</span>
+              <span class="expr-tags">
                 ${diffPill}
-                ${saved ? '<span class="text-[10px] font-bold text-emeraldStudio">✓ 저장됨</span>' : ''}
+                ${saved ? '<span class="expr-tag text-emeraldStudio">✓ 저장됨</span>' : ''}
               </span>
-            </div>
-            <p class="text-xs font-semibold text-inkPrimary truncate">${escapeHtml(hl.meaning)}</p>
-            <p class="text-[11px] text-inkMuted line-clamp-2 leading-relaxed">${escapeHtml(hl.note)}</p>
+            </span>
+            <span class="expr-meaning">${escapeHtml(hl.meaning)}</span>
+            ${hl.note ? `<span class="expr-note">${escapeHtml(hl.note)}</span>` : ''}
           </button>`;
       }).join('');
     }
