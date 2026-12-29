@@ -2,7 +2,7 @@
 <html lang="ko" class="dark">
 <head>
   <!-- PWA App Manifest & Icons -->
-  <link rel="manifest" href="./manifest.json?v=2026.12.23.50" />
+  <link rel="manifest" href="./manifest.json?v=2026.12.23.51" />
   <meta name="theme-color" content="#0B0D11" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black" />
@@ -6153,10 +6153,19 @@
       }
     }
 
+    function isBookVocabItem(item) {
+      if (!item || typeof item !== 'object') return false;
+      if (String(item.sourceType || '').toLowerCase() === 'book') return true;
+      if (item.bookId || item.bookTitle || item.pageId) return true;
+      if (/^book_/i.test(String(item.videoId || '').trim())) return true;
+      if (String(item.videoTitle || '').trim().startsWith('📖')) return true;
+      return false;
+    }
+
     function findSavedVocabByWord(word) {
       const target = String(word || '').trim().toLowerCase();
       if (!target || !Array.isArray(savedVocab)) return null;
-      return savedVocab.find(item => item && item.word && item.word.toLowerCase() === target) || null;
+      return savedVocab.find(item => item && item.word && !isBookVocabItem(item) && item.word.toLowerCase() === target) || null;
     }
 
     async function openWordLookupPopover(rawWord, anchorRect, segTime, segIdx, options = {}) {
@@ -7404,7 +7413,7 @@
     }
 
     function isVocabSaved(word) {
-      return savedVocab.some(item => item.word.toLowerCase() === (word || '').toLowerCase());
+      return savedVocab.some(item => item && item.word && !isBookVocabItem(item) && item.word.toLowerCase() === (word || '').toLowerCase());
     }
 
     let currentVideoVocabScope = 'group'; // 'group' (원 영상 전체 파트) | 'part' (현재 파트만)
@@ -7451,6 +7460,7 @@
 
     function doesVocabBelongToCurrentVideo(item, vidObj, options = {}) {
       if (!item || typeof item !== 'object') return false;
+      if (isBookVocabItem(item)) return false;
       const targetVid = vidObj || getStrictCurrentVideo();
       const curId = cleanVideoIdString((targetVid && targetVid.videoId) || currentVideoId);
       if (!curId) return false;
@@ -7501,7 +7511,7 @@
       const cleanWord = (vocabItem.word || '').trim();
       if (!cleanWord) return;
       const now = Date.now();
-      const idx = savedVocab.findIndex(item => item.word.toLowerCase() === cleanWord.toLowerCase());
+      const idx = savedVocab.findIndex(item => item && item.word && !isBookVocabItem(item) && item.word.toLowerCase() === cleanWord.toLowerCase());
       const src = resolveVocabSourceContext(vocabItem, timestampSec);
       const hasExplicitDifficulty = Object.prototype.hasOwnProperty.call(vocabItem, 'difficulty') && vocabItem.difficulty !== undefined;
       const normalizedDifficulty = hasExplicitDifficulty ? normalizeVocabDifficulty(vocabItem.difficulty) : '';
@@ -7510,6 +7520,7 @@
         meaning: (vocabItem.meaning || '').trim(),
         note: (vocabItem.note || '').trim(),
         difficulty: normalizedDifficulty,
+        sourceType: 'video',
         videoId: src.videoId,
         youtubeId: src.youtubeId,
         videoTitle: src.videoTitle,
@@ -7550,7 +7561,7 @@
     }
 
     function toggleSaveVocab(vocabItem, timestampSec) {
-      const idx = savedVocab.findIndex(item => item.word.toLowerCase() === vocabItem.word.toLowerCase());
+      const idx = savedVocab.findIndex(item => item && item.word && !isBookVocabItem(item) && item.word.toLowerCase() === vocabItem.word.toLowerCase());
       if (idx >= 0) {
         savedVocab.splice(idx, 1);
         showToast(`'${vocabItem.word}'을(를) 내 단어장에서 뺐어요.`);
@@ -7562,6 +7573,7 @@
           meaning: vocabItem.meaning || '',
           note: vocabItem.note || '',
           difficulty: normalizeVocabDifficulty(vocabItem.difficulty),
+          sourceType: 'video',
           videoId: src.videoId,
           youtubeId: src.youtubeId,
           videoTitle: src.videoTitle,
@@ -7583,7 +7595,7 @@
     }
 
     function updateSavedVocabItemStatus(word, patch) {
-      const idx = savedVocab.findIndex(item => item && item.word && item.word.toLowerCase() === String(word || '').toLowerCase());
+      const idx = savedVocab.findIndex(item => item && item.word && !isBookVocabItem(item) && item.word.toLowerCase() === String(word || '').toLowerCase());
       if (idx < 0) return;
       savedVocab[idx] = {
         ...savedVocab[idx],
@@ -11381,7 +11393,7 @@ expressions에는 놓치기 쉬운 표현이나 숙어를 1~3개만 넣어.`;
     }
 
     // ==================== PWA Auto-Update & Cache-Bypass Refresh ====================
-    const APP_VERSION = '2026.12.23.50';
+    const APP_VERSION = '2026.12.23.51';
     const STORAGE_APP_VERSION_KEY = 'dual_sub_room_app_version_v1';
     const STORAGE_SESSION_RELOADED_VER_KEY = 'dual_sub_room_session_reloaded_ver_v1';
     let pwaSwRegistration = null;

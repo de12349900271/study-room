@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ko" class="dark">
 <head>
-  <link rel="manifest" href="./manifest.json?v=2026.12.23.50" />
+  <link rel="manifest" href="./manifest.json?v=2026.12.23.51" />
   <meta name="theme-color" content="#0B0D11" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black" />
@@ -406,6 +406,59 @@
         --reader-ko-size: 14.5px;
       }
     }
+    /* Book-dedicated Vocabulary Slide-over Drawer */
+    #bookVocabDrawerBackdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 75;
+      background: rgba(5, 7, 11, 0.68);
+      backdrop-filter: blur(4px);
+      -webkit-backdrop-filter: blur(4px);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s ease;
+    }
+    #bookVocabDrawerBackdrop.is-open {
+      opacity: 1;
+      pointer-events: auto;
+    }
+    #bookVocabDrawer {
+      position: fixed;
+      top: 0;
+      right: 0;
+      bottom: 0;
+      z-index: 78;
+      width: min(440px, 100vw);
+      background: linear-gradient(180deg, #161B26 0%, #10141D 100%);
+      border-left: 1px solid rgba(255, 255, 255, 0.12);
+      box-shadow: -18px 0 48px rgba(0, 0, 0, 0.72);
+      transform: translateX(100%);
+      transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+      display: flex;
+      flex-direction: column;
+      height: 100dvh;
+    }
+    #bookVocabDrawer.is-open {
+      transform: translateX(0);
+    }
+    .bv-diff-btn[data-diff="basic"].is-active {
+      background: rgba(52, 211, 153, 0.2);
+      border-color: rgba(52, 211, 153, 0.55);
+      color: #6EE7B7;
+      font-weight: 700;
+    }
+    .bv-diff-btn[data-diff="intermediate"].is-active {
+      background: rgba(56, 189, 248, 0.2);
+      border-color: rgba(56, 189, 248, 0.55);
+      color: #7DD3FC;
+      font-weight: 700;
+    }
+    .bv-diff-btn[data-diff="advanced"].is-active {
+      background: rgba(251, 113, 133, 0.2);
+      border-color: rgba(251, 113, 133, 0.55);
+      color: #FDA4AF;
+      font-weight: 700;
+    }
   </style>
 </head>
 <body class="font-sans text-inkPrimary layout-side">
@@ -484,6 +537,15 @@
             class="shrink-0 px-3 py-1.5 sm:py-2 rounded-xl bg-gold text-obsidian hover:brightness-105 text-xs font-extrabold active:scale-95 transition whitespace-nowrap"
           >
             + 페이지 추가
+          </button>
+          <button
+            id="openBookVocabDrawerBtn"
+            type="button"
+            title="지금 읽고 있는 책에서 저장한 단어만 모아보기"
+            class="hidden shrink-0 px-2.5 sm:px-3 py-1.5 sm:py-2 rounded-xl bg-emeraldStudio/14 hover:bg-emeraldStudio/22 border border-emeraldStudio/35 text-[#6EE7B7] text-xs font-bold flex items-center gap-1.5 active:scale-95 transition whitespace-nowrap"
+          >
+            <span>📚 이 책 단어장</span>
+            <span id="bookVocabCountBadge" class="px-1.5 py-0.2 rounded-full bg-emeraldStudio/25 text-[#A7F3D0] font-mono text-[10.5px] font-extrabold tabular-nums">0</span>
           </button>
           <button
             id="editCurrentPageBtn"
@@ -606,6 +668,72 @@
     </section>
 
   </main>
+
+  <!-- Book-Dedicated Vocabulary Slide-Over Drawer -->
+  <div id="bookVocabDrawerBackdrop" aria-hidden="true"></div>
+  <aside id="bookVocabDrawer" role="dialog" aria-modal="true" aria-label="이 책 전용 단어장" aria-hidden="true">
+    <div class="shrink-0 px-4 sm:px-5 py-3.5 border-b border-white/[0.09] flex items-start justify-between gap-2.5 bg-[#121620]">
+      <div class="min-w-0 space-y-1">
+        <div class="flex items-center gap-2 flex-wrap">
+          <h3 class="text-sm sm:text-base font-extrabold text-inkPrimary flex items-center gap-1.5">
+            <span>📚 이 책 단어장</span>
+          </h3>
+          <span id="drawerBookTitleBadge" class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-gold/15 text-[#F8D97B] border border-gold/30 max-w-[200px] truncate"></span>
+        </div>
+        <p id="drawerSubHint" class="text-[11px] text-inkMuted">이 책에서 저장한 단어만 영상 단어와 분리해 관리합니다.</p>
+      </div>
+      <button
+        id="closeBookVocabDrawerBtn"
+        type="button"
+        aria-label="이 책 단어장 닫기"
+        class="shrink-0 w-8 h-8 rounded-lg bg-white/[0.06] hover:bg-white/[0.14] text-inkSecondary hover:text-inkPrimary flex items-center justify-center transition"
+      >✕</button>
+    </div>
+
+    <!-- Scope Toggle (현재 페이지 vs 이 책 전체) + Difficulty Quick Filter -->
+    <div class="shrink-0 px-4 sm:px-5 py-3 border-b border-white/[0.08] space-y-2.5 bg-[#10141D]">
+      <div class="flex items-center gap-2">
+        <div class="flex-1 inline-flex p-1 rounded-xl bg-[#090B10] border border-white/[0.08]" role="tablist" aria-label="이 책 단어장 범위 전환">
+          <button
+            id="drawerScopePageBtn"
+            type="button"
+            role="tab"
+            aria-selected="false"
+            class="flex-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold text-inkSecondary hover:text-inkPrimary transition whitespace-nowrap"
+          >
+            현재 페이지 <span id="drawerScopePageCount" class="font-mono text-[11px] opacity-80">0</span>
+          </button>
+          <button
+            id="drawerScopeBookBtn"
+            type="button"
+            role="tab"
+            aria-selected="true"
+            class="flex-1 px-2.5 py-1.5 rounded-lg text-xs font-bold bg-emeraldStudio/20 text-[#6EE7B7] border border-emeraldStudio/40 transition whitespace-nowrap"
+          >
+            이 책 전체 <span id="drawerScopeBookCount" class="font-mono text-[11px]">0</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="flex items-center justify-between gap-2 flex-wrap">
+        <div id="drawerDiffFilterBar" class="flex items-center gap-1 flex-wrap">
+          <button type="button" data-drawer-diff="all" class="drawer-diff-pill px-2 py-1 rounded-lg border text-[11px] font-bold bg-gold/18 text-[#F8D97B] border-gold/40 transition">전체</button>
+          <button type="button" data-drawer-diff="advanced" class="drawer-diff-pill px-2 py-1 rounded-lg border text-[11px] font-semibold bg-[#0B0D11] text-inkSecondary border-white/[0.08] transition">고급</button>
+          <button type="button" data-drawer-diff="intermediate" class="drawer-diff-pill px-2 py-1 rounded-lg border text-[11px] font-semibold bg-[#0B0D11] text-inkSecondary border-white/[0.08] transition">중급</button>
+          <button type="button" data-drawer-diff="basic" class="drawer-diff-pill px-2 py-1 rounded-lg border text-[11px] font-semibold bg-[#0B0D11] text-inkSecondary border-white/[0.08] transition">하급</button>
+          <button type="button" data-drawer-diff="none" class="drawer-diff-pill px-2 py-1 rounded-lg border text-[11px] font-semibold bg-[#0B0D11] text-inkSecondary border-white/[0.08] transition">미지정</button>
+        </div>
+        <a
+          id="drawerOpenFullVocabLink"
+          href="./vocab.html?source=book"
+          class="text-[11px] font-bold text-skyStudio hover:underline whitespace-nowrap"
+        >전체 단어장 ↗</a>
+      </div>
+    </div>
+
+    <!-- Scrollable Book Words List -->
+    <div id="bookVocabDrawerList" class="custom-scroll flex-1 min-h-0 overflow-y-auto px-4 sm:px-5 py-3.5 space-y-2.5" style="padding-bottom: max(28px, env(safe-area-inset-bottom, 0px));"></div>
+  </aside>
 
   <!-- Draggable Word Meaning Popover -->
   <div id="selectionPopup" role="dialog" aria-label="단어 뜻 및 단어장 저장">
@@ -947,7 +1075,7 @@
   <div id="toastRoot" class="fixed bottom-6 left-1/2 -translate-x-1/2 z-[9999] pointer-events-none"></div>
 
   <script>
-    const APP_VERSION = '2026.12.23.50';
+    const APP_VERSION = '2026.12.23.51';
     const STORAGE_VOCAB_KEY = 'dual_sub_room_saved_vocab_v2';
     const STORAGE_GEMINI_KEY = 'dual_sub_room_gemini_api_key_v1';
     const STORAGE_BOOK_PAGES_KEY = 'dual_sub_room_book_pages_v2';
@@ -1018,11 +1146,20 @@
     // All user book pages live strictly in the signed-in owner's Firebase path (studyRoom/bookPages) + local cache.
 
     // ==================== State ====================
+    const initialUrlParams = new URLSearchParams(window.location.search || '');
+    let pendingInitialPageId = (initialUrlParams.get('pageId') || '').trim();
+    let pendingInitialBookId = (initialUrlParams.get('bookId') || '').trim();
+
     let bookPages = loadBookPages();
-    let activePageId = bookPages[0] ? bookPages[0].id : '';
+    let activePageId = resolveInitialActivePageId(bookPages);
     let savedVocab = loadSavedVocab();
     let prefs = loadPrefs();
     let paragraphKoOpenMap = {};
+
+    // Book-dedicated Vocab Drawer state
+    let bookVocabDrawerOpen = false;
+    let bookVocabScope = 'book'; // 'page' | 'book'
+    let bookVocabDiffFilter = 'all'; // 'all' | 'advanced' | 'intermediate' | 'basic' | 'none'
 
     let currentPopoverItem = null;
     let activeMarkEl = null;
@@ -1062,6 +1199,76 @@
       return (v === 'basic' || v === 'intermediate' || v === 'advanced') ? v : '';
     }
 
+    function deriveBookId(bookTitle) {
+      const clean = String(bookTitle || '').trim().toLowerCase()
+        .replace(/[^\p{L}\p{N}]+/gu, '-')
+        .replace(/^-+|-+$/g, '');
+      return clean ? `book_${clean.slice(0, 64)}` : 'book_untitled';
+    }
+
+    function getPageBookId(page) {
+      if (!page) return 'book_untitled';
+      return String(page.bookId || '').trim() || deriveBookId(page.bookTitle);
+    }
+
+    function isBookVocabItem(item) {
+      if (!item || typeof item !== 'object') return false;
+      if (String(item.sourceType || '').toLowerCase() === 'book') return true;
+      if (item.bookId || item.bookTitle || item.pageId) return true;
+      if (/^book_/i.test(String(item.videoId || '').trim())) return true;
+      if (String(item.videoTitle || '').trim().startsWith('📖')) return true;
+      return false;
+    }
+
+    function getVocabBookTitle(item) {
+      if (!item) return '내 원서';
+      if (item.bookTitle && String(item.bookTitle).trim()) return String(item.bookTitle).trim();
+      const rawTitle = String(item.videoTitle || '').replace(/^📖\s*/, '').trim();
+      if (rawTitle) {
+        const dotIdx = rawTitle.indexOf(' · ');
+        return (dotIdx > 0 ? rawTitle.slice(0, dotIdx) : rawTitle).trim() || '내 원서';
+      }
+      return '내 원서';
+    }
+
+    function getVocabBookId(item) {
+      if (!item) return '';
+      if (item.bookId && String(item.bookId).trim()) return String(item.bookId).trim();
+      const pid = String(item.pageId || item.videoId || '').trim();
+      if (pid && Array.isArray(bookPages)) {
+        const matchedPage = bookPages.find(p => p && p.id === pid);
+        if (matchedPage) return getPageBookId(matchedPage);
+      }
+      return deriveBookId(getVocabBookTitle(item));
+    }
+
+    function getVocabPageId(item) {
+      if (!item) return '';
+      if (item.pageId && String(item.pageId).trim()) return String(item.pageId).trim();
+      const vid = String(item.videoId || '').trim();
+      return /^book_/i.test(vid) ? vid : '';
+    }
+
+    function resolveInitialActivePageId(pages) {
+      if (!Array.isArray(pages) || pages.length === 0) return '';
+      if (pendingInitialPageId) {
+        const exact = pages.find(p => p.id === pendingInitialPageId);
+        if (exact) {
+          pendingInitialPageId = '';
+          pendingInitialBookId = '';
+          return exact.id;
+        }
+      }
+      if (pendingInitialBookId) {
+        const byBook = pages.find(p => getPageBookId(p) === pendingInitialBookId);
+        if (byBook) {
+          pendingInitialBookId = '';
+          return byBook.id;
+        }
+      }
+      return pages[0].id;
+    }
+
     function normalizeBookPage(raw, fallbackIdx = 0) {
       if (!raw || typeof raw !== 'object') return null;
       const rawParas = Array.isArray(raw.paragraphs) ? raw.paragraphs : [];
@@ -1088,9 +1295,11 @@
           };
         })
         .filter(Boolean);
+      const bookTitle = String(raw.bookTitle || '내 원서').trim();
       return {
         id: String(raw.id || `book_${Date.now().toString(36)}_${fallbackIdx}`).trim(),
-        bookTitle: String(raw.bookTitle || '내 원서').trim(),
+        bookId: String(raw.bookId || '').trim() || deriveBookId(bookTitle),
+        bookTitle,
         chapterEn: String(raw.chapterEn || raw.chapterTitle || 'Untitled').trim(),
         chapterKo: String(raw.chapterKo || '').trim(),
         metaEn: String(raw.metaEn || '').trim(),
@@ -1229,15 +1438,55 @@
       return bookPages.find(p => p.id === activePageId) || bookPages[0];
     }
 
-    function findSavedVocabEntry(word) {
+    function findSavedVocabEntry(word, pageOverride = null) {
       const norm = String(word || '').trim().toLowerCase();
       if (!norm) return null;
-      return savedVocab.find(v => String(v.word || '').trim().toLowerCase() === norm) || null;
+      const page = pageOverride || getActivePage();
+      const curBookId = page ? getPageBookId(page) : '';
+      return savedVocab.find(v => {
+        if (!v || !isBookVocabItem(v)) return false;
+        if (String(v.word || '').trim().toLowerCase() !== norm) return false;
+        return curBookId ? getVocabBookId(v) === curBookId : true;
+      }) || null;
+    }
+
+    function getBookVocabEntries(pageOverride = null) {
+      const page = pageOverride || getActivePage();
+      if (!page) return { bookId: '', bookTitle: '', pageEntries: [], bookEntries: [] };
+      const curBookId = getPageBookId(page);
+      const bookEntries = [];
+      const pageEntries = [];
+      savedVocab.forEach((item, rawIdx) => {
+        if (!item || !isBookVocabItem(item)) return;
+        if (getVocabBookId(item) !== curBookId) return;
+        const wrapped = { item, rawIdx };
+        bookEntries.push(wrapped);
+        const itemPageId = getVocabPageId(item);
+        const matchPage = (itemPageId && itemPageId === page.id)
+          || (!itemPageId && item.pageLabel && page.pageLabel && item.pageLabel === page.pageLabel);
+        if (matchPage) pageEntries.push(wrapped);
+      });
+      return { bookId: curBookId, bookTitle: page.bookTitle || '내 원서', pageEntries, bookEntries };
+    }
+
+    function updateBookVocabButtonBadge() {
+      const btn = document.getElementById('openBookVocabDrawerBtn');
+      const badge = document.getElementById('bookVocabCountBadge');
+      const page = getActivePage();
+      if (!btn || !badge) return;
+      if (!page) {
+        btn.classList.add('hidden');
+        return;
+      }
+      const { bookEntries } = getBookVocabEntries(page);
+      btn.classList.remove('hidden');
+      badge.textContent = String(bookEntries.length);
     }
 
     function updateHeaderVocabCount() {
       const el = document.getElementById('headerVocabCount');
       if (el) el.textContent = String(savedVocab.length);
+      updateBookVocabButtonBadge();
     }
 
     // ==================== Render Book Page ====================
@@ -1300,17 +1549,20 @@
       const sel = document.getElementById('pageSelector');
       const editBtn = document.getElementById('editCurrentPageBtn');
       const delBtn = document.getElementById('deleteCurrentPageBtn');
+      const drawerBtn = document.getElementById('openBookVocabDrawerBtn');
       if (!sel) return;
       if (bookPages.length === 0) {
         sel.innerHTML = '<option value="">저장된 원서 페이지 없음</option>';
         sel.disabled = true;
         if (editBtn) editBtn.classList.add('hidden');
         if (delBtn) delBtn.classList.add('hidden');
+        if (drawerBtn) drawerBtn.classList.add('hidden');
         return;
       }
       sel.disabled = false;
       if (editBtn) editBtn.classList.remove('hidden');
       if (delBtn) delBtn.classList.remove('hidden');
+      if (drawerBtn) drawerBtn.classList.remove('hidden');
       sel.innerHTML = bookPages.map(p =>
         `<option value="${escapeHtml(p.id)}" ${p.id === activePageId ? 'selected' : ''}>${escapeHtml(p.bookTitle)} · ${escapeHtml(p.chapterEn)} (${escapeHtml(p.pageLabel || 'Page')})</option>`
       ).join('');
@@ -1535,20 +1787,35 @@
     function saveCurrentPopoverToVocab() {
       if (!currentPopoverItem || !currentPopoverItem.word) return;
       const page = getActivePage();
-      const sourceTitle = page ? `📖 ${page.bookTitle} · ${page.chapterEn}` : '📖 원서 읽기';
-      const existing = findSavedVocabEntry(currentPopoverItem.word);
+      const curBookTitle = (page && page.bookTitle) ? page.bookTitle : '내 원서';
+      const curBookId = page ? getPageBookId(page) : deriveBookId(curBookTitle);
+      const curPageId = page ? page.id : '';
+      const curPageLabel = page ? (page.pageLabel || 'p.1') : '';
+      const curChapterEn = page ? (page.chapterEn || '') : '';
+      const sourceTitle = page ? `📖 ${curBookTitle} · ${curChapterEn || curPageLabel}` : '📖 원서 읽기';
+      const existing = findSavedVocabEntry(currentPopoverItem.word, page);
       if (existing) {
         existing.meaning = currentPopoverItem.meaning || existing.meaning;
         existing.note = currentPopoverItem.note || existing.note;
         existing.difficulty = normalizeDifficulty(currentPopoverItem.difficulty);
+        existing.sourceType = 'book';
+        existing.bookId = curBookId;
+        existing.bookTitle = curBookTitle;
+        if (curPageId) existing.pageId = curPageId;
+        if (curPageLabel) existing.pageLabel = curPageLabel;
+        if (curChapterEn) existing.chapterEn = curChapterEn;
+        existing.videoId = '';
+        existing.videoTitle = sourceTitle;
         if (currentPopoverItem.contextEn) existing.contextEn = currentPopoverItem.contextEn;
         existing.updatedAt = Date.now();
         persistSavedVocab();
         renderPopoverSaveButton();
         renderActivePage();
+        if (bookVocabDrawerOpen) renderBookVocabDrawer();
         showToast(`✅ '${currentPopoverItem.word}' 단어장 정보를 업데이트했어요!`);
         return;
       }
+      const now = Date.now();
       savedVocab.unshift({
         word: currentPopoverItem.word,
         meaning: currentPopoverItem.meaning,
@@ -1556,15 +1823,222 @@
         difficulty: normalizeDifficulty(currentPopoverItem.difficulty),
         status: 'learning',
         starred: false,
-        videoId: page ? page.id : 'book_reader',
+        sourceType: 'book',
+        bookId: curBookId,
+        bookTitle: curBookTitle,
+        pageId: curPageId,
+        pageLabel: curPageLabel,
+        chapterEn: curChapterEn,
+        videoId: '',
         videoTitle: sourceTitle,
         contextEn: currentPopoverItem.contextEn || '',
-        createdAt: Date.now()
+        createdAt: now,
+        updatedAt: now
       });
       persistSavedVocab();
       renderPopoverSaveButton();
       renderActivePage();
-      showToast(`⭐ '${currentPopoverItem.word}'을(를) 단어장에 저장했어요!`);
+      if (bookVocabDrawerOpen) renderBookVocabDrawer();
+      showToast(`⭐ '${currentPopoverItem.word}'을(를) '${curBookTitle}' 단어장에 저장했어요!`);
+    }
+
+    // ==================== Book-Dedicated Vocabulary Drawer ====================
+    function openBookVocabDrawer(scopeOverride = null) {
+      const page = getActivePage();
+      if (!page) {
+        showToast('먼저 원서 페이지를 추가해 주세요.');
+        return;
+      }
+      if (scopeOverride === 'page' || scopeOverride === 'book') {
+        bookVocabScope = scopeOverride;
+      }
+      closeWordPopover();
+      hideSelectionActionBar();
+      bookVocabDrawerOpen = true;
+      renderBookVocabDrawer();
+      const bd = document.getElementById('bookVocabDrawerBackdrop');
+      const dr = document.getElementById('bookVocabDrawer');
+      if (bd) { bd.classList.add('is-open'); bd.setAttribute('aria-hidden', 'false'); }
+      if (dr) { dr.classList.add('is-open'); dr.setAttribute('aria-hidden', 'false'); }
+    }
+
+    function closeBookVocabDrawer() {
+      bookVocabDrawerOpen = false;
+      const bd = document.getElementById('bookVocabDrawerBackdrop');
+      const dr = document.getElementById('bookVocabDrawer');
+      if (bd) { bd.classList.remove('is-open'); bd.setAttribute('aria-hidden', 'true'); }
+      if (dr) { dr.classList.remove('is-open'); dr.setAttribute('aria-hidden', 'true'); }
+    }
+
+    function updateBookVocabEntry(rawIdx, patch, toastMsg = '') {
+      if (!savedVocab[rawIdx]) return;
+      savedVocab[rawIdx] = {
+        ...savedVocab[rawIdx],
+        ...patch,
+        updatedAt: Date.now()
+      };
+      persistSavedVocab();
+      renderActivePage();
+      renderPopoverSaveButton();
+      renderBookVocabDrawer();
+      if (toastMsg) showToast(toastMsg);
+    }
+
+    function deleteBookVocabEntry(rawIdx) {
+      const target = savedVocab[rawIdx];
+      if (!target) return;
+      if (!confirm(`'${target.word}'을(를) 이 책 단어장에서 삭제할까요?`)) return;
+      savedVocab.splice(rawIdx, 1);
+      persistSavedVocab();
+      renderActivePage();
+      renderPopoverSaveButton();
+      renderBookVocabDrawer();
+      showToast(`🗑️ '${target.word}'을(를) 삭제했어요.`);
+    }
+
+    function renderBookVocabDrawer() {
+      const page = getActivePage();
+      const listEl = document.getElementById('bookVocabDrawerList');
+      if (!listEl) return;
+      if (!page) {
+        listEl.innerHTML = `<div class="py-12 text-center text-xs text-inkMuted">열려 있는 원서 페이지가 없습니다.</div>`;
+        return;
+      }
+
+      const { bookId, bookTitle, pageEntries, bookEntries } = getBookVocabEntries(page);
+      document.getElementById('drawerBookTitleBadge').textContent = bookTitle;
+      document.getElementById('drawerSubHint').textContent =
+        bookVocabScope === 'page'
+          ? `${bookTitle} · ${page.pageLabel || page.chapterEn}에서 저장한 단어`
+          : `${bookTitle} 전체 페이지에서 저장한 단어 (영상 단어 제외)`;
+      document.getElementById('drawerScopePageCount').textContent = String(pageEntries.length);
+      document.getElementById('drawerScopeBookCount').textContent = String(bookEntries.length);
+
+      const fullLink = document.getElementById('drawerOpenFullVocabLink');
+      if (fullLink) {
+        fullLink.href = `./vocab.html?source=book&bookId=${encodeURIComponent(bookId)}`;
+      }
+
+      // Scope toggle button states
+      const activeScopeCls = 'flex-1 px-2.5 py-1.5 rounded-lg text-xs font-bold bg-emeraldStudio/20 text-[#6EE7B7] border border-emeraldStudio/40 transition whitespace-nowrap';
+      const inactiveScopeCls = 'flex-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold text-inkSecondary hover:text-inkPrimary border border-transparent transition whitespace-nowrap';
+      const pageBtn = document.getElementById('drawerScopePageBtn');
+      const bookBtn = document.getElementById('drawerScopeBookBtn');
+      if (pageBtn && bookBtn) {
+        pageBtn.className = bookVocabScope === 'page' ? activeScopeCls : inactiveScopeCls;
+        pageBtn.setAttribute('aria-selected', String(bookVocabScope === 'page'));
+        bookBtn.className = bookVocabScope === 'book' ? activeScopeCls : inactiveScopeCls;
+        bookBtn.setAttribute('aria-selected', String(bookVocabScope === 'book'));
+      }
+
+      // Difficulty filter pill active styles
+      document.querySelectorAll('#drawerDiffFilterBar .drawer-diff-pill').forEach((btn) => {
+        const key = btn.dataset.drawerDiff || 'all';
+        const isAct = bookVocabDiffFilter === key;
+        const activeStyleMap = {
+          all: 'bg-gold/18 text-[#F8D97B] border-gold/40 font-bold',
+          advanced: 'bg-roseStudio/20 text-[#FDA4AF] border-roseStudio/45 font-bold',
+          intermediate: 'bg-skyStudio/20 text-[#7DD3FC] border-skyStudio/45 font-bold',
+          basic: 'bg-emeraldStudio/20 text-[#6EE7B7] border-emeraldStudio/45 font-bold',
+          none: 'bg-white/[0.14] text-inkPrimary border-white/[0.3] font-bold'
+        };
+        btn.className = `drawer-diff-pill px-2 py-1 rounded-lg border text-[11px] transition ${isAct ? (activeStyleMap[key] || activeStyleMap.all) : 'font-semibold bg-[#0B0D11] text-inkSecondary hover:text-inkPrimary border-white/[0.08]'}`;
+      });
+
+      const scoped = bookVocabScope === 'page' ? pageEntries : bookEntries;
+      const filtered = scoped.filter(({ item }) => {
+        if (bookVocabDiffFilter === 'all') return true;
+        const d = normalizeDifficulty(item.difficulty) || 'none';
+        return d === bookVocabDiffFilter;
+      });
+
+      if (filtered.length === 0) {
+        const isScopeEmpty = scoped.length === 0;
+        listEl.innerHTML = `
+          <div class="rounded-2xl bg-[#0B0D11]/70 border border-white/[0.08] py-12 px-5 text-center space-y-2">
+            <div class="text-2xl opacity-75">📖</div>
+            <p class="text-sm font-bold text-inkPrimary">${isScopeEmpty ? (bookVocabScope === 'page' ? '이 페이지에 저장한 단어가 아직 없어요' : '이 책에 저장한 단어가 아직 없어요') : '선택한 난이도의 단어가 없어요'}</p>
+            <p class="text-xs text-inkMuted leading-relaxed">${isScopeEmpty ? '본문의 밑줄 표현을 클릭해 [⭐ 단어장에 저장]하면 이 책 단어장에 따로 정리됩니다.' : '상단 난이도 필터를 [전체]로 바꿔 확인해 보세요.'}</p>
+          </div>
+        `;
+        return;
+      }
+
+      listEl.innerHTML = '';
+      filtered.forEach(({ item, rawIdx }) => {
+        const diff = normalizeDifficulty(item.difficulty);
+        const isMastered = item.status === 'mastered';
+        const isStarred = Boolean(item.starred);
+        const itemPageId = getVocabPageId(item);
+        const matchedPage = itemPageId ? bookPages.find(p => p.id === itemPageId) : null;
+        const pageTagText = item.pageLabel || (matchedPage && matchedPage.pageLabel) || '';
+        const canJumpPage = Boolean(matchedPage && matchedPage.id !== page.id);
+
+        const card = document.createElement('article');
+        card.className = `rounded-xl border p-3.5 space-y-2.5 transition ${isMastered ? 'bg-[#0E131B]/70 border-emeraldStudio/25 opacity-80' : 'bg-[#141925] border-white/[0.09]'}`;
+        card.innerHTML = `
+          <div class="flex items-start justify-between gap-2">
+            <div class="flex items-center gap-1.5 flex-wrap min-w-0">
+              <span class="px-2 py-0.5 rounded-lg bg-gold/16 border border-gold/30 font-en text-[14.5px] font-extrabold text-[#F8D97B] break-words">${escapeHtml(item.word)}</span>
+              ${pageTagText ? `<button type="button" class="bv-page-jump px-1.5 py-0.5 rounded-md border text-[10px] font-mono font-bold ${canJumpPage ? 'bg-skyStudio/14 text-skyStudio border-skyStudio/35 hover:bg-skyStudio/25 cursor-pointer' : 'bg-white/[0.05] text-inkMuted border-white/[0.08] cursor-default'}" ${canJumpPage ? `title="${escapeHtml(pageTagText)} 페이지로 이동"` : ''}>${escapeHtml(pageTagText)}${canJumpPage ? ' ↗' : ''}</button>` : ''}
+            </div>
+            <div class="flex items-center gap-1 shrink-0">
+              <button type="button" class="bv-speak-btn w-7 h-7 rounded-lg bg-white/[0.06] hover:bg-white/[0.14] text-inkSecondary hover:text-inkPrimary text-xs flex items-center justify-center transition" title="발음 듣기">🔊</button>
+              <a href="https://en.dict.naver.com/#/search?query=${encodeURIComponent(item.word)}" target="_blank" rel="noopener noreferrer" class="h-7 px-2 rounded-lg bg-emeraldStudio/12 hover:bg-emeraldStudio/22 border border-emeraldStudio/25 text-emeraldStudio text-[10.5px] font-semibold flex items-center transition">사전 ↗</a>
+            </div>
+          </div>
+
+          <div class="space-y-1">
+            <p class="text-[13.5px] font-semibold ${isMastered ? 'text-inkSecondary' : 'text-inkPrimary'} leading-snug">${item.meaning ? escapeHtml(item.meaning) : '<span class="text-inkMuted font-normal">(뜻 미입력)</span>'}</p>
+            ${item.note ? `<p class="text-[11.5px] text-inkSecondary leading-relaxed">${escapeHtml(item.note)}</p>` : ''}
+            ${item.contextEn ? `<p class="font-serif text-[11.5px] text-inkSecondary/80 italic leading-relaxed border-l-2 border-gold/30 pl-2">"${escapeHtml(item.contextEn)}"</p>` : ''}
+          </div>
+
+          <div class="pt-2 border-t border-white/[0.07] flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-1" role="group" aria-label="난이도 변경">
+              <button type="button" data-diff="basic" class="bv-diff-btn px-2 py-1 rounded-md border border-white/[0.1] bg-[#0B0D11] text-[10.5px] font-semibold text-inkSecondary hover:text-inkPrimary transition ${diff === 'basic' ? 'is-active' : ''}">하급</button>
+              <button type="button" data-diff="intermediate" class="bv-diff-btn px-2 py-1 rounded-md border border-white/[0.1] bg-[#0B0D11] text-[10.5px] font-semibold text-inkSecondary hover:text-inkPrimary transition ${diff === 'intermediate' ? 'is-active' : ''}">중급</button>
+              <button type="button" data-diff="advanced" class="bv-diff-btn px-2 py-1 rounded-md border border-white/[0.1] bg-[#0B0D11] text-[10.5px] font-semibold text-inkSecondary hover:text-inkPrimary transition ${diff === 'advanced' ? 'is-active' : ''}">고급</button>
+            </div>
+            <div class="flex items-center gap-1 shrink-0">
+              <button type="button" class="bv-star-btn h-7 px-2 rounded-lg border text-xs flex items-center transition ${isStarred ? 'bg-gold/20 border-gold/45 text-gold' : 'bg-white/[0.04] border-white/[0.08] text-inkMuted hover:text-gold'}" title="${isStarred ? '별표 해제' : '별표'}">${isStarred ? '⭐' : '☆'}</button>
+              <button type="button" class="bv-master-btn h-7 px-2 rounded-lg border text-[11px] font-bold flex items-center transition ${isMastered ? 'bg-emeraldStudio/20 border-emeraldStudio/45 text-emeraldStudio' : 'bg-white/[0.04] border-white/[0.09] text-inkSecondary hover:text-emeraldStudio'}" title="${isMastered ? '학습 중으로' : '외움 처리'}">${isMastered ? '✓ 외움' : '외움'}</button>
+              <button type="button" class="bv-del-btn h-7 px-2 rounded-lg bg-white/[0.03] hover:bg-roseStudio/15 border border-white/[0.08] hover:border-roseStudio/35 text-[11px] font-medium text-inkMuted hover:text-roseStudio transition" title="삭제">삭제</button>
+            </div>
+          </div>
+        `;
+
+        const jumpBtn = card.querySelector('.bv-page-jump');
+        if (jumpBtn && canJumpPage) {
+          jumpBtn.addEventListener('click', () => {
+            activePageId = matchedPage.id;
+            renderActivePage();
+            closeBookVocabDrawer();
+            showToast(`📖 ${matchedPage.pageLabel || matchedPage.chapterEn} 페이지로 이동했어요.`);
+          });
+        }
+        card.querySelector('.bv-speak-btn').addEventListener('click', () => speakEnglish(item.word));
+        card.querySelectorAll('.bv-diff-btn').forEach((dBtn) => {
+          dBtn.addEventListener('click', () => {
+            const clicked = dBtn.dataset.diff || '';
+            const nextDiff = diff === clicked ? '' : clicked;
+            updateBookVocabEntry(rawIdx, { difficulty: nextDiff }, `난이도: ${DIFF_LABELS[nextDiff] || '미지정'}`);
+          });
+        });
+        card.querySelector('.bv-star-btn').addEventListener('click', () => {
+          updateBookVocabEntry(rawIdx, { starred: !isStarred });
+        });
+        card.querySelector('.bv-master-btn').addEventListener('click', () => {
+          updateBookVocabEntry(
+            rawIdx,
+            { status: isMastered ? 'learning' : 'mastered' },
+            isMastered ? `'${item.word}' → 학습 중` : `✅ '${item.word}' 외움 완료!`
+          );
+        });
+        card.querySelector('.bv-del-btn').addEventListener('click', () => deleteBookVocabEntry(rawIdx));
+
+        listEl.appendChild(card);
+      });
     }
 
     // ==================== Sentence Drag Floating Action Bar ====================
@@ -2249,12 +2723,15 @@
           if (Array.isArray(data.bookPages)) {
             bookPages = data.bookPages.map((p, i) => normalizeBookPage(p, i)).filter(Boolean);
             try { localStorage.setItem(STORAGE_BOOK_PAGES_KEY, JSON.stringify(bookPages)); } catch (e) {}
-            if (!bookPages.some(p => p.id === activePageId)) {
+            if (pendingInitialPageId || pendingInitialBookId) {
+              activePageId = resolveInitialActivePageId(bookPages);
+            } else if (!bookPages.some(p => p.id === activePageId)) {
               activePageId = bookPages[0] ? bookPages[0].id : '';
             }
           }
           renderActivePage();
           renderPopoverSaveButton();
+          if (bookVocabDrawerOpen) renderBookVocabDrawer();
         }
         updateCloudBadge(currentUser ? '실시간 ON' : '동기화 ON', currentUser ? 'ok' : 'warn');
       };
@@ -2302,8 +2779,26 @@
         hideSelectionActionBar();
         closeAiTipCard();
         renderActivePage();
+        if (bookVocabDrawerOpen) renderBookVocabDrawer();
       });
       document.getElementById('openAddPageBtn').addEventListener('click', () => openAddPageModal('photo'));
+      document.getElementById('openBookVocabDrawerBtn').addEventListener('click', () => openBookVocabDrawer());
+      document.getElementById('closeBookVocabDrawerBtn').addEventListener('click', closeBookVocabDrawer);
+      document.getElementById('bookVocabDrawerBackdrop').addEventListener('click', closeBookVocabDrawer);
+      document.getElementById('drawerScopePageBtn').addEventListener('click', () => {
+        bookVocabScope = 'page';
+        renderBookVocabDrawer();
+      });
+      document.getElementById('drawerScopeBookBtn').addEventListener('click', () => {
+        bookVocabScope = 'book';
+        renderBookVocabDrawer();
+      });
+      document.getElementById('drawerDiffFilterBar').addEventListener('click', (e) => {
+        const btn = e.target.closest('.drawer-diff-pill');
+        if (!btn) return;
+        bookVocabDiffFilter = btn.dataset.drawerDiff || 'all';
+        renderBookVocabDrawer();
+      });
       document.getElementById('emptyOpenPhotoBtn').addEventListener('click', () => openAddPageModal('photo'));
       document.getElementById('emptyOpenTextBtn').addEventListener('click', () => openAddPageModal('text'));
       document.getElementById('editCurrentPageBtn').addEventListener('click', () => {
@@ -2321,6 +2816,7 @@
         hideSelectionActionBar();
         closeAiTipCard();
         renderActivePage();
+        if (bookVocabDrawerOpen) renderBookVocabDrawer();
         showToast('🗑️ 페이지를 삭제했어요.');
       });
 
@@ -2531,6 +3027,7 @@
           existing.updatedAt = Date.now();
           persistSavedVocab();
           renderActivePage();
+          if (bookVocabDrawerOpen) renderBookVocabDrawer();
           showToast(`난이도: ${DIFF_LABELS[currentPopoverItem.difficulty] || '미지정'}`);
         }
       });
@@ -2578,6 +3075,7 @@
           closeAiTipCard();
           closeAiKeyModal();
           closeAddPageModal();
+          closeBookVocabDrawer();
           const authModal = document.getElementById('authModal');
           if (!authModal.classList.contains('hidden')) {
             authModal.classList.add('hidden');

@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ko" class="dark">
 <head>
-  <link rel="manifest" href="./manifest.json?v=2026.12.23.50" />
+  <link rel="manifest" href="./manifest.json?v=2026.12.23.51" />
   <meta name="theme-color" content="#0B0D11" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black" />
@@ -291,8 +291,8 @@
             aria-selected="true"
             class="flex-1 sm:flex-initial px-4 py-1.5 sm:py-2 rounded-lg text-xs sm:text-[13px] font-bold bg-[#1E2432] text-inkPrimary border border-white/[0.09] shadow-sm transition flex items-center justify-center gap-1.5 whitespace-nowrap"
           >
-            <span>🎬</span>
-            <span>영상별 덱</span>
+            <span id="deckTabIcon">🗂️</span>
+            <span id="deckTabLabel">출처별 덱</span>
             <span id="deckCountTabBadge" class="text-[11px] font-mono text-gold">0</span>
           </button>
           <button
@@ -360,7 +360,66 @@
 
   <main class="max-w-[1400px] mx-auto px-3 sm:px-5 lg:px-7 py-4 sm:py-6 space-y-5">
 
-    <!-- ==================== VIEW 1: VIDEO DECKS GRID ==================== -->
+    <!-- ==================== SOURCE FILTER BAR (전체 / 영상 / 원서 + 책별 칩) ==================== -->
+    <section id="sourceFilterSection" class="studio-card rounded-2xl p-3 sm:p-3.5 space-y-2.5">
+      <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+        <div
+          id="sourceFilterTabs"
+          class="inline-flex p-1 rounded-xl bg-[#0B0D11] border border-white/[0.08] w-full sm:w-auto"
+          role="tablist"
+          aria-label="단어 출처 필터"
+        >
+          <button
+            id="sourceTabAllBtn"
+            type="button"
+            role="tab"
+            data-source-filter="all"
+            aria-selected="true"
+            class="flex-1 sm:flex-initial min-h-[36px] px-3 sm:px-4 py-1.5 rounded-lg text-xs sm:text-[13px] font-bold bg-[#1E2432] text-inkPrimary border border-white/[0.1] transition flex items-center justify-center gap-1.5 whitespace-nowrap"
+          >
+            <span>🌐</span>
+            <span>전체</span>
+            <span id="sourceCountAll" class="font-mono text-[11px] text-gold tabular-nums">0</span>
+          </button>
+          <button
+            id="sourceTabVideoBtn"
+            type="button"
+            role="tab"
+            data-source-filter="video"
+            aria-selected="false"
+            class="flex-1 sm:flex-initial min-h-[36px] px-3 sm:px-4 py-1.5 rounded-lg text-xs sm:text-[13px] font-semibold text-inkSecondary hover:text-inkPrimary border border-transparent transition flex items-center justify-center gap-1.5 whitespace-nowrap"
+          >
+            <span>🎬</span>
+            <span>영상</span>
+            <span id="sourceCountVideo" class="font-mono text-[11px] text-inkMuted tabular-nums">0</span>
+          </button>
+          <button
+            id="sourceTabBookBtn"
+            type="button"
+            role="tab"
+            data-source-filter="book"
+            aria-selected="false"
+            class="flex-1 sm:flex-initial min-h-[36px] px-3 sm:px-4 py-1.5 rounded-lg text-xs sm:text-[13px] font-semibold text-inkSecondary hover:text-inkPrimary border border-transparent transition flex items-center justify-center gap-1.5 whitespace-nowrap"
+          >
+            <span>📖</span>
+            <span>원서</span>
+            <span id="sourceCountBook" class="font-mono text-[11px] text-inkMuted tabular-nums">0</span>
+          </button>
+        </div>
+
+        <p id="sourceFilterHint" class="text-[11px] text-inkMuted hidden md:block">
+          유튜브 영상 단어와 원서 단어가 출처별로 분리되어 관리됩니다.
+        </p>
+      </div>
+
+      <!-- Book-by-Book Filter Chips (visible when [원서] tab is active) -->
+      <div id="bookFilterBar" class="hidden pt-2.5 border-t border-white/[0.07] flex flex-col sm:flex-row sm:items-start gap-2">
+        <span class="text-[11px] font-bold text-emeraldStudio shrink-0 sm:pt-1.5">📖 책별 필터</span>
+        <div id="bookFilterChips" class="flex items-center gap-1.5 flex-wrap flex-1 min-w-0"></div>
+      </div>
+    </section>
+
+    <!-- ==================== VIEW 1: SOURCE DECKS GRID ==================== -->
     <section id="decksOverviewSection" class="space-y-4">
       <!-- Deck Search, Sort & Hide Completed Bar -->
       <div class="studio-card rounded-2xl p-3 sm:p-4 flex flex-col md:flex-row md:items-center gap-2.5 sm:gap-3">
@@ -369,7 +428,7 @@
           <input
             id="deckSearchInput"
             type="text"
-            placeholder="영상 제목으로 덱 검색..."
+            placeholder="영상 또는 책 제목으로 덱 검색..."
             class="w-full pl-8 pr-3 py-2 rounded-xl bg-[#0B0D11] border border-white/[0.09] text-xs sm:text-sm text-inkPrimary placeholder:text-inkMuted focus:outline-none focus:ring-2 focus:ring-gold/30 focus:border-gold/40"
           />
         </div>
@@ -405,15 +464,15 @@
             class="px-3 py-1.5 rounded-xl bg-white/[0.06] hover:bg-white/[0.12] border border-white/[0.1] text-xs sm:text-[13px] font-bold text-inkPrimary hover:text-gold flex items-center gap-1.5 active:scale-95 transition"
           >
             <span>←</span>
-            <span>영상별 덱으로</span>
+            <span>덱 목록으로</span>
           </button>
           <a
             id="deckOpenVideoLink"
             href="./index.html"
             class="px-3 py-1.5 rounded-xl bg-gold/15 hover:bg-gold/25 border border-gold/35 text-[#F8D97B] text-xs font-bold flex items-center gap-1.5 active:scale-95 transition"
           >
-            <span>▶</span>
-            <span>이 영상 공부하러 가기</span>
+            <span id="deckOpenLinkIcon">▶</span>
+            <span id="deckOpenLinkLabel">이 영상 공부하러 가기</span>
           </a>
         </div>
 
@@ -423,6 +482,7 @@
           </div>
           <div class="flex-1 min-w-0 space-y-2">
             <div class="flex items-center gap-2 flex-wrap">
+              <span id="deckDetailSourceBadge" class="px-2 py-0.5 rounded-full text-[11px] font-bold border">🎬 영상</span>
               <span id="deckDetailCountBadge" class="px-2.5 py-0.5 rounded-full bg-gold/18 text-[#F8D97B] border border-gold/35 text-xs font-mono font-bold">0개</span>
               <span id="deckDetailPartsBadge" class="hidden px-2 py-0.5 rounded-full bg-skyStudio/15 text-skyStudio border border-skyStudio/30 text-[11px] font-bold"></span>
               <span id="deckDetailMasteredText" class="text-xs font-semibold text-emeraldStudio font-mono">0 / 0 외움</span>
@@ -581,9 +641,10 @@
   <div id="toastRoot" class="fixed bottom-6 left-1/2 -translate-x-1/2 z-[9999] pointer-events-none"></div>
 
   <script>
-    const APP_VERSION = '2026.12.23.50';
+    const APP_VERSION = '2026.12.23.51';
     const STORAGE_VIDEOS_KEY = 'dual_sub_room_videos_v2';
     const STORAGE_VOCAB_KEY = 'dual_sub_room_saved_vocab_v2';
+    const STORAGE_BOOK_PAGES_KEY = 'dual_sub_room_book_pages_v1';
     const UNLINKED_GROUP_KEY = '__unlinked__';
 
     const FIREBASE_CONFIG = {
@@ -597,7 +658,12 @@
     };
 
     // ==================== State ====================
+    const initialVocabParams = new URLSearchParams(window.location.search || '');
+    const initialSourceParam = (initialVocabParams.get('source') || '').trim().toLowerCase();
+    const initialBookIdParam = (initialVocabParams.get('bookId') || '').trim();
+
     let videos = loadLocalJson(STORAGE_VIDEOS_KEY, []);
+    let bookPagesMeta = loadLocalJson(STORAGE_BOOK_PAGES_KEY, []);
     let savedVocab = normalizeSavedVocab(loadLocalJson(STORAGE_VOCAB_KEY, []));
 
     let cloudDb = null;
@@ -607,10 +673,15 @@
     let activeRoomHandler = null;
     let cloudSyncAllowed = false;
 
-    let currentTopView = 'decks'; // 'decks' | 'all'
+    let sourceFilter = (initialSourceParam === 'video' || initialSourceParam === 'book')
+      ? initialSourceParam
+      : (initialBookIdParam ? 'book' : 'all'); // 'all' | 'video' | 'book'
+    let selectedBookFilter = initialBookIdParam || 'all'; // 'all' | bookId
+
+    let currentTopView = initialBookIdParam ? 'all' : 'decks'; // 'decks' | 'all'
     let activeDeckKey = null;     // null = overview grid, string = focused deck detail
     let reviewMaskMode = 'none';  // 'none' (모두 보기) | 'meaning' (뜻 가리기) | 'english' (영어 가리기)
-    let activeDiffPopoverWord = null;
+    let activeDiffPopoverItemKey = null;
 
     // Deck overview filters
     let deckSearchQuery = '';
@@ -618,7 +689,7 @@
     let hideCompletedDecks = false;
 
     // Deck detail filters
-    let deckDetailPartFilter = 'all';       // 'all' | part videoId
+    let deckDetailPartFilter = 'all';       // 'all' | part videoId or pageId
     let deckDetailStatusFilter = 'all';     // 'all' | 'learning' | 'starred' | 'mastered'
     let deckDetailDifficultyFilter = 'all'; // 'all' | 'advanced' | 'intermediate' | 'basic' | 'none'
     let deckDetailTypeFilter = 'all';       // 'all' | 'word' | 'idiom' | 'sentence'
@@ -783,26 +854,100 @@
       };
     }
 
+    function deriveBookId(bookTitle) {
+      const clean = String(bookTitle || '').trim().toLowerCase()
+        .replace(/[^\p{L}\p{N}]+/gu, '-')
+        .replace(/^-+|-+$/g, '');
+      return clean ? `book_${clean.slice(0, 64)}` : 'book_untitled';
+    }
+
+    function isBookVocabItem(item) {
+      if (!item || typeof item !== 'object') return false;
+      if (String(item.sourceType || '').toLowerCase() === 'book') return true;
+      if (item.bookId || item.bookTitle || item.pageId) return true;
+      if (/^book_/i.test(String(item.videoId || '').trim())) return true;
+      if (String(item.videoTitle || '').trim().startsWith('📖')) return true;
+      return false;
+    }
+
+    function getVocabBookTitle(item) {
+      if (!item) return '내 원서';
+      if (item.bookTitle && String(item.bookTitle).trim()) return String(item.bookTitle).trim();
+      const rawTitle = String(item.videoTitle || '').replace(/^📖\s*/, '').trim();
+      if (rawTitle) {
+        const dotIdx = rawTitle.indexOf(' · ');
+        return (dotIdx > 0 ? rawTitle.slice(0, dotIdx) : rawTitle).trim() || '내 원서';
+      }
+      return '내 원서';
+    }
+
+    function getVocabPageId(item) {
+      if (!item) return '';
+      if (item.pageId && String(item.pageId).trim()) return String(item.pageId).trim();
+      const vid = String(item.videoId || '').trim();
+      return /^book_/i.test(vid) ? vid : '';
+    }
+
+    function getVocabBookId(item) {
+      if (!item) return '';
+      if (item.bookId && String(item.bookId).trim()) return String(item.bookId).trim();
+      const pid = getVocabPageId(item);
+      if (pid && Array.isArray(bookPagesMeta)) {
+        const matchedPage = bookPagesMeta.find(p => p && p.id === pid);
+        if (matchedPage) {
+          return String(matchedPage.bookId || '').trim() || deriveBookId(matchedPage.bookTitle);
+        }
+      }
+      return deriveBookId(getVocabBookTitle(item));
+    }
+
     function normalizeSavedVocab(raw) {
       const arr = Array.isArray(raw) ? raw : (raw && typeof raw === 'object' ? Object.values(raw) : []);
       return arr
         .filter(item => item && typeof item === 'object' && item.word)
-        .map((item, idx) => ({
-          ...item,
-          word: String(item.word || '').trim(),
-          meaning: String(item.meaning || '').trim(),
-          note: String(item.note || '').trim(),
-          difficulty: normalizeDifficulty(item.difficulty),
-          videoId: String(item.videoId || '').trim(),
-          videoTitle: String(item.videoTitle || '').trim(),
-          contextEn: String(item.contextEn || '').trim(),
-          time: (item.time !== undefined && item.time !== null && item.time !== '' && Number.isFinite(Number(item.time))) ? Number(item.time) : null,
-          status: item.status === 'mastered' ? 'mastered' : 'learning',
-          starred: Boolean(item.starred),
-          createdAt: Number.isFinite(Number(item.createdAt)) ? Number(item.createdAt) : 0,
-          updatedAt: Number.isFinite(Number(item.updatedAt)) ? Number(item.updatedAt) : 0,
-          _orderIdx: idx
-        }));
+        .map((item, idx) => {
+          const isBook = isBookVocabItem(item);
+          const bookTitle = isBook ? getVocabBookTitle(item) : '';
+          const bookId = isBook ? getVocabBookId(item) : '';
+          const pageId = isBook ? getVocabPageId(item) : '';
+          const pageLabel = isBook ? String(item.pageLabel || '').trim() : '';
+          const chapterEn = isBook ? String(item.chapterEn || '').trim() : '';
+          return {
+            ...item,
+            word: String(item.word || '').trim(),
+            meaning: String(item.meaning || '').trim(),
+            note: String(item.note || '').trim(),
+            difficulty: normalizeDifficulty(item.difficulty),
+            sourceType: isBook ? 'book' : 'video',
+            bookId,
+            bookTitle,
+            pageId,
+            pageLabel,
+            chapterEn,
+            videoId: isBook ? '' : String(item.videoId || '').trim(),
+            videoTitle: String(item.videoTitle || '').trim(),
+            contextEn: String(item.contextEn || '').trim(),
+            time: (!isBook && item.time !== undefined && item.time !== null && item.time !== '' && Number.isFinite(Number(item.time))) ? Number(item.time) : null,
+            status: item.status === 'mastered' ? 'mastered' : 'learning',
+            starred: Boolean(item.starred),
+            createdAt: Number.isFinite(Number(item.createdAt)) ? Number(item.createdAt) : 0,
+            updatedAt: Number.isFinite(Number(item.updatedAt)) ? Number(item.updatedAt) : 0,
+            _orderIdx: idx,
+            _itemKey: `${idx}:${isBook ? `b:${bookId}:${pageId}` : `v:${String(item.videoId || '').trim()}`}:${String(item.word || '').trim().toLowerCase()}`
+          };
+        });
+    }
+
+    function matchesSourceAndBookFilter(item) {
+      if (!item) return false;
+      const src = item.sourceType === 'book' ? 'book' : 'video';
+      if (sourceFilter === 'video') return src === 'video';
+      if (sourceFilter === 'book') {
+        if (src !== 'book') return false;
+        if (selectedBookFilter !== 'all' && item.bookId !== selectedBookFilter) return false;
+        return true;
+      }
+      return true;
     }
 
     function getVideoGroupKey(videoObjOrId) {
@@ -865,6 +1010,9 @@
     }
 
     function resolveVocabGroupKey(item) {
+      if (item.sourceType === 'book') {
+        return `book:${item.bookId || deriveBookId(item.bookTitle)}`;
+      }
       if (item.videoId) {
         const gk = getVideoGroupKey(item.videoId);
         if (gk) return gk;
@@ -879,6 +1027,13 @@
     }
 
     function resolveVocabJumpUrl(item) {
+      if (item.sourceType === 'book') {
+        const params = new URLSearchParams();
+        if (item.pageId) params.set('pageId', item.pageId);
+        if (item.bookId) params.set('bookId', item.bookId);
+        const qs = params.toString();
+        return qs ? `./reader.html?${qs}` : './reader.html';
+      }
       let targetVid = null;
       if (item.videoId) {
         targetVid = videos.find(v => v.videoId === item.videoId) || null;
@@ -901,7 +1056,7 @@
       return `./index.html?${params.toString()}`;
     }
 
-    // Build consolidated video decks (merging p1..pN into 1 original video deck!)
+    // Build consolidated decks for BOTH Videos (merging p1..pN) and Books (grouped by bookId)
     function buildVideoDecks() {
       const videoGroupsMap = new Map();
       const videoOrderMap = new Map();
@@ -918,39 +1073,60 @@
 
       const decksMap = new Map();
 
-      // Seed decks from savedVocab so every saved word belongs to a deck
+      // Seed decks from savedVocab so every saved word belongs to either a Video deck or a Book deck
       savedVocab.forEach((item, listIdx) => {
         const groupKey = resolveVocabGroupKey(item);
+        const isBook = item.sourceType === 'book';
         if (!decksMap.has(groupKey)) {
-          const matchedParts = (videoGroupsMap.get(groupKey) || []).slice().sort((a, b) => {
-            const pA = getVideoPartNumber(a);
-            const pB = getVideoPartNumber(b);
-            if (pA && pB && pA !== pB) return pA - pB;
-            return (a.startSec || 0) - (b.startSec || 0);
-          });
-          const isUnlinked = groupKey === UNLINKED_GROUP_KEY;
-          const isTitleFallback = groupKey.startsWith('title:');
-          const youtubeId = (!isUnlinked && !isTitleFallback && /^[A-Za-z0-9_-]{11}$/.test(groupKey))
-            ? groupKey
-            : (matchedParts[0] && /^[A-Za-z0-9_-]{11}$/.test(getVideoGroupKey(matchedParts[0])) ? getVideoGroupKey(matchedParts[0]) : '');
-          const title = isUnlinked
-            ? '기타 · 직접 추가한 단어'
-            : (matchedParts.length > 0
-                ? getCleanGroupTitle(matchedParts)
-                : (stripPartPrefixFromTitle(item.videoTitle) || `YouTube (${groupKey})`));
-          decksMap.set(groupKey, {
-            key: groupKey,
-            youtubeId,
-            title,
-            parts: matchedParts,
-            items: [],
-            masteredCount: 0,
-            learningCount: 0,
-            starredCount: 0,
-            latestTs: 0,
-            earliestListIdx: listIdx,
-            videoOrderIdx: videoOrderMap.has(groupKey) ? videoOrderMap.get(groupKey) : 99999
-          });
+          if (isBook) {
+            decksMap.set(groupKey, {
+              key: groupKey,
+              sourceType: 'book',
+              bookId: item.bookId || deriveBookId(item.bookTitle),
+              youtubeId: '',
+              title: item.bookTitle || '내 원서',
+              parts: [],
+              items: [],
+              masteredCount: 0,
+              learningCount: 0,
+              starredCount: 0,
+              latestTs: 0,
+              earliestListIdx: listIdx,
+              videoOrderIdx: 99999
+            });
+          } else {
+            const matchedParts = (videoGroupsMap.get(groupKey) || []).slice().sort((a, b) => {
+              const pA = getVideoPartNumber(a);
+              const pB = getVideoPartNumber(b);
+              if (pA && pB && pA !== pB) return pA - pB;
+              return (a.startSec || 0) - (b.startSec || 0);
+            });
+            const isUnlinked = groupKey === UNLINKED_GROUP_KEY;
+            const isTitleFallback = groupKey.startsWith('title:');
+            const youtubeId = (!isUnlinked && !isTitleFallback && /^[A-Za-z0-9_-]{11}$/.test(groupKey))
+              ? groupKey
+              : (matchedParts[0] && /^[A-Za-z0-9_-]{11}$/.test(getVideoGroupKey(matchedParts[0])) ? getVideoGroupKey(matchedParts[0]) : '');
+            const title = isUnlinked
+              ? '기타 · 직접 추가한 단어'
+              : (matchedParts.length > 0
+                  ? getCleanGroupTitle(matchedParts)
+                  : (stripPartPrefixFromTitle(item.videoTitle) || `YouTube (${groupKey})`));
+            decksMap.set(groupKey, {
+              key: groupKey,
+              sourceType: 'video',
+              bookId: '',
+              youtubeId,
+              title,
+              parts: matchedParts,
+              items: [],
+              masteredCount: 0,
+              learningCount: 0,
+              starredCount: 0,
+              latestTs: 0,
+              earliestListIdx: listIdx,
+              videoOrderIdx: videoOrderMap.has(groupKey) ? videoOrderMap.get(groupKey) : 99999
+            });
+          }
         }
         const deck = decksMap.get(groupKey);
         deck.items.push(item);
@@ -962,43 +1138,65 @@
         if (listIdx < deck.earliestListIdx) deck.earliestListIdx = listIdx;
       });
 
-      // Also track per-part breakdown inside each deck (including parts referenced by saved items)
+      // Compute per-part (videos) or per-page (books) stats
       decksMap.forEach((deck) => {
-        const partMap = new Map();
-        deck.parts.forEach((p) => {
-          const pNum = getVideoPartNumber(p);
-          partMap.set(p.videoId, {
-            videoId: p.videoId,
-            partNum: pNum,
-            label: pNum > 0 ? `Part ${pNum}` : p.title,
-            count: 0
-          });
-        });
-        deck.items.forEach((item) => {
-          if (!item.videoId) return;
-          if (!partMap.has(item.videoId)) {
-            const pNum = getVideoPartNumber(item.videoId, item.videoTitle);
-            if (pNum > 0 || deck.parts.length > 1) {
-              partMap.set(item.videoId, {
-                videoId: item.videoId,
-                partNum: pNum,
-                label: pNum > 0 ? `Part ${pNum}` : item.videoId,
+        if (deck.sourceType === 'book') {
+          const pageMap = new Map();
+          deck.items.forEach((item) => {
+            const pKey = item.pageId || item.pageLabel || 'default_page';
+            const pLabel = item.pageLabel || item.chapterEn || 'Page';
+            if (!pageMap.has(pKey)) {
+              pageMap.set(pKey, {
+                videoId: pKey,
+                partNum: parseInt(String(pLabel).replace(/[^\d]/g, ''), 10) || 999,
+                label: pLabel,
                 count: 0
               });
             }
-          }
-          if (partMap.has(item.videoId)) {
-            partMap.get(item.videoId).count += 1;
-          }
-        });
-        deck.partStats = Array.from(partMap.values()).sort((a, b) => (a.partNum || 999) - (b.partNum || 999));
-        deck.isMultiPart = deck.partStats.length > 1;
+            pageMap.get(pKey).count += 1;
+          });
+          deck.partStats = Array.from(pageMap.values()).sort((a, b) => (a.partNum - b.partNum) || a.label.localeCompare(b.label));
+          deck.isMultiPart = deck.partStats.length > 1;
+          deck.primaryPageId = (deck.items[0] && deck.items[0].pageId) || '';
+          deck.primaryVideoId = '';
+        } else {
+          const partMap = new Map();
+          deck.parts.forEach((p) => {
+            const pNum = getVideoPartNumber(p);
+            partMap.set(p.videoId, {
+              videoId: p.videoId,
+              partNum: pNum,
+              label: pNum > 0 ? `Part ${pNum}` : p.title,
+              count: 0
+            });
+          });
+          deck.items.forEach((item) => {
+            if (!item.videoId) return;
+            if (!partMap.has(item.videoId)) {
+              const pNum = getVideoPartNumber(item.videoId, item.videoTitle);
+              if (pNum > 0 || deck.parts.length > 1) {
+                partMap.set(item.videoId, {
+                  videoId: item.videoId,
+                  partNum: pNum,
+                  label: pNum > 0 ? `Part ${pNum}` : item.videoId,
+                  count: 0
+                });
+              }
+            }
+            if (partMap.has(item.videoId)) {
+              partMap.get(item.videoId).count += 1;
+            }
+          });
+          deck.partStats = Array.from(partMap.values()).sort((a, b) => (a.partNum || 999) - (b.partNum || 999));
+          deck.isMultiPart = deck.partStats.length > 1;
+          deck.primaryVideoId = (deck.parts[0] && deck.parts[0].videoId) || (deck.items[0] && deck.items[0].videoId) || '';
+          deck.primaryPageId = '';
+        }
         deck.totalCount = deck.items.length;
         deck.unmasteredCount = deck.totalCount - deck.masteredCount;
         deck.ratio = deck.totalCount > 0 ? deck.masteredCount / deck.totalCount : 0;
         deck.percent = Math.round(deck.ratio * 100);
         deck.isAllMastered = deck.totalCount > 0 && deck.masteredCount === deck.totalCount;
-        deck.primaryVideoId = (deck.parts[0] && deck.parts[0].videoId) || (deck.items[0] && deck.items[0].videoId) || '';
       });
 
       return Array.from(decksMap.values());
@@ -1006,7 +1204,7 @@
 
     // ==================== Mutations & Real-Time Firebase Sync ====================
     function persistSavedVocabChanges() {
-      const cleanList = savedVocab.map(({ _orderIdx, ...rest }) => rest);
+      const cleanList = savedVocab.map(({ _orderIdx, _itemKey, ...rest }) => rest);
       try {
         localStorage.setItem(STORAGE_VOCAB_KEY, JSON.stringify(cleanList));
       } catch (e) {}
@@ -1021,21 +1219,40 @@
       }
     }
 
-    function updateVocabItem(word, patch, toastMsg = '') {
-      const idx = savedVocab.findIndex(item => item.word.toLowerCase() === String(word || '').toLowerCase());
+    function findSavedVocabIndex(itemOrKey) {
+      if (itemOrKey && typeof itemOrKey === 'object') {
+        if (itemOrKey._itemKey) {
+          const byKey = savedVocab.findIndex(x => x._itemKey === itemOrKey._itemKey);
+          if (byKey >= 0) return byKey;
+        }
+        return savedVocab.findIndex(x =>
+          x.word.toLowerCase() === String(itemOrKey.word || '').toLowerCase()
+          && x.sourceType === itemOrKey.sourceType
+          && (x.bookId || '') === (itemOrKey.bookId || '')
+        );
+      }
+      const keyStr = String(itemOrKey || '');
+      const byKey = savedVocab.findIndex(x => x._itemKey === keyStr);
+      if (byKey >= 0) return byKey;
+      return savedVocab.findIndex(item => item.word.toLowerCase() === keyStr.toLowerCase());
+    }
+
+    function updateVocabItem(itemOrKey, patch, toastMsg = '') {
+      const idx = findSavedVocabIndex(itemOrKey);
       if (idx < 0) return;
       savedVocab[idx] = {
         ...savedVocab[idx],
         ...patch,
         updatedAt: Date.now()
       };
+      savedVocab = normalizeSavedVocab(savedVocab);
       persistSavedVocabChanges();
       renderAll();
       if (toastMsg) showToast(toastMsg, 2000);
     }
 
-    function deleteVocabItem(word) {
-      const idx = savedVocab.findIndex(item => item.word.toLowerCase() === String(word || '').toLowerCase());
+    function deleteVocabItem(itemOrKey) {
+      const idx = findSavedVocabIndex(itemOrKey);
       if (idx < 0) return;
       const removed = savedVocab[idx];
       if (!confirm(`'${removed.word}' 표현을 단어장에서 삭제할까요?`)) return;
@@ -1144,21 +1361,21 @@
     function closeVocabDiffPopover() {
       const pop = document.getElementById('vocabDiffPopover');
       if (pop) pop.classList.remove('is-open');
-      activeDiffPopoverWord = null;
+      activeDiffPopoverItemKey = null;
     }
 
-    function openVocabDiffPopover(anchorEl, word, currentDiff) {
+    function openVocabDiffPopover(anchorEl, item) {
       const pop = document.getElementById('vocabDiffPopover');
-      if (!pop || !anchorEl) return;
+      if (!pop || !anchorEl || !item) return;
 
-      const normWord = String(word || '').toLowerCase();
-      if (pop.classList.contains('is-open') && activeDiffPopoverWord === normWord) {
+      const itemKey = item._itemKey || String(item.word || '').toLowerCase();
+      if (pop.classList.contains('is-open') && activeDiffPopoverItemKey === itemKey) {
         closeVocabDiffPopover();
         return;
       }
 
-      activeDiffPopoverWord = normWord;
-      const curKey = normalizeDifficulty(currentDiff);
+      activeDiffPopoverItemKey = itemKey;
+      const curKey = normalizeDifficulty(item.difficulty);
       const choices = [
         { key: 'advanced', meta: getDifficultyMeta('advanced') },
         { key: 'intermediate', meta: getDifficultyMeta('intermediate') },
@@ -1182,7 +1399,7 @@
           e.stopPropagation();
           closeVocabDiffPopover();
           if (key !== curKey) {
-            updateVocabItem(word, { difficulty: key }, `'${word}' 난이도 → ${meta.label}`);
+            updateVocabItem(item, { difficulty: key }, `'${item.word}' 난이도 → ${meta.label}`);
           }
         });
         pop.appendChild(btn);
@@ -1203,14 +1420,17 @@
 
     function createWordCardEl(item, options = {}) {
       const { showVideoMeta = true, deckTitle = '' } = options;
+      const isBook = item.sourceType === 'book';
       const isMastered = item.status === 'mastered';
       const isStarred = Boolean(item.starred);
       const type = inferVocabType(item);
       const typeMeta = getTypeMeta(type);
       const diffMeta = getDifficultyMeta(item.difficulty);
-      const partNum = getVideoPartNumber(item.videoId, item.videoTitle);
+      const partNum = isBook ? 0 : getVideoPartNumber(item.videoId, item.videoTitle);
       const jumpUrl = resolveVocabJumpUrl(item);
-      const cleanVideoTitle = deckTitle || stripPartPrefixFromTitle(item.videoTitle) || '';
+      const cleanSourceTitle = isBook
+        ? (item.bookTitle || deckTitle || '내 원서')
+        : (deckTitle || stripPartPrefixFromTitle(item.videoTitle) || '');
 
       const isMeaningMask = reviewMaskMode === 'meaning';
       const isEnglishMask = reviewMaskMode === 'english';
@@ -1219,9 +1439,24 @@
       card.className = `word-card rounded-2xl p-4 flex flex-col justify-between gap-3 ${isMastered ? 'is-mastered' : ''} ${isEnglishMask ? 'english-masked' : ''}`;
 
       const meaningMaskCls = isMeaningMask ? 'meaning-masked' : '';
+      const sourceBadgeHtml = isBook
+        ? `<span class="px-1.5 py-0.5 rounded-md bg-emeraldStudio/14 text-[#6EE7B7] border border-emeraldStudio/30 text-[10px] font-bold whitespace-nowrap">📖 원서</span>`
+        : '';
+      const pageOrPartPillHtml = isBook
+        ? (item.pageLabel ? `<span class="px-1.5 py-0.5 rounded-md bg-skyStudio/12 text-skyStudio border border-skyStudio/25 text-[10px] font-mono font-bold">${escapeHtml(item.pageLabel)}</span>` : '')
+        : (partNum > 0 ? `<span class="px-1.5 py-0.5 rounded-md bg-skyStudio/12 text-skyStudio border border-skyStudio/25 text-[10px] font-mono font-bold">P${partNum}</span>` : '');
+
+      const jumpBtnHtml = isBook
+        ? (jumpUrl
+            ? `<a href="${jumpUrl}" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-emeraldStudio/14 hover:bg-emeraldStudio/24 border border-emeraldStudio/35 text-[#6EE7B7] text-[11.5px] font-bold active:scale-95 transition whitespace-nowrap" title="원서 읽기 화면에서 해당 페이지 열기"><span>📖 원서에서 보기</span>${item.pageLabel ? `<span class="font-mono text-[10.5px] opacity-90">${escapeHtml(item.pageLabel)}</span>` : ''}</a>`
+            : '')
+        : (jumpUrl
+            ? `<a href="${jumpUrl}" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-gold/16 hover:bg-gold/26 border border-gold/35 text-[#F8D97B] text-[11.5px] font-bold active:scale-95 transition whitespace-nowrap" title="공부방에서 해당 영상·시점으로 바로 이동"><span>▶ 영상에서 보기</span>${typeof item.time === 'number' ? `<span class="font-mono text-[10.5px] opacity-90 tabular-nums">${formatTime(item.time)}</span>` : ''}</a>`
+            : (typeof item.time === 'number' ? `<span class="text-[11px] font-mono text-inkMuted bg-white/[0.04] px-2 py-1 rounded-md border border-white/[0.07] tabular-nums">${formatTime(item.time)}</span>` : ''));
+
       card.innerHTML = `
         <div class="space-y-2.5 min-w-0">
-          <!-- Top Row: Word + Difficulty Badge + Type + Quick Tools -->
+          <!-- Top Row: Word + Difficulty Badge + Type + Source/Part + Quick Tools -->
           <div class="flex items-start justify-between gap-2">
             <div class="flex items-center gap-1.5 flex-wrap min-w-0">
               <span class="px-2.5 py-0.5 rounded-lg bg-gold/16 border border-gold/30 font-en text-[15px] sm:text-base font-extrabold text-[#F8D97B] break-words"><span class="english-mask-content">${escapeHtml(item.word)}</span></span>
@@ -1232,7 +1467,8 @@
                 title="클릭해서 난이도 변경 (고급 / 중급 / 하급 / 미지정)"
               ><span class="inline-block w-1.5 h-1.5 rounded-full" style="background:${diffMeta.dotColor}"></span><span>${diffMeta.label}</span><span class="opacity-70 text-[9px]">▾</span></button>
               <span class="px-1.5 py-0.5 rounded-md border text-[10px] font-bold ${typeMeta.cls}">${typeMeta.label}</span>
-              ${partNum > 0 ? `<span class="px-1.5 py-0.5 rounded-md bg-skyStudio/12 text-skyStudio border border-skyStudio/25 text-[10px] font-mono font-bold">P${partNum}</span>` : ''}
+              ${sourceBadgeHtml}
+              ${pageOrPartPillHtml}
             </div>
             <div class="flex items-center gap-1 shrink-0">
               <button type="button" class="card-speak-btn w-7 h-7 rounded-lg bg-white/[0.06] hover:bg-white/[0.14] text-inkSecondary hover:text-inkPrimary text-xs flex items-center justify-center transition" title="발음 듣기">🔊</button>
@@ -1259,11 +1495,8 @@
         <!-- Bottom Action Bar -->
         <div class="pt-2.5 border-t border-white/[0.07] flex flex-wrap items-center justify-between gap-2">
           <div class="flex items-center gap-1.5 min-w-0 flex-1">
-            ${jumpUrl
-              ? `<a href="${jumpUrl}" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-gold/16 hover:bg-gold/26 border border-gold/35 text-[#F8D97B] text-[11.5px] font-bold active:scale-95 transition whitespace-nowrap" title="공부방에서 해당 영상·시점으로 바로 이동"><span>▶ 영상에서 보기</span>${typeof item.time === 'number' ? `<span class="font-mono text-[10.5px] opacity-90 tabular-nums">${formatTime(item.time)}</span>` : ''}</a>`
-              : (typeof item.time === 'number' ? `<span class="text-[11px] font-mono text-inkMuted bg-white/[0.04] px-2 py-1 rounded-md border border-white/[0.07] tabular-nums">${formatTime(item.time)}</span>` : '')
-            }
-            ${showVideoMeta && cleanVideoTitle ? `<span class="text-[11px] text-inkMuted truncate" title="${escapeHtml(cleanVideoTitle)}">${escapeHtml(cleanVideoTitle)}</span>` : ''}
+            ${jumpBtnHtml}
+            ${showVideoMeta && cleanSourceTitle ? `<span class="text-[11px] text-inkMuted truncate" title="${escapeHtml(cleanSourceTitle)}">${escapeHtml(cleanSourceTitle)}</span>` : ''}
           </div>
           <div class="flex items-center gap-1.5 shrink-0">
             <button
@@ -1289,7 +1522,7 @@
       if (diffBtn) {
         diffBtn.addEventListener('click', (e) => {
           e.stopPropagation();
-          openVocabDiffPopover(diffBtn, item.word, item.difficulty);
+          openVocabDiffPopover(diffBtn, item);
         });
       }
       card.querySelector('.card-speak-btn').addEventListener('click', (e) => {
@@ -1315,36 +1548,168 @@
       });
       card.querySelector('.card-star-btn').addEventListener('click', (e) => {
         e.stopPropagation();
-        updateVocabItem(item.word, { starred: !isStarred });
+        updateVocabItem(item, { starred: !isStarred });
       });
       card.querySelector('.card-master-btn').addEventListener('click', (e) => {
         e.stopPropagation();
         updateVocabItem(
-          item.word,
+          item,
           { status: isMastered ? 'learning' : 'mastered' },
           isMastered ? `'${item.word}' → 학습 중` : `✅ '${item.word}' 외움 완료!`
         );
       });
       card.querySelector('.card-delete-btn').addEventListener('click', (e) => {
         e.stopPropagation();
-        deleteVocabItem(item.word);
+        deleteVocabItem(item);
       });
 
       return card;
     }
 
-    function renderHeaderStats(decks) {
-      const total = savedVocab.length;
-      const mastered = savedVocab.filter(x => x.status === 'mastered').length;
-      const learning = total - mastered;
-      const starred = savedVocab.filter(x => x.starred).length;
+    function filterDecksBySource(allDecks) {
+      return allDecks.filter(d => {
+        if (sourceFilter === 'video') return d.sourceType === 'video';
+        if (sourceFilter === 'book') {
+          if (d.sourceType !== 'book') return false;
+          if (selectedBookFilter !== 'all' && d.bookId !== selectedBookFilter) return false;
+          return true;
+        }
+        return true;
+      });
+    }
 
-      document.getElementById('headerSummaryBadge').textContent = `${total}개`;
+    function renderSourceFilterBar(allDecks) {
+      const videoItemsCount = savedVocab.filter(x => x.sourceType !== 'book').length;
+      const bookItemsCount = savedVocab.filter(x => x.sourceType === 'book').length;
+      const allCount = savedVocab.length;
+
+      document.getElementById('sourceCountAll').textContent = String(allCount);
+      document.getElementById('sourceCountVideo').textContent = String(videoItemsCount);
+      document.getElementById('sourceCountBook').textContent = String(bookItemsCount);
+
+      const baseTab = 'flex-1 sm:flex-initial min-h-[36px] px-3 sm:px-4 py-1.5 rounded-lg text-xs sm:text-[13px] transition flex items-center justify-center gap-1.5 whitespace-nowrap active:scale-95';
+      const inactiveTab = `${baseTab} font-semibold text-inkSecondary hover:text-inkPrimary border border-transparent`;
+      const activeMap = {
+        all: `${baseTab} font-bold bg-[#1E2432] text-inkPrimary border border-white/[0.12] shadow-sm`,
+        video: `${baseTab} font-bold bg-gold/18 text-[#F8D97B] border border-gold/40 shadow-sm`,
+        book: `${baseTab} font-bold bg-emeraldStudio/18 text-[#6EE7B7] border border-emeraldStudio/40 shadow-sm`
+      };
+      document.querySelectorAll('#sourceFilterTabs [data-source-filter]').forEach((btn) => {
+        const key = btn.dataset.sourceFilter || 'all';
+        const isAct = sourceFilter === key;
+        btn.setAttribute('aria-selected', String(isAct));
+        btn.className = isAct ? (activeMap[key] || activeMap.all) : inactiveTab;
+      });
+
+      const hintEl = document.getElementById('sourceFilterHint');
+      if (hintEl) {
+        if (sourceFilter === 'video') {
+          hintEl.textContent = '유튜브 영상에서 저장한 단어만 표시됩니다 (원서 단어 제외).';
+        } else if (sourceFilter === 'book') {
+          hintEl.textContent = '원서 읽기에서 저장한 단어만 책별로 분리해 모아 봅니다.';
+        } else {
+          hintEl.textContent = '유튜브 영상 단어와 원서 단어가 출처별로 분리되어 관리됩니다.';
+        }
+      }
+
+      const bookBar = document.getElementById('bookFilterBar');
+      const chipsWrap = document.getElementById('bookFilterChips');
+      if (!bookBar || !chipsWrap) return;
+
+      if (sourceFilter !== 'book') {
+        bookBar.classList.add('hidden');
+        return;
+      }
+
+      bookBar.classList.remove('hidden');
+      const bookDecks = allDecks
+        .filter(d => d.sourceType === 'book')
+        .sort((a, b) => (b.latestTs - a.latestTs) || (b.totalCount - a.totalCount));
+
+      const validBookIds = new Set(['all', ...bookDecks.map(d => d.bookId)]);
+      if (!validBookIds.has(selectedBookFilter)) {
+        selectedBookFilter = 'all';
+      }
+
+      if (bookDecks.length === 0) {
+        chipsWrap.innerHTML = `
+          <div class="flex flex-wrap items-center gap-2 text-xs text-inkMuted py-0.5">
+            <span>아직 원서에서 저장한 단어가 없어요.</span>
+            <a href="./reader.html" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emeraldStudio/14 hover:bg-emeraldStudio/24 border border-emeraldStudio/35 text-[#6EE7B7] font-bold transition">📖 원서 읽으러 가기 ↗</a>
+          </div>
+        `;
+        return;
+      }
+
+      const chips = [
+        { id: 'all', label: '전체 원서', count: bookItemsCount, icon: '📚' },
+        ...bookDecks.map(d => ({ id: d.bookId, label: d.title, count: d.totalCount, icon: '📖' }))
+      ];
+
+      chipsWrap.innerHTML = chips.map(c => {
+        const isAct = selectedBookFilter === c.id;
+        const cls = isAct
+          ? 'bg-emeraldStudio/20 text-[#6EE7B7] border-emeraldStudio/45 font-bold shadow-sm'
+          : 'bg-[#0B0D11] text-inkSecondary hover:text-inkPrimary border-white/[0.1] font-medium';
+        return `<button type="button" data-book-filter="${escapeHtml(c.id)}" aria-pressed="${isAct}" class="book-chip-btn min-h-[34px] px-3 py-1.5 rounded-xl border text-xs inline-flex items-center gap-1.5 transition active:scale-95 max-w-full ${cls}"><span>${c.icon}</span><span class="truncate max-w-[200px] sm:max-w-[260px]">${escapeHtml(c.label)}</span><span class="font-mono text-[11px] opacity-85 tabular-nums">${c.count}</span></button>`;
+      }).join('');
+
+      chipsWrap.querySelectorAll('.book-chip-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const picked = btn.dataset.bookFilter || 'all';
+          selectedBookFilter = picked;
+          allVideoFilter = 'all';
+          if (currentTopView === 'decks') {
+            if (picked !== 'all') {
+              activeDeckKey = `book:${picked}`;
+              deckDetailPartFilter = 'all';
+              deckDetailStatusFilter = 'all';
+              deckDetailDifficultyFilter = 'all';
+              deckDetailTypeFilter = 'all';
+              deckDetailSearchQuery = '';
+              const sIn = document.getElementById('deckDetailSearchInput');
+              if (sIn) sIn.value = '';
+            } else {
+              activeDeckKey = null;
+            }
+          }
+          renderAll();
+        });
+      });
+    }
+
+    function renderHeaderStats(allDecks) {
+      const scopedDecks = filterDecksBySource(allDecks);
+      const scopedItems = savedVocab.filter(matchesSourceAndBookFilter);
+      const total = scopedItems.length;
+      const mastered = scopedItems.filter(x => x.status === 'mastered').length;
+      const learning = total - mastered;
+      const starred = scopedItems.filter(x => x.starred).length;
+
+      document.getElementById('headerSummaryBadge').textContent = `${savedVocab.length}개`;
+      const videoDeckCount = allDecks.filter(d => d.sourceType === 'video').length;
+      const bookDeckCount = allDecks.filter(d => d.sourceType === 'book').length;
       document.getElementById('headerProgressSubtitle').textContent =
-        total > 0
-          ? `총 ${decks.length}개 영상 덱 · ${mastered}/${total} 외움 (${Math.round((mastered / total) * 100)}%)`
-          : '공부방에서 단어를 저장하면 영상별로 자동 정리됩니다';
-      document.getElementById('deckCountTabBadge').textContent = String(decks.length);
+        savedVocab.length > 0
+          ? `영상 ${videoDeckCount}개 · 원서 ${bookDeckCount}권 · 현재 보기 ${mastered}/${total} 외움 (${total ? Math.round((mastered / total) * 100) : 0}%)`
+          : '공부방과 원서실에서 단어를 저장하면 출처별로 자동 정리됩니다';
+
+      const deckIconEl = document.getElementById('deckTabIcon');
+      const deckLabelEl = document.getElementById('deckTabLabel');
+      if (deckIconEl && deckLabelEl) {
+        if (sourceFilter === 'video') {
+          deckIconEl.textContent = '🎬';
+          deckLabelEl.textContent = '영상별 덱';
+        } else if (sourceFilter === 'book') {
+          deckIconEl.textContent = '📖';
+          deckLabelEl.textContent = '책별 덱';
+        } else {
+          deckIconEl.textContent = '🗂️';
+          deckLabelEl.textContent = '출처별 덱';
+        }
+      }
+
+      document.getElementById('deckCountTabBadge').textContent = String(scopedDecks.length);
       document.getElementById('allCountTabBadge').textContent = String(total);
       document.getElementById('statLearningCount').textContent = String(learning);
       document.getElementById('statStarredCount').textContent = String(starred);
@@ -1369,12 +1734,13 @@
       }
     }
 
-    function renderDecksGrid(decks) {
+    function renderDecksGrid(allDecks) {
       const grid = document.getElementById('decksGrid');
       grid.innerHTML = '';
 
+      const scopedDecks = filterDecksBySource(allDecks);
       const q = deckSearchQuery.trim().toLowerCase();
-      let filtered = decks.filter(d => {
+      let filtered = scopedDecks.filter(d => {
         if (hideCompletedDecks && d.isAllMastered) return false;
         if (q && !d.title.toLowerCase().includes(q)) return false;
         return true;
@@ -1393,43 +1759,65 @@
       }
 
       if (filtered.length === 0) {
-        const msg = savedVocab.length === 0
-          ? '아직 저장한 단어가 없어요'
-          : (hideCompletedDecks && !q ? '모든 영상의 단어를 다 외웠어요! 🎉' : '조건에 맞는 영상 덱이 없어요');
-        const sub = savedVocab.length === 0
-          ? '공부방에서 모르는 단어나 숙어를 저장하면 영상별 덱이 자동으로 만들어집니다.'
+        const isBookTab = sourceFilter === 'book';
+        const isNoScopedData = scopedDecks.length === 0;
+        const msg = isNoScopedData
+          ? (isBookTab ? '아직 원서에서 저장한 단어가 없어요' : (sourceFilter === 'video' ? '아직 영상에서 저장한 단어가 없어요' : '아직 저장한 단어가 없어요'))
+          : (hideCompletedDecks && !q ? '모든 덱의 단어를 다 외웠어요! 🎉' : '조건에 맞는 덱이 없어요');
+        const sub = isNoScopedData
+          ? (isBookTab ? '원서 읽기 화면에서 밑줄 표현을 저장하면 책별 덱이 자동으로 만들어집니다.' : '공부방이나 원서실에서 모르는 단어를 저장하면 덱이 자동으로 만들어집니다.')
           : '검색어나 숨기기 옵션을 조정해 보세요.';
+        const ctaHtml = isNoScopedData
+          ? (isBookTab
+              ? '<a href="./reader.html" class="inline-flex items-center gap-1.5 mt-2 px-4 py-2 rounded-xl bg-emeraldStudio text-obsidian text-xs font-bold hover:brightness-105 transition">📖 원서 읽으러 가기</a>'
+              : '<a href="./index.html" class="inline-flex items-center gap-1.5 mt-2 px-4 py-2 rounded-xl bg-gold text-obsidian text-xs font-bold hover:brightness-105 transition">← 공부방으로 가기</a>')
+          : '';
         grid.innerHTML = `
           <div class="col-span-full studio-card rounded-2xl py-14 px-6 text-center space-y-2.5">
-            <div class="text-3xl opacity-80">🗂️</div>
+            <div class="text-3xl opacity-80">${isBookTab ? '📖' : '🗂️'}</div>
             <p class="text-base font-bold text-inkPrimary">${msg}</p>
             <p class="text-xs sm:text-sm text-inkMuted max-w-md mx-auto">${sub}</p>
-            ${savedVocab.length === 0 ? '<a href="./index.html" class="inline-flex items-center gap-1.5 mt-2 px-4 py-2 rounded-xl bg-gold text-obsidian text-xs font-bold hover:brightness-105 transition">← 공부방으로 가기</a>' : ''}
+            ${ctaHtml}
           </div>
         `;
         return;
       }
 
       filtered.forEach((deck) => {
+        const isBook = deck.sourceType === 'book';
         const card = document.createElement('button');
         card.type = 'button';
         card.className = 'deck-card text-left rounded-2xl overflow-hidden flex flex-col w-full';
-        const thumbUrl = deck.youtubeId ? `https://i.ytimg.com/vi/${encodeURIComponent(deck.youtubeId)}/hqdefault.jpg` : '';
-        const barColor = deck.isAllMastered ? 'bg-emeraldStudio' : 'bg-gold';
+        const thumbUrl = (!isBook && deck.youtubeId) ? `https://i.ytimg.com/vi/${encodeURIComponent(deck.youtubeId)}/hqdefault.jpg` : '';
+        const barColor = deck.isAllMastered ? 'bg-emeraldStudio' : (isBook ? 'bg-emeraldStudio' : 'bg-gold');
         const statusBadge = deck.isAllMastered
           ? '<span class="px-2 py-0.5 rounded-md bg-emeraldStudio/90 text-obsidian text-[10.5px] font-extrabold shadow">✓ 모두 외움</span>'
           : `<span class="px-2 py-0.5 rounded-md bg-obsidian/85 text-[#F8D97B] border border-gold/40 text-[10.5px] font-mono font-bold backdrop-blur-sm">남음 ${deck.unmasteredCount}</span>`;
 
+        const coverHtml = isBook
+          ? `<div class="w-full h-full flex flex-col items-center justify-center gap-1.5 bg-gradient-to-br from-[#132924] via-[#151D2C] to-[#0D1119] px-4 text-center">
+               <span class="text-3xl drop-shadow">📖</span>
+               <span class="font-en text-xs font-bold text-[#A7F3D0]/85 line-clamp-1">${escapeHtml(deck.title)}</span>
+             </div>`
+          : (thumbUrl
+              ? `<img src="${thumbUrl}" alt="" loading="lazy" class="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105" />`
+              : `<div class="w-full h-full flex items-center justify-center bg-gradient-to-br from-[#1C2230] to-[#0E1117] text-3xl opacity-70">🎬</div>`);
+
+        const multiBadge = deck.isMultiPart
+          ? `<span class="px-2 py-0.5 rounded-full bg-black/75 text-skyStudio border border-skyStudio/35 text-[10px] font-bold backdrop-blur-sm">${deck.partStats.length}${isBook ? '페이지' : '파트'}</span>`
+          : '';
+        const kindBadge = isBook
+          ? '<span class="px-2 py-0.5 rounded-full bg-emeraldStudio/25 text-[#A7F3D0] border border-emeraldStudio/45 text-[10px] font-bold backdrop-blur-sm">📖 원서</span>'
+          : '';
+
         card.innerHTML = `
           <div class="relative aspect-video w-full bg-[#0E1118] overflow-hidden border-b border-white/[0.06]">
-            ${thumbUrl
-              ? `<img src="${thumbUrl}" alt="" loading="lazy" class="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105" />`
-              : `<div class="w-full h-full flex items-center justify-center bg-gradient-to-br from-[#1C2230] to-[#0E1117] text-3xl opacity-70">📝</div>`
-            }
+            ${coverHtml}
             <div class="absolute inset-0 bg-gradient-to-t from-black/75 via-black/15 to-transparent"></div>
-            <div class="absolute top-2.5 left-2.5 flex items-center gap-1.5">
-              <span class="px-2.5 py-0.5 rounded-full bg-gold text-obsidian text-[11px] font-mono font-extrabold shadow-md">${deck.totalCount}개</span>
-              ${deck.isMultiPart ? `<span class="px-2 py-0.5 rounded-full bg-black/75 text-skyStudio border border-skyStudio/35 text-[10px] font-bold backdrop-blur-sm">${deck.partStats.length}파트</span>` : ''}
+            <div class="absolute top-2.5 left-2.5 flex items-center gap-1.5 flex-wrap">
+              <span class="px-2.5 py-0.5 rounded-full ${isBook ? 'bg-emeraldStudio text-obsidian' : 'bg-gold text-obsidian'} text-[11px] font-mono font-extrabold shadow-md">${deck.totalCount}개</span>
+              ${kindBadge}
+              ${multiBadge}
             </div>
             <div class="absolute top-2.5 right-2.5">
               ${statusBadge}
@@ -1454,6 +1842,9 @@
         card.addEventListener('click', () => {
           closeVocabDiffPopover();
           activeDeckKey = deck.key;
+          if (isBook && sourceFilter === 'book') {
+            selectedBookFilter = deck.bookId;
+          }
           deckDetailPartFilter = 'all';
           deckDetailStatusFilter = 'all';
           deckDetailDifficultyFilter = 'all';
@@ -1484,21 +1875,33 @@
       return inferVocabType(item) === typeFilter;
     }
 
-    function renderDeckDetail(decks) {
+    function renderDeckDetail(allDecks) {
       closeVocabDiffPopover();
-      const deck = decks.find(d => d.key === activeDeckKey);
+      const deck = allDecks.find(d => d.key === activeDeckKey);
       if (!deck) {
         activeDeckKey = null;
         return false;
       }
 
+      const isBook = deck.sourceType === 'book';
       const thumbWrap = document.getElementById('deckDetailThumbWrap');
       const thumbImg = document.getElementById('deckDetailThumb');
-      if (deck.youtubeId) {
+      if (!isBook && deck.youtubeId) {
         thumbImg.src = `https://i.ytimg.com/vi/${encodeURIComponent(deck.youtubeId)}/hqdefault.jpg`;
         thumbWrap.classList.remove('hidden');
       } else {
         thumbWrap.classList.add('hidden');
+      }
+
+      const srcBadge = document.getElementById('deckDetailSourceBadge');
+      if (srcBadge) {
+        if (isBook) {
+          srcBadge.textContent = '📖 원서';
+          srcBadge.className = 'px-2 py-0.5 rounded-full text-[11px] font-bold border bg-emeraldStudio/16 text-[#6EE7B7] border-emeraldStudio/40';
+        } else {
+          srcBadge.textContent = '🎬 영상';
+          srcBadge.className = 'px-2 py-0.5 rounded-full text-[11px] font-bold border bg-skyStudio/14 text-skyStudio border-skyStudio/35';
+        }
       }
 
       document.getElementById('deckDetailTitle').textContent = deck.title;
@@ -1506,11 +1909,25 @@
       document.getElementById('deckDetailMasteredText').textContent = `${deck.masteredCount} / ${deck.totalCount} 외움 (${deck.percent}%)`;
       const bar = document.getElementById('deckDetailProgressBar');
       bar.style.width = `${deck.percent}%`;
-      bar.className = `h-full rounded-full transition-all duration-300 ${deck.isAllMastered ? 'bg-emeraldStudio' : 'bg-gold'}`;
+      bar.className = `h-full rounded-full transition-all duration-300 ${deck.isAllMastered ? 'bg-emeraldStudio' : (isBook ? 'bg-emeraldStudio' : 'bg-gold')}`;
 
       const openLink = document.getElementById('deckOpenVideoLink');
-      if (deck.primaryVideoId) {
+      const openIcon = document.getElementById('deckOpenLinkIcon');
+      const openLabel = document.getElementById('deckOpenLinkLabel');
+      if (isBook) {
+        const params = new URLSearchParams();
+        if (deck.primaryPageId) params.set('pageId', deck.primaryPageId);
+        if (deck.bookId) params.set('bookId', deck.bookId);
+        openLink.href = `./reader.html${params.toString() ? `?${params.toString()}` : ''}`;
+        openLink.className = 'px-3 py-1.5 rounded-xl bg-emeraldStudio/15 hover:bg-emeraldStudio/25 border border-emeraldStudio/35 text-[#6EE7B7] text-xs font-bold flex items-center gap-1.5 active:scale-95 transition';
+        if (openIcon) openIcon.textContent = '📖';
+        if (openLabel) openLabel.textContent = '이 원서 읽으러 가기';
+        openLink.classList.remove('hidden');
+      } else if (deck.primaryVideoId) {
         openLink.href = `./index.html?videoId=${encodeURIComponent(deck.primaryVideoId)}`;
+        openLink.className = 'px-3 py-1.5 rounded-xl bg-gold/15 hover:bg-gold/25 border border-gold/35 text-[#F8D97B] text-xs font-bold flex items-center gap-1.5 active:scale-95 transition';
+        if (openIcon) openIcon.textContent = '▶';
+        if (openLabel) openLabel.textContent = '이 영상 공부하러 가기';
         openLink.classList.remove('hidden');
       } else {
         openLink.classList.add('hidden');
@@ -1520,7 +1937,7 @@
       const partWrap = document.getElementById('deckDetailPartFilterWrap');
       const partListEl = document.getElementById('deckDetailPartFilterList');
       if (deck.isMultiPart) {
-        partsBadge.textContent = `${deck.partStats.length}파트 통합`;
+        partsBadge.textContent = isBook ? `${deck.partStats.length}페이지` : `${deck.partStats.length}파트 통합`;
         partsBadge.classList.remove('hidden');
         partWrap.classList.remove('hidden');
 
@@ -1546,10 +1963,17 @@
         partWrap.classList.add('hidden');
       }
 
-      // Scope by part + keyword search first
+      // Scope by part/page + keyword search first
       const q = deckDetailSearchQuery.trim().toLowerCase();
       const baseScoped = deck.items.filter(item => {
-        if (deckDetailPartFilter !== 'all' && item.videoId !== deckDetailPartFilter) return false;
+        if (deckDetailPartFilter !== 'all') {
+          if (isBook) {
+            const pKey = item.pageId || item.pageLabel || 'default_page';
+            if (pKey !== deckDetailPartFilter) return false;
+          } else if (item.videoId !== deckDetailPartFilter) {
+            return false;
+          }
+        }
         if (q) {
           const hit = (item.word || '').toLowerCase().includes(q)
             || (item.meaning || '').toLowerCase().includes(q)
@@ -1608,7 +2032,7 @@
       );
       items = sortWordItems(items, deckDetailSortBy);
 
-      document.getElementById('deckDetailResultCountLabel').textContent = `총 ${items.length}개 표시 중 (이 영상 ${deck.totalCount}개)`;
+      document.getElementById('deckDetailResultCountLabel').textContent = `총 ${items.length}개 표시 중 (${isBook ? '이 원서' : '이 영상'} ${deck.totalCount}개)`;
       const hasDeckFilter = Boolean(
         q ||
         deckDetailPartFilter !== 'all' ||
@@ -1631,28 +2055,40 @@
       return true;
     }
 
-    function renderAllWordsView(decks) {
+    function renderAllWordsView(allDecks) {
       closeVocabDiffPopover();
-      // Populate video dropdown with counts
+      const sourceScopedItems = savedVocab.filter(matchesSourceAndBookFilter);
+      const scopedDecks = filterDecksBySource(allDecks);
+
+      // Populate source/book/video dropdown with counts
       const vidSelect = document.getElementById('allVideoFilterSelect');
-      const sortedDecksForDropdown = decks.slice().sort((a, b) => b.totalCount - a.totalCount);
+      const sortedDecksForDropdown = scopedDecks.slice().sort((a, b) => b.totalCount - a.totalCount);
       const validKeys = new Set(['all', ...sortedDecksForDropdown.map(d => d.key)]);
       if (!validKeys.has(allVideoFilter)) allVideoFilter = 'all';
 
+      const allOptionLabel = sourceFilter === 'video'
+        ? `모든 영상 (${sourceScopedItems.length})`
+        : (sourceFilter === 'book'
+            ? (selectedBookFilter !== 'all'
+                ? `선택한 원서 (${sourceScopedItems.length})`
+                : `모든 원서 (${sourceScopedItems.length})`)
+            : `모든 출처 (${sourceScopedItems.length})`);
+
       vidSelect.innerHTML = [
-        `<option value="all">모든 영상 (${savedVocab.length})</option>`,
+        `<option value="all">${allOptionLabel}</option>`,
         ...sortedDecksForDropdown.map(d => {
-          const shortTitle = d.title.length > 42 ? `${d.title.slice(0, 42)}…` : d.title;
-          return `<option value="${escapeHtml(d.key)}">${escapeHtml(shortTitle)} (${d.totalCount})</option>`;
+          const prefix = sourceFilter === 'all' ? (d.sourceType === 'book' ? '📖 ' : '🎬 ') : '';
+          const shortTitle = d.title.length > 40 ? `${d.title.slice(0, 40)}…` : d.title;
+          return `<option value="${escapeHtml(d.key)}">${prefix}${escapeHtml(shortTitle)} (${d.totalCount})</option>`;
         })
       ].join('');
       vidSelect.value = allVideoFilter;
 
-      const deckTitleMap = new Map(decks.map(d => [d.key, d.title]));
+      const deckTitleMap = new Map(allDecks.map(d => [d.key, d.title]));
 
-      // Base scope: video + keyword search
+      // Base scope: source/book filter + dropdown + keyword search
       const q = allSearchQuery.trim().toLowerCase();
-      const baseScoped = savedVocab.filter(item => {
+      const baseScoped = sourceScopedItems.filter(item => {
         if (allVideoFilter !== 'all' && resolveVocabGroupKey(item) !== allVideoFilter) return false;
         if (q) {
           const gTitle = (deckTitleMap.get(resolveVocabGroupKey(item)) || '').toLowerCase();
@@ -1661,13 +2097,14 @@
             || (item.note || '').toLowerCase().includes(q)
             || (item.contextEn || '').toLowerCase().includes(q)
             || (item.videoTitle || '').toLowerCase().includes(q)
+            || (item.bookTitle || '').toLowerCase().includes(q)
             || gTitle.includes(q);
           if (!hit) return false;
         }
         return true;
       });
 
-      // Status tab counts reflect active Video + Difficulty + Type + Search
+      // Status tab counts reflect active Source + Dropdown + Difficulty + Type + Search
       const preStatusList = baseScoped.filter(
         item => matchesDifficultyFilter(item, allDifficultyFilter) && matchesTypeFilter(item, allTypeFilter)
       );
@@ -1686,7 +2123,7 @@
         });
       });
 
-      // Difficulty pill counts reflect active Video + Status + Type + Search
+      // Difficulty pill counts reflect active Source + Dropdown + Status + Type + Search
       const statusScoped = baseScoped.filter(item => matchesStatusFilter(item, allStatusFilter));
       const forDiffCounts = statusScoped.filter(item => matchesTypeFilter(item, allTypeFilter));
       const diffWrap = document.getElementById('allDiffFilters');
@@ -1698,7 +2135,7 @@
         });
       });
 
-      // Type pill counts reflect active Video + Status + Difficulty + Search
+      // Type pill counts reflect active Source + Dropdown + Status + Difficulty + Search
       const forTypeCounts = statusScoped.filter(item => matchesDifficultyFilter(item, allDifficultyFilter));
       const typeWrap = document.getElementById('allTypeFilters');
       typeWrap.innerHTML = createTypeFiltersHtml(forTypeCounts, allTypeFilter);
@@ -1715,7 +2152,8 @@
       );
       finalItems = sortWordItems(finalItems, allSortBy);
 
-      document.getElementById('allResultCountLabel').textContent = `총 ${finalItems.length}개 표시 중 (전체 ${savedVocab.length}개)`;
+      const scopeLabel = sourceFilter === 'video' ? '영상' : (sourceFilter === 'book' ? '원서' : '전체');
+      document.getElementById('allResultCountLabel').textContent = `총 ${finalItems.length}개 표시 중 (${scopeLabel} ${sourceScopedItems.length}개)`;
       const hasAnyFilter = Boolean(
         q ||
         allVideoFilter !== 'all' ||
@@ -1728,18 +2166,25 @@
       const listEl = document.getElementById('allWordsList');
       listEl.innerHTML = '';
       if (finalItems.length === 0) {
-        listEl.innerHTML = `<div class="col-span-full studio-card rounded-2xl py-12 px-5 text-center space-y-2"><div class="text-2xl opacity-75">📚</div><p class="text-sm font-bold text-inkPrimary">${savedVocab.length === 0 ? '아직 저장한 단어가 없어요' : '조건에 맞는 단어가 없어요'}</p><p class="text-xs text-inkMuted">${savedVocab.length === 0 ? '공부방에서 단어나 숙어를 저장하면 여기에 실시간으로 동기화됩니다.' : '난이도·유형 필터나 검색어를 초기화해 보세요.'}</p></div>`;
+        const emptyTitle = sourceScopedItems.length === 0
+          ? (sourceFilter === 'book' ? '아직 원서에서 저장한 단어가 없어요' : (sourceFilter === 'video' ? '아직 영상에서 저장한 단어가 없어요' : '아직 저장한 단어가 없어요'))
+          : '조건에 맞는 단어가 없어요';
+        const emptyDesc = sourceScopedItems.length === 0
+          ? (sourceFilter === 'book' ? '원서 읽기 페이지에서 단어를 저장하면 책별로 자동 정리됩니다.' : '공부방이나 원서실에서 단어를 저장하면 여기에 실시간으로 동기화됩니다.')
+          : '난이도·유형 필터나 검색어를 초기화해 보세요.';
+        listEl.innerHTML = `<div class="col-span-full studio-card rounded-2xl py-12 px-5 text-center space-y-2"><div class="text-2xl opacity-75">${sourceFilter === 'book' ? '📖' : '📚'}</div><p class="text-sm font-bold text-inkPrimary">${emptyTitle}</p><p class="text-xs text-inkMuted">${emptyDesc}</p></div>`;
         return;
       }
 
       finalItems.forEach(item => {
-        const gTitle = deckTitleMap.get(resolveVocabGroupKey(item)) || stripPartPrefixFromTitle(item.videoTitle);
+        const gTitle = deckTitleMap.get(resolveVocabGroupKey(item)) || (item.sourceType === 'book' ? item.bookTitle : stripPartPrefixFromTitle(item.videoTitle));
         listEl.appendChild(createWordCardEl(item, { showVideoMeta: true, deckTitle: gTitle }));
       });
     }
 
     function renderAll() {
       const decks = buildVideoDecks();
+      renderSourceFilterBar(decks);
       renderHeaderStats(decks);
 
       const tabDecks = document.getElementById('viewTabDecksBtn');
@@ -1787,17 +2232,18 @@
         showToast('다운로드할 단어가 없어요.');
         return;
       }
-      const header = ['표현(영어)', '뜻(한국어)', '난이도', '메모', '상태', '별표', '유형', '타임스탬프', '영상 제목', '예문'];
+      const header = ['표현(영어)', '뜻(한국어)', '난이도', '출처', '책/영상 제목', '페이지/시점', '메모', '상태', '별표', '유형', '예문'];
       const rows = savedVocab.map(item => [
         item.word,
         item.meaning || '',
         getDifficultyMeta(item.difficulty).label,
+        item.sourceType === 'book' ? '원서' : '영상',
+        item.sourceType === 'book' ? (item.bookTitle || '') : (stripPartPrefixFromTitle(item.videoTitle) || ''),
+        item.sourceType === 'book' ? (item.pageLabel || '') : (typeof item.time === 'number' ? formatTime(item.time) : ''),
         item.note || '',
         item.status === 'mastered' ? '외움' : '학습 중',
         item.starred ? '⭐' : '',
         getTypeMeta(inferVocabType(item)).label,
-        typeof item.time === 'number' ? formatTime(item.time) : '',
-        stripPartPrefixFromTitle(item.videoTitle) || '',
         item.contextEn || ''
       ]);
       const csv = '\uFEFF' + [header, ...rows].map(row => row.map(c => `"${String(c).replace(/"/g, '""')}"`).join(',')).join('\r\n');
@@ -1863,10 +2309,15 @@
           if (data.videos) {
             videos = normalizeVideosList(data.videos);
           }
+          if (Array.isArray(data.bookPages)) {
+            bookPagesMeta = data.bookPages
+              .filter(p => p && typeof p === 'object')
+              .map(p => ({ id: p.id || '', bookId: p.bookId || '', bookTitle: p.bookTitle || '', pageLabel: p.pageLabel || '' }));
+          }
           if (data.savedVocab !== undefined) {
             savedVocab = normalizeSavedVocab(data.savedVocab);
             try {
-              localStorage.setItem(STORAGE_VOCAB_KEY, JSON.stringify(savedVocab.map(({ _orderIdx, ...r }) => r)));
+              localStorage.setItem(STORAGE_VOCAB_KEY, JSON.stringify(savedVocab.map(({ _orderIdx, _itemKey, ...r }) => r)));
             } catch (e) {}
           }
           renderAll();
@@ -1907,9 +2358,30 @@
 
     // ==================== Events & Boot ====================
     function initEvents() {
+      const sourceTabsEl = document.getElementById('sourceFilterTabs');
+      if (sourceTabsEl) {
+        sourceTabsEl.addEventListener('click', (e) => {
+          const btn = e.target.closest('[data-source-filter]');
+          if (!btn) return;
+          const next = btn.dataset.sourceFilter || 'all';
+          if (next === sourceFilter) return;
+          sourceFilter = next;
+          if (sourceFilter !== 'book') {
+            selectedBookFilter = 'all';
+          }
+          activeDeckKey = null;
+          allVideoFilter = 'all';
+          renderAll();
+        });
+      }
+
       document.getElementById('viewTabDecksBtn').addEventListener('click', () => {
         currentTopView = 'decks';
-        activeDeckKey = null;
+        if (sourceFilter === 'book' && selectedBookFilter !== 'all') {
+          activeDeckKey = `book:${selectedBookFilter}`;
+        } else {
+          activeDeckKey = null;
+        }
         renderAll();
       });
       document.getElementById('viewTabAllBtn').addEventListener('click', () => {
@@ -1918,6 +2390,9 @@
       });
       document.getElementById('backToDecksBtn').addEventListener('click', () => {
         activeDeckKey = null;
+        if (sourceFilter === 'book') {
+          selectedBookFilter = 'all';
+        }
         renderAll();
       });
       const reviewMaskSwitcher = document.getElementById('reviewMaskSwitcher');
