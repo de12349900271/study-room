@@ -1,5 +1,5 @@
 {
-  "version": "2026.12.23.52",
-  "updatedAt": "2026-12-29T09:37:00Z",
-  "notes": "원서 읽기(reader.html) 사진 업로드 AI 분석(gemini-3.8-flash 우선) + 미리보기 수정, 텍스트/JSON 붙여넣기 지원 및 저작권 보호(GitHub 원문 미포함 · Firebase 전용 저장)"
+  "version": "2026.12.23.53",
+  "updatedAt": "2026-12-29T10:56:00Z",
+  "notes": "모바일 홈 최상단 '방금 직전까지 본 영상(이어서 보기)' 고정 카드 추가, manifest orientation any 해제 및 태블릿 가로 2단 레이아웃(좌 영상+나우플레잉 / 우 스크립트) 복구"
 }

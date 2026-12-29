@@ -2,7 +2,7 @@
 <html lang="ko" class="dark">
 <head>
   <!-- PWA App Manifest & Icons -->
-  <link rel="manifest" href="./manifest.json?v=2026.12.23.52" />
+  <link rel="manifest" href="./manifest.json?v=2026.12.23.53" />
   <meta name="theme-color" content="#0B0D11" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black" />
@@ -1030,6 +1030,91 @@
       }
       body.script-collapsed #floatingOpenScriptBtn {
         display: inline-flex !important;
+      }
+    }
+
+    /* Tablet Landscape (768px ~ 1023px in landscape orientation):
+       Restore PC-identical 2-column studio split (Left: Video + NOW PLAYING | Right: Scrollable Script) */
+    @media (min-width: 768px) and (max-width: 1023px) and (orientation: landscape) {
+      body:not(.mobile-home-mode) #studioHeader {
+        position: sticky !important;
+        top: 0 !important;
+        left: auto !important;
+        right: auto !important;
+        transform: none !important;
+        opacity: 1 !important;
+        pointer-events: auto !important;
+        padding-top: env(safe-area-inset-top, 0px) !important;
+      }
+      body:not(.mobile-home-mode) #mobileHeaderPullTab,
+      body:not(.mobile-home-mode) #mobileHeaderCloseBtn,
+      body:not(.mobile-home-mode) #mobileScriptToggleWrap,
+      body:not(.mobile-home-mode) #mobileVocabToggleBtn {
+        display: none !important;
+      }
+      body:not(.mobile-home-mode) #studyWorkspaceMain {
+        display: block !important;
+        padding: 12px 18px 20px !important;
+        overflow: visible !important;
+      }
+      body:not(.mobile-home-mode) #studyWorkspaceMain > div {
+        display: grid !important;
+        grid-template-columns: repeat(12, minmax(0, 1fr)) !important;
+        gap: 16px !important;
+        align-items: start !important;
+      }
+      body:not(.mobile-home-mode):not(.script-collapsed) #videoStageColumn {
+        grid-column: span 7 / span 7 !important;
+        position: sticky !important;
+        top: 60px !important;
+        background: transparent !important;
+        display: flex !important;
+        flex-direction: column !important;
+        gap: 8px !important;
+      }
+      body:not(.mobile-home-mode) #videoPlayerDeckCard {
+        border-radius: 14px !important;
+        background: #141821 !important;
+        border: 1px solid rgba(255, 255, 255, 0.08) !important;
+      }
+      body:not(.mobile-home-mode):not(.script-collapsed) #videoAspectStage {
+        max-height: calc(100dvh - 210px) !important;
+        margin-left: auto;
+        margin-right: auto;
+      }
+      body:not(.mobile-home-mode) #pinnedNowPlayingCard {
+        border-radius: 14px !important;
+        background: #141821 !important;
+        border: 1px solid rgba(255, 255, 255, 0.08) !important;
+        margin-top: 0 !important;
+      }
+      body:not(.mobile-home-mode):not(.script-collapsed) #scriptSideColumn {
+        grid-column: span 5 / span 5 !important;
+        display: flex !important;
+        flex-direction: column !important;
+        gap: 10px !important;
+        min-height: 0 !important;
+        overflow: visible !important;
+        padding-bottom: 12px !important;
+      }
+      body:not(.mobile-home-mode):not(.vocab-tab-active):not(.script-collapsed) #scriptControlsBar {
+        display: flex !important;
+      }
+      body:not(.mobile-home-mode):not(.vocab-tab-active):not(.script-collapsed) #scriptPanel {
+        display: block !important;
+        border-radius: 14px !important;
+        background: #141821 !important;
+        border: 1px solid rgba(255, 255, 255, 0.08) !important;
+      }
+      body:not(.mobile-home-mode).vocab-tab-active:not(.script-collapsed) #vocabPanel {
+        border-radius: 14px !important;
+        background: #141821 !important;
+        border: 1px solid rgba(255, 255, 255, 0.08) !important;
+      }
+      body:not(.mobile-home-mode) #scriptListContainer,
+      body:not(.mobile-home-mode) #savedVocabList {
+        max-height: calc(100dvh - 165px) !important;
+        overflow-y: auto !important;
       }
     }
 
@@ -2407,6 +2492,86 @@
         .m-subs-hcard { width: 244px; min-width: 244px; }
       }
 
+      /* Pinned "방금 직전까지 본 영상" Continue Watching Card (Mobile Home Top) */
+      #mHomeLastWatchedWrap {
+        background: #0F0F0F;
+        border-bottom: 4px solid #1C1C1C;
+        padding-bottom: 6px;
+        margin-bottom: 6px;
+      }
+      .m-lw-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        padding: 4px 12px 8px;
+      }
+      .m-lw-kicker {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        font-size: 12.5px;
+        font-weight: 800;
+        letter-spacing: -0.01em;
+        color: #F8D97B;
+      }
+      .m-lw-dot {
+        width: 7px;
+        height: 7px;
+        border-radius: 999px;
+        background: #FF0033;
+        box-shadow: 0 0 0 3px rgba(255, 0, 51, 0.22);
+        flex-shrink: 0;
+      }
+      .m-lw-timeago {
+        font-size: 11px;
+        font-weight: 600;
+        color: #9E9E9E;
+        white-space: nowrap;
+      }
+      .m-lw-resume-badge {
+        position: absolute;
+        left: 10px;
+        top: 10px;
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        padding: 4px 10px;
+        border-radius: 999px;
+        background: rgba(15, 15, 15, 0.86);
+        border: 1px solid rgba(248, 217, 123, 0.55);
+        color: #F8D97B;
+        font-size: 11.5px;
+        font-weight: 800;
+        letter-spacing: -0.01em;
+        backdrop-filter: blur(6px);
+        -webkit-backdrop-filter: blur(6px);
+        box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45);
+      }
+      .m-lw-play-pill {
+        position: absolute;
+        left: 10px;
+        bottom: 10px;
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        padding: 3px 8px;
+        border-radius: 6px;
+        background: rgba(255, 0, 51, 0.92);
+        color: #FFFFFF;
+        font-size: 11px;
+        font-weight: 800;
+        letter-spacing: 0.01em;
+        box-shadow: 0 4px 12px rgba(255, 0, 51, 0.35);
+      }
+      #mHomeLastWatchedWrap .m-video-card {
+        margin-bottom: 0;
+      }
+      #mHomeLastWatchedWrap .m-thumb-progress {
+        height: 4px;
+        background: rgba(255, 255, 255, 0.28);
+      }
+
       /* Galaxy Z Fold unfolded & Tablet (640px ~ 1023px): 2-column grid for crisp readability */
       @media (min-width: 640px) {
         .m-feed-grid {
@@ -2416,15 +2581,33 @@
           padding: 4px 16px 16px;
         }
         .m-feed-grid .m-video-thumb-wrap,
-        #mHomeHeroWrap .m-video-thumb-wrap {
+        #mHomeHeroWrap .m-video-thumb-wrap,
+        #mHomeLastWatchedWrap .m-video-thumb-wrap {
           border-radius: 12px;
         }
-        #mHomeHeroWrap {
-          padding: 4px 16px 0;
+        #mHomeHeroWrap,
+        #mHomeLastWatchedWrap {
+          padding-left: 16px;
+          padding-right: 16px;
         }
+        #mHomeHeroWrap {
+          padding-top: 4px;
+          padding-bottom: 0;
+        }
+        #mHomeLastWatchedWrap {
+          padding-top: 4px;
+          padding-bottom: 12px;
+        }
+        #mHomeLastWatchedWrap .m-lw-head,
+        #mHomeLastWatchedWrap .m-video-card,
         #mHomeHeroWrap .m-video-card {
           max-width: 720px;
-          margin: 0 auto;
+          margin-left: auto;
+          margin-right: auto;
+        }
+        #mHomeLastWatchedWrap .m-lw-head {
+          padding-left: 2px;
+          padding-right: 2px;
         }
         .m-feed-grid .m-video-info-row {
           padding: 10px 2px 6px;
@@ -2877,6 +3060,9 @@
     <section id="mViewHome" class="flex-1 flex flex-col">
       <!-- Category Chips Horizontal Bar (🧭 + 전체 + PC 동일 카테고리들) -->
       <div id="mHomeCategoryChipsBar" class="m-hscroll m-chip-bar" role="tablist" aria-label="홈 카테고리 필터"></div>
+
+      <!-- Pinned Last-Watched Video ("방금 직전까지 본 영상" — hidden when no history) -->
+      <div id="mHomeLastWatchedWrap" class="hidden" aria-label="방금 직전까지 본 영상"></div>
 
       <!-- Featured First Video Card (Large Thumbnail) -->
       <div id="mHomeHeroWrap"></div>
@@ -4019,6 +4205,7 @@
     const STORAGE_ACTIVE_VIDEO_KEY = 'dual_sub_room_active_video_v2';
     const STORAGE_BOOKMARKS_KEY = 'dual_sub_room_bookmarks_v1';
     const STORAGE_WATCH_PROGRESS_KEY = 'dual_sub_room_watch_progress_v1';
+    const STORAGE_LAST_WATCHED_KEY = 'dual_sub_room_last_watched_v1';
     const STORAGE_WORD_DICT_CACHE_KEY = 'dual_sub_room_word_dict_cache_v1';
     const STORAGE_RATE_KEY = 'dual_sub_room_playback_rate_v1';
     const STORAGE_SYNC_OFFSETS_KEY = 'dual_sub_room_sync_offsets_v1';
@@ -4794,6 +4981,9 @@
       if (libModal && !libModal.classList.contains('hidden')) {
         renderVideoLibrary();
       }
+      if (typeof renderMobileYouTubeApp === 'function') {
+        renderMobileYouTubeApp();
+      }
     }
 
     function loadWatchProgress() {
@@ -4807,6 +4997,50 @@
       try {
         localStorage.setItem(STORAGE_WATCH_PROGRESS_KEY, JSON.stringify(watchProgress));
       } catch (e) {}
+    }
+
+    function loadLastWatchedMeta() {
+      try {
+        const raw = localStorage.getItem(STORAGE_LAST_WATCHED_KEY);
+        if (!raw) return null;
+        const parsed = JSON.parse(raw);
+        if (!parsed || typeof parsed !== 'object' || !parsed.videoId) return null;
+        const updatedAt = Number(parsed.updatedAt) || 0;
+        if (updatedAt <= 0) return null;
+        return {
+          videoId: String(parsed.videoId),
+          youtubeId: String(parsed.youtubeId || ''),
+          title: String(parsed.title || ''),
+          lastTime: Math.max(0, Number(parsed.lastTime) || 0),
+          duration: Math.max(0, Number(parsed.duration) || 0),
+          updatedAt
+        };
+      } catch (e) { return null; }
+    }
+
+    function recordLastWatchedMeta(videoId, options = {}) {
+      if (!videoId) return null;
+      const vObj = videos.find(x => x.videoId === videoId) || null;
+      const prog = watchProgress[videoId] || null;
+      const now = Number(options.updatedAt) || Date.now();
+      const lastTime = Number.isFinite(Number(options.lastTime))
+        ? Math.max(0, Math.round(Number(options.lastTime) * 10) / 10)
+        : (prog ? Math.max(0, Number(prog.lastTime) || 0) : 0);
+      const duration = Number.isFinite(Number(options.duration)) && Number(options.duration) > 0
+        ? Math.round(Number(options.duration) * 10) / 10
+        : (prog && Number(prog.duration) > 0 ? Number(prog.duration) : estimateVideoDuration(vObj));
+      const record = {
+        videoId: String(videoId),
+        youtubeId: vObj ? getYoutubeId(vObj) : String(options.youtubeId || ''),
+        title: vObj ? String(vObj.title || '') : String(options.title || ''),
+        lastTime,
+        duration,
+        updatedAt: now
+      };
+      try {
+        localStorage.setItem(STORAGE_LAST_WATCHED_KEY, JSON.stringify(record));
+      } catch (e) {}
+      return record;
     }
 
     function estimateVideoDuration(videoObj) {
@@ -4966,6 +5200,7 @@
       lastProgressSavedKey = videoId;
       lastProgressSavedSec = safeTime;
       saveWatchProgressLocal();
+      recordLastWatchedMeta(videoId, { lastTime: safeTime, duration: entry.duration, updatedAt: now });
 
       // Update UI immediately
       updateActiveVideoProgressUI();
@@ -4973,6 +5208,9 @@
       const libModal = document.getElementById('videoLibraryModal');
       if (libModal && !libModal.classList.contains('hidden')) {
         renderVideoLibrary();
+      }
+      if (typeof renderMobileYouTubeApp === 'function') {
+        renderMobileYouTubeApp();
       }
 
       // Lightweight Firebase write: common shared path studyRoom/watchProgress/{videoId}
@@ -5556,6 +5794,7 @@
       if (!group) return;
       const targetPart = pickResumePartForGroup(group);
       if (!targetPart) return;
+      recordLastWatchedMeta(targetPart.videoId);
       if (activeTab !== 'script' && typeof switchToScriptTabFn === 'function') {
         switchToScriptTabFn();
       }
@@ -6260,6 +6499,198 @@
       return card;
     }
 
+    function formatRelativeWatchedTime(ts) {
+      const n = Number(ts) || 0;
+      if (!n) return '';
+      const diffSec = Math.max(0, Math.floor((Date.now() - n) / 1000));
+      if (diffSec < 60) return '방금 전';
+      const diffMin = Math.floor(diffSec / 60);
+      if (diffMin < 60) return `${diffMin}분 전`;
+      const diffHour = Math.floor(diffMin / 60);
+      if (diffHour < 24) return `${diffHour}시간 전`;
+      const diffDay = Math.floor(diffHour / 24);
+      if (diffDay === 1) return '어제';
+      if (diffDay < 7) return `${diffDay}일 전`;
+      const d = new Date(n);
+      return `${d.getMonth() + 1}월 ${d.getDate()}일`;
+    }
+
+    function getLatestWatchedCardData(allGroups) {
+      if (!Array.isArray(allGroups) || allGroups.length === 0) return null;
+      const lookupByVideoId = new Map();
+      const lookupByGroupKey = new Map();
+      allGroups.forEach((group) => {
+        if (!group) return;
+        lookupByGroupKey.set(group.key, group);
+        const parts = Array.isArray(group.parts) ? group.parts : [];
+        parts.forEach((partObj, idx) => {
+          if (partObj && partObj.videoId) {
+            lookupByVideoId.set(partObj.videoId, { group, partObj, partIdx: idx });
+          }
+        });
+      });
+
+      let best = null;
+      const considerCandidate = (videoId, rawUpdatedAt, fallbackLastTime = 0, fallbackDuration = 0) => {
+        const updatedAt = Number(rawUpdatedAt) || 0;
+        if (!videoId || updatedAt <= 0) return;
+        let hit = lookupByVideoId.get(videoId) || null;
+        if (!hit) {
+          const baseKey = getBaseVideoKey(videoId);
+          const grp = lookupByGroupKey.get(baseKey);
+          if (grp && Array.isArray(grp.parts) && grp.parts.length > 0) {
+            hit = { group: grp, partObj: grp.parts[0], partIdx: 0 };
+          }
+        }
+        if (!hit) return;
+        if (!best || updatedAt > best.updatedAt) {
+          best = {
+            ...hit,
+            videoId: hit.partObj.videoId,
+            updatedAt,
+            fallbackLastTime: Math.max(0, Number(fallbackLastTime) || 0),
+            fallbackDuration: Math.max(0, Number(fallbackDuration) || 0)
+          };
+        }
+      };
+
+      Object.keys(watchProgress || {}).forEach((vid) => {
+        const entry = watchProgress[vid];
+        if (!entry || typeof entry !== 'object') return;
+        considerCandidate(vid, entry.updatedAt, entry.lastTime, entry.duration);
+      });
+
+      const localMeta = loadLastWatchedMeta();
+      if (localMeta) {
+        considerCandidate(localMeta.videoId, localMeta.updatedAt, localMeta.lastTime, localMeta.duration);
+      }
+
+      if (!best) return null;
+      const meta = getWatchProgressMeta(best.videoId, best.partObj);
+      const lastTime = meta.lastTime > 0 ? meta.lastTime : best.fallbackLastTime;
+      const displayTime = meta.displayTime > 0 ? meta.displayTime : (lastTime > 0 ? lastTime : 0);
+      const duration = meta.duration > 0 ? meta.duration : (best.fallbackDuration || best.group.totalDuration || 0);
+      const percent = meta.percent > 0
+        ? meta.percent
+        : (duration > 0 && displayTime > 0 ? Math.min(100, Math.round((displayTime / duration) * 100)) : 0);
+
+      return {
+        group: best.group,
+        partObj: best.partObj,
+        partIdx: best.partIdx,
+        videoId: best.videoId,
+        lastTime,
+        displayTime,
+        duration,
+        percent,
+        status: meta.status,
+        label: meta.label,
+        updatedAt: Math.max(best.updatedAt, Number(meta.updatedAt) || 0)
+      };
+    }
+
+    function openLastWatchedCard(data) {
+      if (!data || !data.videoId) return;
+      if (activeTab !== 'script' && typeof switchToScriptTabFn === 'function') {
+        switchToScriptTabFn();
+      }
+      const target = getResumeTargetForVideo(data.videoId);
+      const startSec = Number.isFinite(Number(target.startSeconds))
+        ? Math.max(0, Number(target.startSeconds))
+        : (data.lastTime >= 1 ? data.lastTime : 0);
+
+      recordLastWatchedMeta(data.videoId, {
+        lastTime: data.lastTime,
+        duration: data.duration
+      });
+      enterPcPlayerView({ pushHistory: true, videoId: data.videoId });
+      applyCurrentVideo(data.videoId, {
+        persistLocal: true,
+        persistCloud: true,
+        resetPlayback: true,
+        autoplay: true,
+        forcePlayer: true,
+        applyResume: true,
+        explicitStartSeconds: startSec
+      });
+      if (typeof syncToTime === 'function' && startSec > 0) {
+        syncToTime(startSec, true);
+      }
+      if (target.message) {
+        showToast(target.message, 2400);
+      }
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function createMobileLastWatchedCardEl(data) {
+      const { group, partIdx, displayTime, duration, percent, status, updatedAt } = data;
+      const frag = document.createDocumentFragment();
+
+      const head = document.createElement('div');
+      head.className = 'm-lw-head';
+      const relStr = formatRelativeWatchedTime(updatedAt);
+      head.innerHTML = `
+        <span class="m-lw-kicker">
+          <span class="m-lw-dot" aria-hidden="true"></span>
+          <span>방금 직전까지 본 영상</span>
+        </span>
+        ${relStr ? `<span class="m-lw-timeago">${escapeHtml(relStr)}</span>` : ''}
+      `;
+      frag.appendChild(head);
+
+      const card = document.createElement('article');
+      card.className = 'm-video-card';
+      const thumbUrl = `https://i.ytimg.com/vi/${encodeURIComponent(group.youtubeId)}/hqdefault.jpg`;
+      const durStr = duration > 0 ? formatTime(duration) : (group.totalDuration > 0 ? formatTime(group.totalDuration) : '--:--');
+      const catIcon = getCategoryIcon(group.resolvedCategory);
+      const catBg = getMobileCategoryGradient(group.resolvedCategory);
+      const partLabel = group.isMultiPart ? `Part ${partIdx + 1}/${group.parts.length}` : '';
+      const resumeChipText = status === 'done'
+        ? '✓ 완료 · 다시 보기'
+        : (displayTime >= 1 ? `▶ ${formatTime(displayTime)}부터` : '▶ 바로 이어서');
+      const barWidth = status === 'done' ? 100 : (displayTime >= 1 ? Math.max(4, percent) : 0);
+
+      const metaParts = [
+        group.resolvedCategory,
+        partLabel,
+        displayTime >= 1 && duration > 0 ? `${formatTime(displayTime)} / ${formatTime(duration)} (${percent}%)` : (status === 'done' ? '시청 완료' : '최근 열어본 영상'),
+        group.vocabCount > 0 ? `단어 ${group.vocabCount}개` : ''
+      ].filter(Boolean);
+
+      card.innerHTML = `
+        <div class="m-video-thumb-wrap">
+          <img src="${thumbUrl}" alt="${escapeHtml(group.title)}" loading="eager" />
+          <span class="m-lw-resume-badge">▶ 이어서 보기</span>
+          ${partLabel ? `<span class="m-part-badge" style="left:auto;right:10px;">${escapeHtml(partLabel)}</span>` : ''}
+          <span class="m-lw-play-pill">${escapeHtml(resumeChipText)}</span>
+          <span class="m-dur-badge">${durStr}</span>
+          ${barWidth > 0 ? `<div class="m-thumb-progress"><span style="width:${barWidth}%;"></span></div>` : ''}
+        </div>
+        <div class="m-video-info-row">
+          <button type="button" class="m-cat-avatar m-card-cat-trigger" style="background:${catBg};" title="분류 변경">${escapeHtml(catIcon)}</button>
+          <div class="m-video-meta-col">
+            <h3 class="m-video-title">${escapeHtml(group.title)}</h3>
+            <p class="m-video-sub">${escapeHtml(metaParts.join(' · '))}</p>
+          </div>
+          <button type="button" class="m-more-btn m-card-menu-trigger" aria-label="영상 옵션 및 분류 변경" title="분류 · Shorts 지정">⋮</button>
+        </div>
+      `;
+
+      const catBtn = card.querySelector('.m-card-cat-trigger');
+      const menuBtn = card.querySelector('.m-card-menu-trigger');
+      [catBtn, menuBtn].forEach((trigger) => {
+        if (!trigger) return;
+        trigger.addEventListener('click', (e) => {
+          e.stopPropagation();
+          openCardCategoryPopover(trigger, group.key, group.resolvedCategory);
+        });
+      });
+
+      card.addEventListener('click', () => openLastWatchedCard(data));
+      frag.appendChild(card);
+      return frag;
+    }
+
     function renderMobileHomeTab(allGroups) {
       const q = mobileSearchQuery.trim().toLowerCase();
       const catNames = getCategoryNamesList();
@@ -6296,6 +6727,22 @@
         });
       }
 
+      // 1.5) Pinned "방금 직전까지 본 영상" Card (directly below category chips, hidden if no history)
+      const lastWatchedWrap = document.getElementById('mHomeLastWatchedWrap');
+      let pinnedLastWatched = null;
+      if (lastWatchedWrap) {
+        if (mobileHomeCategory === '전체' && !q) {
+          pinnedLastWatched = getLatestWatchedCardData(allGroups);
+        }
+        lastWatchedWrap.innerHTML = '';
+        if (pinnedLastWatched) {
+          lastWatchedWrap.classList.remove('hidden');
+          lastWatchedWrap.appendChild(createMobileLastWatchedCardEl(pinnedLastWatched));
+        } else {
+          lastWatchedWrap.classList.add('hidden');
+        }
+      }
+
       const matches = (g) => {
         if (mobileHomeCategory !== '전체' && g.resolvedCategory !== mobileHomeCategory) return false;
         if (q) {
@@ -6305,7 +6752,8 @@
         return true;
       };
 
-      const regularFiltered = allGroups.filter(g => !g.isShortGroup && matches(g));
+      const pinnedKey = pinnedLastWatched ? pinnedLastWatched.group.key : '';
+      const regularFiltered = allGroups.filter(g => !g.isShortGroup && matches(g) && (!pinnedKey || g.key !== pinnedKey));
       const shortsFiltered = allGroups.filter(g => g.isShortGroup && matches(g));
 
       // 2) Top Featured Video Card (1st regular video)
@@ -6314,7 +6762,7 @@
         heroWrap.innerHTML = '';
         if (regularFiltered.length > 0) {
           heroWrap.appendChild(createMobileVideoCardEl(regularFiltered[0]));
-        } else if (shortsFiltered.length === 0) {
+        } else if (shortsFiltered.length === 0 && !pinnedLastWatched) {
           heroWrap.innerHTML = `
             <div class="px-5 py-12 text-center space-y-2">
               <div class="text-3xl opacity-80">🎬</div>
@@ -8823,6 +9271,9 @@
 
       if (persistLocal) {
         persistCurrentVideoId(persistCloud);
+        if (autoplay) {
+          recordLastWatchedMeta(resolvedId);
+        }
       } else if (persistCloud) {
         pushStateToCloud();
       }
@@ -13218,7 +13669,7 @@ expressions에는 놓치기 쉬운 표현이나 숙어를 1~3개만 넣어.`;
     }
 
     // ==================== PWA Auto-Update & Cache-Bypass Refresh ====================
-    const APP_VERSION = '2026.12.23.52';
+    const APP_VERSION = '2026.12.23.53';
     const STORAGE_APP_VERSION_KEY = 'dual_sub_room_app_version_v1';
     const STORAGE_SESSION_RELOADED_VER_KEY = 'dual_sub_room_session_reloaded_ver_v1';
     let pwaSwRegistration = null;
