@@ -2,7 +2,7 @@
 <html lang="ko" class="dark">
 <head>
   <!-- PWA App Manifest & Icons -->
-  <link rel="manifest" href="./manifest.json?v=2026.12.23.58" />
+  <link rel="manifest" href="./manifest.json?v=2026.12.23.59" />
   <meta name="theme-color" content="#0B0D11" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black" />
@@ -2387,18 +2387,95 @@
         align-items: center;
         gap: 12px;
       }
-      .m-shorts-player-card {
+      html.m-shorts-active,
+      html.m-shorts-active body {
+        overscroll-behavior-y: none !important;
+      }
+      .m-shorts-viewport {
         position: relative;
         width: 100%;
         max-width: 410px;
-        height: min(calc(100dvh - 196px - env(safe-area-inset-bottom, 0px)), 660px);
+        height: min(calc(100dvh - 210px - env(safe-area-inset-bottom, 0px)), 660px);
         min-height: 410px;
         border-radius: 18px;
         overflow: hidden;
         background: #000000;
         border: 1px solid rgba(255, 255, 255, 0.12);
         box-shadow: 0 18px 44px rgba(0, 0, 0, 0.65);
+        touch-action: pinch-zoom;
+        user-select: none;
+        -webkit-user-select: none;
+        -webkit-touch-callout: none;
       }
+      .m-shorts-track {
+        position: absolute;
+        inset: 0;
+        will-change: transform;
+      }
+      .m-shorts-track.is-sliding { transition: transform 0.26s cubic-bezier(0.22, 0.8, 0.3, 1); }
+      .m-shorts-player-card {
+        position: absolute;
+        left: 0;
+        top: 0;
+        width: 100%;
+        height: 100%;
+        overflow: hidden;
+        background: #000000;
+      }
+      .m-shorts-player-card.is-peek-next { top: 100%; }
+      .m-shorts-player-card.is-peek-prev { top: -100%; }
+      /* Transparent layer above the YouTube iframe: swipes and play/pause taps land here, not in the iframe */
+      .m-shorts-gesture {
+        position: absolute;
+        inset: 0;
+        z-index: 3;
+        width: 100%;
+        height: 100%;
+        padding: 0;
+        border: none;
+        background: transparent;
+        color: #FFFFFF;
+        cursor: pointer;
+        -webkit-tap-highlight-color: transparent;
+      }
+      /* Autoplay was blocked: open the centre so YouTube's own play button can be tapped */
+      .m-shorts-gesture.is-center-open {
+        clip-path: polygon(evenodd, 0 0, 100% 0, 100% 100%, 0 100%, 0 0,
+          calc(50% - 56px) calc(50% - 46px), calc(50% + 56px) calc(50% - 46px),
+          calc(50% + 56px) calc(50% + 46px), calc(50% - 56px) calc(50% + 46px),
+          calc(50% - 56px) calc(50% - 46px));
+      }
+      .m-shorts-paused-icon {
+        display: none;
+        position: absolute;
+        top: 50%;
+        left: 50%;
+        width: 68px;
+        height: 68px;
+        margin: -34px 0 0 -34px;
+        border-radius: 999px;
+        background: rgba(0, 0, 0, 0.62);
+        align-items: center;
+        justify-content: center;
+      }
+      .m-shorts-gesture.is-paused .m-shorts-paused-icon { display: flex; }
+      .m-shorts-native-btn {
+        position: absolute;
+        top: 10px;
+        left: 10px;
+        z-index: 7;
+        min-height: 34px;
+        padding: 0 12px;
+        border-radius: 999px;
+        border: 1px solid rgba(255, 255, 255, 0.2);
+        background: rgba(15, 15, 15, 0.72);
+        color: #FFFFFF;
+        font-size: 11.5px;
+        font-weight: 700;
+      }
+      .m-shorts-player-card.is-native .m-shorts-gesture,
+      .m-shorts-player-card.is-native .m-shorts-info { display: none; }
+      .m-shorts-player-card.is-native .m-shorts-side-rail { bottom: auto; top: 58px; }
       .m-shorts-side-rail {
         position: absolute;
         right: 10px;
@@ -5602,6 +5679,7 @@
       if (typeof stopMobileShortsEmbed === 'function') stopMobileShortsEmbed();
       document.body.classList.remove('pc-home-mode');
       document.body.classList.remove('mobile-home-mode');
+      document.documentElement.classList.remove('m-shorts-active');
       if (typeof updateSavedVocabBadge === 'function') updateSavedVocabBadge();
       if (typeof renderSavedVocabList === 'function') renderSavedVocabList();
       const targetVid = String(videoId || currentVideoId || '').trim();
@@ -6354,6 +6432,10 @@
     let mobileShortsQueue = []; // Non-repeating shuffled group keys
     let mobileShortsCursor = 0;
     let mobileShortsPlayingEmbed = false;
+    let mobileShortsPrevCycle = []; // Queue before the last automatic reshuffle, so "previous" can step back into it
+    let mobileShortsList = []; // Shorts groups from the latest render (swipe previews)
+    let mobileShortsDragging = false;
+    let mobileShortsSlideTimer = null;
 
     const MOBILE_CAT_GRADIENTS = {
       'AI': 'linear-gradient(135deg, #4F46E5 0%, #7C3AED 100%)',
@@ -6380,6 +6462,9 @@
 
     function stopMobileShortsEmbed() {
       mobileShortsPlayingEmbed = false;
+      mobileShortsDragging = false;
+      clearTimeout(mobileShortsSlideTimer);
+      mobileShortsSlideTimer = null;
       const stage = document.getElementById('mShortsStage');
       if (stage) {
         stage.querySelectorAll('iframe').forEach((fr) => {
@@ -6842,32 +6927,300 @@
     }
 
     function stepMobileRandomShort(delta) {
+      finishMobileShortsSlide();
       const allGroups = buildMobileEnrichedGroups();
       const shortsList = allGroups.filter(g => g.isShortGroup);
       if (shortsList.length === 0) return;
+      const stage = document.getElementById('mShortsStage');
+      const continuePlaying = mobileShortsPlayingEmbed;
+      // Removing the iframe silences the outgoing video immediately
+      if (stage) stage.querySelectorAll('iframe').forEach(fr => fr.remove());
       syncMobileShortsQueue(shortsList);
-      mobileShortsPlayingEmbed = false;
       if (delta > 0) {
         if (mobileShortsCursor + 1 < mobileShortsQueue.length) {
           mobileShortsCursor += 1;
         } else {
           // Completed full cycle without repeats -> reshuffle cleanly avoiding immediate back-to-back repeat
           const lastKey = mobileShortsQueue[mobileShortsCursor] || '';
+          const finishedCycle = mobileShortsQueue;
           syncMobileShortsQueue(shortsList, { forceReshuffle: true, avoidFirstKey: lastKey });
+          mobileShortsPrevCycle = finishedCycle;
           showToast('🔀 모든 Shorts를 한 바퀴 돌았어요! 새로 섞었습니다.', 1800);
         }
       } else if (delta < 0) {
-        mobileShortsCursor = (mobileShortsCursor - 1 + mobileShortsQueue.length) % mobileShortsQueue.length;
+        if (mobileShortsCursor === 0 && mobileShortsPrevCycle.length > 0) {
+          mobileShortsQueue = mobileShortsPrevCycle;
+          mobileShortsPrevCycle = [];
+          mobileShortsCursor = mobileShortsQueue.length - 1;
+        } else {
+          mobileShortsCursor = (mobileShortsCursor - 1 + mobileShortsQueue.length) % mobileShortsQueue.length;
+        }
       }
-      renderMobileShortsTab(allGroups);
+      mobileShortsPlayingEmbed = continuePlaying;
+      slideToCurrentMobileShort(delta < 0 ? -1 : 1, allGroups);
+    }
+
+    // The queue already points at the new Short; slide its preview in, then render the real card
+    function slideToCurrentMobileShort(dir, allGroups) {
+      const track = document.getElementById('mShortsTrack');
+      const badge = document.getElementById('mShortsQueueBadge');
+      const reduceMotion = Boolean(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+      if (!track || reduceMotion) {
+        renderMobileShortsTab(allGroups);
+        return;
+      }
+      if (badge) badge.textContent = `${mobileShortsCursor + 1} / ${mobileShortsQueue.length}`;
+      setMobileShortsPeek(track, dir, mobileShortsQueue[mobileShortsCursor]);
+      track.classList.remove('is-sliding');
+      void track.offsetHeight;
+      track.classList.add('is-sliding');
+      track.style.transform = `translate3d(0, ${dir > 0 ? '-100%' : '100%'}, 0)`;
+      mobileShortsSlideTimer = setTimeout(finishMobileShortsSlide, 280);
+    }
+
+    function finishMobileShortsSlide() {
+      if (mobileShortsSlideTimer === null) return;
+      clearTimeout(mobileShortsSlideTimer);
+      mobileShortsSlideTimer = null;
+      if (mobileActiveTab === 'shorts') renderMobileShortsTab(buildMobileEnrichedGroups());
+    }
+
+    function setMobileShortsPeek(track, dir, key) {
+      const cls = dir > 0 ? 'is-peek-next' : 'is-peek-prev';
+      track.querySelectorAll('.' + cls).forEach(el => el.remove());
+      const group = key ? mobileShortsList.find(g => g.key === key) : null;
+      if (!group) return;
+      const peek = document.createElement('div');
+      peek.className = `m-shorts-player-card ${cls}`;
+      peek.setAttribute('aria-hidden', 'true');
+      peek.innerHTML = buildMobileShortCardInner(group, { peek: true, playing: mobileShortsPlayingEmbed });
+      peek.querySelectorAll('[id]').forEach(el => el.removeAttribute('id'));
+      track.appendChild(peek);
+    }
+
+    function getMobileShortsNeighborKey(dir) {
+      if (dir > 0) return mobileShortsQueue[mobileShortsCursor + 1] || '';
+      if (mobileShortsCursor > 0) return mobileShortsQueue[mobileShortsCursor - 1];
+      const source = mobileShortsPrevCycle.length > 0 ? mobileShortsPrevCycle : mobileShortsQueue;
+      return source[source.length - 1] || '';
+    }
+
+    // ---- YouTube iframe messaging (play/pause taps on the gesture layer)
+    function postToMobileShortPlayer(func) {
+      const frame = document.getElementById('mShortEmbedFrame');
+      if (!frame || !frame.contentWindow) return;
+      const msg = func ? { event: 'command', func, args: [] } : { event: 'listening', id: 'mShortEmbedFrame', channel: 'widget' };
+      try { frame.contentWindow.postMessage(JSON.stringify(msg), 'https://www.youtube.com'); } catch (e) {}
+    }
+
+    function connectMobileShortPlayer() {
+      const frame = document.getElementById('mShortEmbedFrame');
+      const layer = document.getElementById('mShortGestureLayer');
+      if (!frame || !layer) return;
+      let tries = 0;
+      const listenTimer = setInterval(() => {
+        tries += 1;
+        if (!frame.isConnected || frame.dataset.state || tries > 40) {
+          clearInterval(listenTimer);
+          return;
+        }
+        postToMobileShortPlayer('');
+      }, 250);
+      setTimeout(() => {
+        if (frame.isConnected && !frame.dataset.played) layer.classList.add('is-center-open');
+      }, 3000);
+      layer.addEventListener('click', () => {
+        postToMobileShortPlayer(frame.dataset.state === '1' || frame.dataset.state === '3' ? 'pauseVideo' : 'playVideo');
+      });
+    }
+
+    function handleMobileShortPlayerMessage(ev) {
+      const frame = document.getElementById('mShortEmbedFrame');
+      if (!frame || ev.source !== frame.contentWindow || ev.origin !== 'https://www.youtube.com') return;
+      let data = ev.data;
+      try { if (typeof data === 'string') data = JSON.parse(data); } catch (e) { return; }
+      if (!data) return;
+      const state = data.event === 'onStateChange' ? data.info : (data.info && data.info.playerState);
+      if (typeof state !== 'number') return;
+      frame.dataset.state = String(state);
+      const layer = document.getElementById('mShortGestureLayer');
+      if (!layer) return;
+      if (state === 1) {
+        frame.dataset.played = '1';
+        layer.classList.remove('is-center-open');
+      }
+      layer.classList.toggle('is-paused', state === 2 || state === 0);
+    }
+
+    // ---- Vertical swipe / flick on the Shorts stage (attached once; the stage element is permanent)
+    function initMobileShortsSwipe() {
+      const stage = document.getElementById('mShortsStage');
+      if (!stage) return;
+      const SLOP = 10;
+      const DISTANCE = 60;
+      const FLICK_DISTANCE = 28;
+      const FLICK_SPEED = 0.35; // px per ms
+      let g = null;
+
+      const settleBack = () => {
+        mobileShortsDragging = false;
+        const track = document.getElementById('mShortsTrack');
+        if (!track) return;
+        track.classList.add('is-sliding');
+        track.style.transform = '';
+        // Re-render through the same path as a finished slide, picking up any update skipped during the drag
+        mobileShortsSlideTimer = setTimeout(finishMobileShortsSlide, 280);
+      };
+
+      stage.addEventListener('touchstart', (ev) => {
+        if (ev.touches.length !== 1) {
+          if (g && g.dragging) settleBack();
+          g = null;
+          return;
+        }
+        g = null;
+        const viewport = document.getElementById('mShortsViewport');
+        if (!viewport) return;
+        // Beside the card, leave page scrolling alone when there is really something to scroll (e.g. landscape phones)
+        const doc = document.documentElement;
+        if (!viewport.contains(ev.target) && doc.scrollHeight > window.innerHeight + 120) return;
+        const t = ev.touches[0];
+        g = { x: t.clientX, y: t.clientY, dy: 0, dragging: false, samples: [{ y: t.clientY, at: ev.timeStamp }] };
+      }, { passive: true });
+
+      stage.addEventListener('touchmove', (ev) => {
+        if (!g || ev.touches.length !== 1) return;
+        const t = ev.touches[0];
+        const dx = t.clientX - g.x;
+        const dy = t.clientY - g.y;
+        if (!g.dragging) {
+          if (Math.hypot(dx, dy) < SLOP) {
+            if (ev.cancelable) ev.preventDefault();
+            return;
+          }
+          if (Math.abs(dy) < Math.abs(dx) * 1.2) {
+            g = null;
+            return;
+          }
+          finishMobileShortsSlide();
+          const track = document.getElementById('mShortsTrack');
+          if (!track) {
+            g = null;
+            return;
+          }
+          closeCardCategoryPopover();
+          g.dragging = true;
+          mobileShortsDragging = true;
+          track.classList.remove('is-sliding');
+          setMobileShortsPeek(track, 1, getMobileShortsNeighborKey(1));
+          setMobileShortsPeek(track, -1, getMobileShortsNeighborKey(-1));
+        }
+        if (ev.cancelable) ev.preventDefault();
+        g.dy = dy;
+        g.samples.push({ y: t.clientY, at: ev.timeStamp });
+        while (g.samples.length > 2 && ev.timeStamp - g.samples[0].at > 100) g.samples.shift();
+        const track = document.getElementById('mShortsTrack');
+        if (track) track.style.transform = `translate3d(0, ${dy}px, 0)`;
+      }, { passive: false });
+
+      stage.addEventListener('touchend', (ev) => {
+        if (!g) return;
+        const done = g;
+        g = null;
+        if (!done.dragging) return;
+        if (ev.cancelable) ev.preventDefault(); // a swipe that began on a button must not also press it
+        const first = done.samples[0];
+        const last = done.samples[done.samples.length - 1];
+        const paused = ev.timeStamp - last.at > 90;
+        const speed = paused ? 0 : (last.y - first.y) / Math.max(1, last.at - first.at);
+        const dir = done.dy < 0 ? 1 : -1;
+        const along = -dir * speed; // positive while still moving in the swipe direction
+        const flicked = Math.abs(done.dy) >= FLICK_DISTANCE && along >= FLICK_SPEED;
+        const dragged = Math.abs(done.dy) >= DISTANCE && along > -0.2;
+        if (flicked || dragged) {
+          mobileShortsDragging = false;
+          stepMobileRandomShort(dir);
+        } else {
+          settleBack();
+        }
+      }, { passive: false });
+
+      stage.addEventListener('touchcancel', () => {
+        if (g && g.dragging) settleBack();
+        g = null;
+      }, { passive: true });
+
+      window.addEventListener('message', handleMobileShortPlayerMessage);
+    }
+
+    function buildMobileShortMetaHtml(curShort) {
+      const durStr = curShort.totalDuration > 0 ? formatTime(curShort.totalDuration) : 'Shorts';
+      return `
+            <div class="flex items-center gap-1.5 flex-wrap">
+              <span class="px-2 py-0.5 rounded-full text-[10.5px] font-bold bg-white/15 backdrop-blur-sm text-white">${escapeHtml(getCategoryIcon(curShort.resolvedCategory))} ${escapeHtml(curShort.resolvedCategory)}</span>
+              <span class="px-2 py-0.5 rounded-full text-[10.5px] font-mono font-bold bg-black/65 text-[#F8D97B]">${durStr}</span>
+              ${curShort.vocabCount > 0 ? `<span class="px-2 py-0.5 rounded-full text-[10.5px] font-bold bg-emeraldStudio/25 text-[#A7F3D0]">단어 ${curShort.vocabCount}</span>` : ''}
+            </div>
+            <h3 class="text-[15px] font-extrabold text-white leading-snug line-clamp-2 drop-shadow">${escapeHtml(curShort.title)}</h3>
+      `;
+    }
+
+    function buildMobileShortCardInner(curShort, { playing = false, peek = false } = {}) {
+      const thumbUrl = `https://i.ytimg.com/vi/${encodeURIComponent(curShort.youtubeId)}/hqdefault.jpg`;
+      return `
+          ${playing
+            ? `<img src="${thumbUrl}" alt="" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;" />
+               ${peek ? '' : `<iframe id="mShortEmbedFrame" src="https://www.youtube.com/embed/${encodeURIComponent(curShort.youtubeId)}?autoplay=1&playsinline=1&rel=0&modestbranding=1&enablejsapi=1&origin=${encodeURIComponent(window.location.origin)}" title="${escapeHtml(curShort.title)}" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen style="position:absolute;inset:0;width:100%;height:100%;border:0;"></iframe>
+               <button id="mShortGestureLayer" type="button" class="m-shorts-gesture" aria-label="재생 / 일시정지">
+                 <span class="m-shorts-paused-icon"><svg width="26" height="26" viewBox="0 0 24 24" fill="#FFFFFF" style="margin-left:3px;"><polygon points="6,4 20,12 6,20"/></svg></span>
+               </button>
+               <button id="mShortNativeBtn" type="button" class="m-shorts-native-btn" aria-pressed="false">유튜브 조작</button>`}`
+            : `<img src="${thumbUrl}" alt="${escapeHtml(curShort.title)}" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;" />
+               <div style="position:absolute;inset:0;background:linear-gradient(180deg, rgba(0,0,0,0.35) 0%, rgba(0,0,0,0.08) 42%, rgba(0,0,0,0.92) 100%);"></div>
+               <button id="mShortInlinePlayBtn" type="button" aria-label="이 자리에서 미리 재생" style="position:absolute;top:44%;left:50%;transform:translate(-50%,-50%);width:68px;height:68px;border-radius:999px;background:rgba(255,0,51,0.9);border:2px solid rgba(255,255,255,0.4);color:#FFF;display:flex;align-items:center;justify-content:center;box-shadow:0 12px 32px rgba(255,0,51,0.45);cursor:pointer;">
+                 <svg width="26" height="26" viewBox="0 0 24 24" fill="#FFFFFF" style="margin-left:3px;"><polygon points="6,4 20,12 6,20"/></svg>
+               </button>`
+          }
+
+          <!-- Right Vertical Action Rail -->
+          <div class="m-shorts-side-rail">
+            <button type="button" id="mShortPrevBtn" class="m-shorts-side-btn" aria-label="이전 쇼츠">
+              <span class="m-shorts-side-circle">▲</span>
+              <span class="m-shorts-side-label">이전</span>
+            </button>
+            <button type="button" id="mShortNextBtn" class="m-shorts-side-btn" aria-label="다음 랜덤 쇼츠">
+              <span class="m-shorts-side-circle" style="background:rgba(255,0,51,0.78);border-color:rgba(255,150,170,0.5);">▼</span>
+              <span class="m-shorts-side-label">다음</span>
+            </button>
+            <button type="button" id="mShortOpenStudySideBtn" class="m-shorts-side-btn" aria-label="자막 공부방 열기">
+              <span class="m-shorts-side-circle" style="background:rgba(245,196,81,0.22);border-color:rgba(245,196,81,0.55);">📚</span>
+              <span class="m-shorts-side-label">자막공부</span>
+            </button>
+            <button type="button" id="mShortMoreSideBtn" class="m-shorts-side-btn" aria-label="분류 및 옵션">
+              <span class="m-shorts-side-circle">⋮</span>
+              <span class="m-shorts-side-label">분류</span>
+            </button>
+          </div>
+
+          <!-- Bottom Title + Open in Study Room CTA -->
+          <div style="position:absolute;left:14px;right:68px;bottom:14px;z-index:6;pointer-events:auto;" class="m-shorts-info space-y-2">
+            <div id="mShortInfoMeta" class="space-y-2">${buildMobileShortMetaHtml(curShort)}</div>
+            <button id="mShortOpenStudyBtn" type="button" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-gold text-obsidian text-xs font-extrabold shadow-lg active:scale-95 transition">
+              <span>📚</span><span>이중 자막 공부방 열기</span>
+            </button>
+          </div>
+      `;
     }
 
     function renderMobileShortsTab(allGroups) {
       const stage = document.getElementById('mShortsStage');
       const badge = document.getElementById('mShortsQueueBadge');
       if (!stage) return;
+      // A background data refresh must not replace the card mid-swipe; the end of the motion re-renders
+      if (mobileShortsDragging || mobileShortsSlideTimer !== null) return;
 
       const shortsList = allGroups.filter(g => g.isShortGroup);
+      mobileShortsList = shortsList;
       if (shortsList.length === 0) {
         if (badge) badge.textContent = '0 / 0';
         stage.innerHTML = `
@@ -6898,56 +7251,37 @@
       const curShort = shortsList.find(g => g.key === curKey) || shortsList[0];
       if (badge) badge.textContent = `${mobileShortsCursor + 1} / ${mobileShortsQueue.length}`;
 
-      const thumbUrl = `https://i.ytimg.com/vi/${encodeURIComponent(curShort.youtubeId)}/hqdefault.jpg`;
-      const durStr = curShort.totalDuration > 0 ? formatTime(curShort.totalDuration) : 'Shorts';
+      // Same video still playing: refresh the labels only, so the player is not restarted
+      const liveCard = document.getElementById('mShortSwipeCard');
+      if (mobileShortsPlayingEmbed && liveCard && liveCard.dataset.key === curShort.key && document.getElementById('mShortEmbedFrame')) {
+        document.getElementById('mShortInfoMeta').innerHTML = buildMobileShortMetaHtml(curShort);
+        const track = document.getElementById('mShortsTrack');
+        track.classList.remove('is-sliding');
+        track.style.transform = '';
+        track.querySelectorAll('.is-peek-next, .is-peek-prev').forEach(el => el.remove());
+        return;
+      }
 
       stage.innerHTML = `
-        <div id="mShortSwipeCard" class="m-shorts-player-card">
-          ${mobileShortsPlayingEmbed
-            ? `<iframe src="https://www.youtube.com/embed/${encodeURIComponent(curShort.youtubeId)}?autoplay=1&playsinline=1&rel=0&modestbranding=1" title="${escapeHtml(curShort.title)}" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen style="position:absolute;inset:0;width:100%;height:100%;border:0;"></iframe>`
-            : `<img src="${thumbUrl}" alt="${escapeHtml(curShort.title)}" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;" />
-               <div style="position:absolute;inset:0;background:linear-gradient(180deg, rgba(0,0,0,0.35) 0%, rgba(0,0,0,0.08) 42%, rgba(0,0,0,0.92) 100%);"></div>
-               <button id="mShortInlinePlayBtn" type="button" aria-label="이 자리에서 미리 재생" style="position:absolute;top:44%;left:50%;transform:translate(-50%,-50%);width:68px;height:68px;border-radius:999px;background:rgba(255,0,51,0.9);border:2px solid rgba(255,255,255,0.4);color:#FFF;display:flex;align-items:center;justify-content:center;box-shadow:0 12px 32px rgba(255,0,51,0.45);cursor:pointer;">
-                 <svg width="26" height="26" viewBox="0 0 24 24" fill="#FFFFFF" style="margin-left:3px;"><polygon points="6,4 20,12 6,20"/></svg>
-               </button>`
-          }
-
-          <!-- Right Vertical Action Rail -->
-          <div class="m-shorts-side-rail">
-            <button type="button" id="mShortPrevBtn" class="m-shorts-side-btn" aria-label="이전 쇼츠">
-              <span class="m-shorts-side-circle">▲</span>
-              <span class="m-shorts-side-label">이전</span>
-            </button>
-            <button type="button" id="mShortNextBtn" class="m-shorts-side-btn" aria-label="다음 랜덤 쇼츠">
-              <span class="m-shorts-side-circle" style="background:rgba(255,0,51,0.78);border-color:rgba(255,150,170,0.5);">▼</span>
-              <span class="m-shorts-side-label">다음</span>
-            </button>
-            <button type="button" id="mShortOpenStudySideBtn" class="m-shorts-side-btn" aria-label="자막 공부방 열기">
-              <span class="m-shorts-side-circle" style="background:rgba(245,196,81,0.22);border-color:rgba(245,196,81,0.55);">📚</span>
-              <span class="m-shorts-side-label">자막공부</span>
-            </button>
-            <button type="button" id="mShortMoreSideBtn" class="m-shorts-side-btn" aria-label="분류 및 옵션">
-              <span class="m-shorts-side-circle">⋮</span>
-              <span class="m-shorts-side-label">분류</span>
-            </button>
-          </div>
-
-          <!-- Bottom Title + Open in Study Room CTA -->
-          <div style="position:absolute;left:14px;right:68px;bottom:14px;z-index:6;pointer-events:auto;" class="space-y-2">
-            <div class="flex items-center gap-1.5 flex-wrap">
-              <span class="px-2 py-0.5 rounded-full text-[10.5px] font-bold bg-white/15 backdrop-blur-sm text-white">${escapeHtml(getCategoryIcon(curShort.resolvedCategory))} ${escapeHtml(curShort.resolvedCategory)}</span>
-              <span class="px-2 py-0.5 rounded-full text-[10.5px] font-mono font-bold bg-black/65 text-[#F8D97B]">${durStr}</span>
-              ${curShort.vocabCount > 0 ? `<span class="px-2 py-0.5 rounded-full text-[10.5px] font-bold bg-emeraldStudio/25 text-[#A7F3D0]">단어 ${curShort.vocabCount}</span>` : ''}
+        <div id="mShortsViewport" class="m-shorts-viewport">
+          <div id="mShortsTrack" class="m-shorts-track">
+            <div id="mShortSwipeCard" class="m-shorts-player-card" data-key="${escapeHtml(curShort.key)}">
+              ${buildMobileShortCardInner(curShort, { playing: mobileShortsPlayingEmbed })}
             </div>
-            <h3 class="text-[15px] font-extrabold text-white leading-snug line-clamp-2 drop-shadow">${escapeHtml(curShort.title)}</h3>
-            <button id="mShortOpenStudyBtn" type="button" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-gold text-obsidian text-xs font-extrabold shadow-lg active:scale-95 transition">
-              <span>📚</span><span>이중 자막 공부방 열기</span>
-            </button>
           </div>
         </div>
-        <p class="text-[11px] text-[#8E8E8E] text-center">위/아래로 스와이프하거나 ▲▼ 버튼으로 중복 없이 다음 Shorts를 볼 수 있어요.</p>
+        <p class="text-[11px] text-[#A8A8A8] text-center">위로 밀면 다음, 아래로 밀면 이전 쇼츠예요. ▲▼ 버튼도 쓸 수 있어요.</p>
       `;
+      connectMobileShortPlayer();
 
+      const nativeBtn = document.getElementById('mShortNativeBtn');
+      if (nativeBtn) {
+        nativeBtn.addEventListener('click', () => {
+          const on = document.getElementById('mShortSwipeCard').classList.toggle('is-native');
+          nativeBtn.setAttribute('aria-pressed', String(on));
+          nativeBtn.textContent = on ? '스와이프로 돌아가기' : '유튜브 조작';
+        });
+      }
       const playBtn = document.getElementById('mShortInlinePlayBtn');
       if (playBtn) {
         playBtn.addEventListener('click', () => {
@@ -6963,26 +7297,6 @@
         e.stopPropagation();
         openCardCategoryPopover(e.currentTarget, curShort.key, curShort.resolvedCategory);
       });
-
-      // Vertical swipe support on the Shorts card
-      const swipeEl = document.getElementById('mShortSwipeCard');
-      if (swipeEl) {
-        let touchStartY = 0;
-        let touchStartX = 0;
-        swipeEl.addEventListener('touchstart', (ev) => {
-          if (ev.touches.length !== 1) return;
-          touchStartY = ev.touches[0].clientY;
-          touchStartX = ev.touches[0].clientX;
-        }, { passive: true });
-        swipeEl.addEventListener('touchend', (ev) => {
-          if (!ev.changedTouches || ev.changedTouches.length !== 1) return;
-          const dy = ev.changedTouches[0].clientY - touchStartY;
-          const dx = ev.changedTouches[0].clientX - touchStartX;
-          if (Math.abs(dy) > 52 && Math.abs(dy) > Math.abs(dx) * 1.4) {
-            stepMobileRandomShort(dy < 0 ? 1 : -1);
-          }
-        }, { passive: true });
-      }
     }
 
     function renderMobileSubsTab(allGroups) {
@@ -7254,6 +7568,8 @@
         else btn.removeAttribute('aria-current');
       });
 
+      document.documentElement.classList.toggle('m-shorts-active', mobileActiveTab === 'shorts' && isMobileHomeViewActive());
+
       // Toggle the 4 tab views
       const views = {
         home: document.getElementById('mViewHome'),
@@ -7285,6 +7601,7 @@
     }
 
     function initMobileYouTubeAppEvents() {
+      initMobileShortsSwipe();
       const brandBtn = document.getElementById('mBrandHomeBtn');
       if (brandBtn) {
         brandBtn.addEventListener('click', () => {
@@ -7366,6 +7683,8 @@
           const shortsList = allGroups.filter(g => g.isShortGroup);
           if (shortsList.length === 0) return;
           const lastKey = mobileShortsQueue[mobileShortsCursor] || '';
+          finishMobileShortsSlide();
+          mobileShortsPrevCycle = [];
           syncMobileShortsQueue(shortsList, { forceReshuffle: true, avoidFirstKey: lastKey });
           renderMobileShortsTab(allGroups);
           showToast('🔀 Shorts 순서를 랜덤으로 다시 섞었어요!', 1800);
@@ -11626,7 +11945,7 @@ expressions에는 놓치기 쉬운 표현이나 숙어를 1~3개만 넣어.`;
             pullState = null;
             return;
           }
-          if (t && t.closest && t.closest('#studioHeader, #mobileHeaderPullTab, #timeScrubber, #mobileVocabDrawer, input, select, textarea')) {
+          if (t && t.closest && t.closest('#mViewShorts, #studioHeader, #mobileHeaderPullTab, #timeScrubber, #mobileVocabDrawer, input, select, textarea')) {
             pullState = null;
             return;
           }
@@ -13669,7 +13988,7 @@ expressions에는 놓치기 쉬운 표현이나 숙어를 1~3개만 넣어.`;
     }
 
     // ==================== PWA Auto-Update & Cache-Bypass Refresh ====================
-    const APP_VERSION = '2026.12.23.58';
+    const APP_VERSION = '2026.12.23.59';
     const STORAGE_APP_VERSION_KEY = 'dual_sub_room_app_version_v1';
     const STORAGE_SESSION_RELOADED_VER_KEY = 'dual_sub_room_session_reloaded_ver_v1';
     let pwaSwRegistration = null;
