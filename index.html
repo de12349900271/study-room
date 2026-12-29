@@ -2,7 +2,7 @@
 <html lang="ko" class="dark">
 <head>
   <!-- PWA App Manifest & Icons -->
-  <link rel="manifest" href="./manifest.json?v=2026.12.23.60" />
+  <link rel="manifest" href="./manifest.json?v=2026.12.23.61" />
   <meta name="theme-color" content="#0B0D11" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black" />
@@ -376,6 +376,24 @@
     .word-copy-enabled .word-token.copied-flash {
       background-color: rgba(52, 211, 153, 0.22) !important;
       color: #6EE7B7 !important;
+    }
+
+    /* Part change: new subtitles fade in, the picture is veiled only when the YouTube video itself changes */
+    @keyframes partSwapIn { from { opacity: 0.12; } to { opacity: 1; } }
+    .part-swap-in { animation: partSwapIn 0.22s ease-out; }
+    #partVideoVeil {
+      position: absolute;
+      inset: 0;
+      z-index: 5;
+      pointer-events: none;
+      opacity: 0;
+      background: #000 center / cover no-repeat;
+      transition: opacity 0.2s ease;
+    }
+    #partVideoVeil.is-on { opacity: 1; }
+    @media (prefers-reduced-motion: reduce) {
+      .part-swap-in { animation: none; }
+      #partVideoVeil { transition: none; }
     }
 
     /* Subtitle card states */
@@ -3355,6 +3373,7 @@
           <div id="videoAspectOuter" class="w-full bg-black">
             <div id="videoAspectStage" class="relative w-full aspect-video bg-black">
               <div id="ytIframe" class="w-full h-full" aria-label="YouTube video player"></div>
+              <div id="partVideoVeil" aria-hidden="true"></div>
             </div>
           </div>
 
@@ -5363,7 +5382,7 @@
       try {
         const t = Number(isPlayerReady && ytPlayer ? ytPlayer.getCurrentTime() : NaN);
         // A cued player that was never started reports 0; the resume position is the real one
-        if (Number.isFinite(t) && (t >= 1 || sec < 1)) sec = t;
+        if (Number.isFinite(t) && (t >= 1 || sec < 1) && !isStalePlayerTime(t)) sec = t;
       } catch (e) {}
       return Math.max(0, Math.round(sec * 10) / 10);
     }
@@ -5501,6 +5520,7 @@
       }
 
       bar.classList.remove('hidden');
+      const tabsScrollLeft = listEl.scrollLeft;
       listEl.innerHTML = '';
 
       let activePartObj = group.parts[0];
@@ -5525,19 +5545,25 @@
         btn.innerHTML = `<span class="font-mono">P${partNum}</span>${checkHtml}`;
 
         btn.addEventListener('click', () => {
-          if (part.videoId === currentVideoId) return;
-          applyCurrentVideo(part.videoId, {
-            persistLocal: true,
-            persistCloud: true,
-            resetPlayback: true,
-            autoplay: true,
-            forcePlayer: true,
-            applyResume: true
-          });
+          if (part.videoId !== currentVideoId) goToPartStart(part);
         });
 
         listEl.appendChild(btn);
       });
+
+      // Rebuilding the tabs must not lose their horizontal position; bring the current part into view when it changes
+      listEl.scrollLeft = tabsScrollLeft;
+      if (listEl.dataset.activePart !== activePartObj.videoId) {
+        listEl.dataset.activePart = activePartObj.videoId;
+        const activeBtn = listEl.querySelector('[aria-current="true"]');
+        if (activeBtn) {
+          const boxRect = listEl.getBoundingClientRect();
+          const btnRect = activeBtn.getBoundingClientRect();
+          if (btnRect.left < boxRect.left || btnRect.right > boxRect.right) {
+            listEl.scrollLeft += btnRect.left - boxRect.left - (boxRect.width - btnRect.width) / 2;
+          }
+        }
+      }
 
       if (rangeEl) {
         const b = getVideoBounds(activePartObj);
@@ -8083,6 +8109,8 @@
       } else {
         end = start + 5.0;
       }
+      const bounds = getVideoBounds(vid);
+      if (bounds.isPart && end > bounds.endSec) end = Math.max(start + 0.4, bounds.endSec - 0.05);
       return { start, end };
     }
 
@@ -9343,9 +9371,9 @@
       return parts.join(' ');
     }
 
-    function renderSegmentEnglish(seg, vocabList, segIdx) {
+    function renderSegmentEnglish(seg, vocabList, segIdx, allSubs = null) {
       const vid = getCurrentVideo();
-      const effectiveWords = getEffectiveKaraokeWords(seg, segIdx, (vid && vid.subtitles) || []);
+      const effectiveWords = getEffectiveKaraokeWords(seg, segIdx, allSubs || (vid && vid.subtitles) || []);
       if (effectiveWords.length > 0) {
         return renderKaraokeWordsHtml(effectiveWords, vocabList, segIdx);
       }
@@ -9580,9 +9608,15 @@
       try {
         const payload = { videoId: ytId };
         if (seekStart > 0) payload.startSeconds = seekStart;
-        if (bounds.isPart) payload.endSeconds = bounds.endSec;
+        if (bounds.isPart) payload.endSeconds = getPartRunEndSec(vid);
+        const wantsPlay = autoplay || pendingPlayerAutoplay;
+        if (wantsPlay) guardPlayerTime(seekStart);
 
-        if ((autoplay || pendingPlayerAutoplay) && typeof ytPlayer.loadVideoById === 'function') {
+        if (wantsPlay && actualPlayerId === ytId && isPlayerStarted()) {
+          // Same YouTube video already open: move inside it instead of loading it again
+          ytPlayer.seekTo(seekStart, true);
+          ytPlayer.playVideo();
+        } else if ((autoplay || pendingPlayerAutoplay) && typeof ytPlayer.loadVideoById === 'function') {
           ytPlayer.loadVideoById(payload);
         } else if (typeof ytPlayer.cueVideoById === 'function') {
           ytPlayer.cueVideoById(payload);
@@ -9621,7 +9655,7 @@
             modestbranding: 1,
             playsinline: 1,
             start: startSec > 0 ? startSec : undefined,
-            end: initialBounds.isPart ? Math.ceil(initialBounds.endSec) : undefined
+            end: initialBounds.isPart ? Math.ceil(getPartRunEndSec(initialVid)) : undefined
           },
           events: {
             onReady: () => {
@@ -9654,7 +9688,7 @@
                 if (pendingSec >= 1 && Math.abs(pendingSec - startSec) >= 1 && typeof ytPlayer.cueVideoById === 'function') {
                   try {
                     const cuePayload = { videoId: targetYtId, startSeconds: pendingSec };
-                    if (curBounds.isPart) cuePayload.endSeconds = curBounds.endSec;
+                    if (curBounds.isPart) cuePayload.endSeconds = getPartRunEndSec(currentVideoId);
                     ytPlayer.cueVideoById(cuePayload);
                   } catch (e) {}
                 }
@@ -9664,6 +9698,7 @@
             },
             onStateChange: (e) => {
               if (e.data === YT.PlayerState.PLAYING) {
+                hidePartVeil();
                 stopFallbackTimer();
                 applyPlaybackRate(currentPlaybackRate, false);
                 updateSyncStatus('유튜브 실시간 싱크 중', true);
@@ -9675,12 +9710,17 @@
                 updateMobilePlayPauseUI(false);
                 saveCurrentWatchProgress({ force: true });
               } else if (e.data === YT.PlayerState.ENDED) {
+                if (playerTimeGuard) return; // late event from before a part change
                 updateSyncStatus('재생 완료', false);
                 updateMobilePlayPauseUI(false);
                 saveCurrentWatchProgress({ force: true, markComplete: true });
+                if (!isLoopingSentence) {
+                  const nextPart = getNextPart(currentVideoId);
+                  if (nextPart) goToPartStart(nextPart, { prevCompleted: true });
+                }
               }
             },
-            onError: () => { updateSyncStatus('임베드 제한됨 · 싱크 타이머 사용 가능', false); }
+            onError: () => { hidePartVeil(); updateSyncStatus('임베드 제한됨 · 싱크 타이머 사용 가능', false); }
           }
         });
       } catch (e) { updateSyncStatus('싱크 타이머 모드로 이용 가능', false); }
@@ -9700,11 +9740,13 @@
         forcePlayer = false,
         applyResume = false,
         skipSavePrevious = false,
-        explicitStartSeconds = null
+        explicitStartSeconds = null,
+        continuePlayback = false // the player is already at explicitStartSeconds: swap everything around it, leave it alone
       } = options;
 
       const resolvedId = resolvePreferredVideoId(targetVideoId, currentVideoId);
       const videoChanged = resolvedId !== currentVideoId;
+      const samePartGroup = videoChanged && getVideoGroupKey(resolvedId) === getVideoGroupKey(currentVideoId);
 
       // Save previous video's watch progress right before switching away
       if (videoChanged && !skipSavePrevious && currentVideoId) {
@@ -9751,10 +9793,10 @@
       }
 
       if (resetPlayback || videoChanged || hasExplicitStart) {
-        stopFallbackTimer();
+        if (!continuePlayback) stopFallbackTimer();
         isLoopingSentence = false;
         loopSentenceIndex = -1;
-        if (videoChanged) {
+        if (videoChanged && !samePartGroup) {
           showBookmarksOnly = false;
           const vs = document.getElementById('vocabSearchInput');
           if (vs) vs.value = '';
@@ -9773,6 +9815,9 @@
 
       syncOffset = getSavedSyncOffsetForVideo(resolvedId);
       updateSyncOffsetBadge();
+      if (samePartGroup && hasExplicitStart) {
+        activeIndex = findSubtitleIndexAt((getCurrentVideo() || {}).subtitles || [], resumeStartSeconds + syncOffset);
+      }
 
       renderVideoSwitcher();
       updateActiveVideoProgressUI();
@@ -9780,14 +9825,21 @@
       updateLoopButtonsUI();
       updateSavedVocabBadge();
       renderSavedVocabList();
-      syncPlayerToCurrentVideo({
-        autoplay,
-        force: forcePlayer || videoChanged || hasExplicitStart,
-        startSeconds: (hasExplicitStart || resetPlayback || videoChanged || applyResume) ? resumeStartSeconds : null
-      });
+      if (continuePlayback) {
+        loadedPlayerVideoId = resolvedId;
+        pendingResumeSeconds = 0;
+      } else {
+        syncPlayerToCurrentVideo({
+          autoplay,
+          force: forcePlayer || videoChanged || hasExplicitStart,
+          startSeconds: (hasExplicitStart || resetPlayback || videoChanged || applyResume) ? resumeStartSeconds : null
+        });
+      }
       renderScriptList();
       if ((hasExplicitStart || resetPlayback || videoChanged || applyResume) && resumeStartSeconds > 0) {
         syncToTime(resumeStartSeconds, true);
+        // syncToTime repaints this card only when the sentence number changes; a new video must always replace the old text
+        if (videoChanged) renderPinnedCard();
       } else {
         renderPinnedCard();
         renderActiveVocabCard();
@@ -9797,6 +9849,263 @@
       }
     }
 
+    // ==================== Continuous playback across parts ====================
+    // Subtitle times are absolute times of the YouTube video, so parts of one video only swap subtitles at the border.
+    const PART_PREFETCH_LEAD_SEC = 30;
+    let playerTimeGuard = null; // { target, from, at } after a seek/load, until the player reports the new position
+    let partRunCache = null;
+    let nextPartRows = null; // script rows of the next part, built in small idle slices before they are needed
+    let partVeilTimer = null;
+
+    function findSubtitleIndexAt(subs, seconds) {
+      let idx = 0;
+      for (let i = 0; i < subs.length; i++) {
+        if (seconds >= subs[i].time) idx = i; else break;
+      }
+      return idx;
+    }
+
+    function guardPlayerTime(target) {
+      let from = 0;
+      try { from = Number(ytPlayer.getCurrentTime()) || 0; } catch (e) {}
+      playerTimeGuard = { target: Number(target) || 0, from, at: performance.now() };
+    }
+
+    // Right after a seek/load the player can still report the old position; using it would flash old subtitles
+    function isStalePlayerTime(sec) {
+      if (!playerTimeGuard) return false;
+      const { target, from, at } = playerTimeGuard;
+      const elapsed = performance.now() - at;
+      const offOld = Math.min(Math.abs(sec - from), Math.abs(sec - (from + (elapsed / 1000) * currentPlaybackRate)));
+      if (elapsed > 4000 || Math.abs(sec - target) <= offOld) {
+        playerTimeGuard = null;
+        return false;
+      }
+      return true;
+    }
+
+    function isPlayerStarted() {
+      try {
+        return [YT.PlayerState.PLAYING, YT.PlayerState.PAUSED, YT.PlayerState.BUFFERING].includes(ytPlayer.getPlayerState());
+      } catch (e) {
+        return false;
+      }
+    }
+
+    function getNextPart(videoId) {
+      const group = getPartGroupForVideoId(videoId);
+      const parts = group && group.isMultiPart ? group.parts : [];
+      const at = parts.findIndex(p => p.videoId === videoId);
+      if (at >= 0 && at + 1 < parts.length) return parts[at + 1];
+      // Parts uploaded as separate YouTube videos share only the "<name>_pN" id
+      const m = String(videoId || '').match(/^(.*_p)(\d+)$/i);
+      return m ? (videos.find(v => v && v.videoId === `${m[1]}${Number(m[2]) + 1}`) || null) : null;
+    }
+
+    // Neighbouring parts cut from the same YouTube video as videoId, in playing order
+    function getPartRun(videoId) {
+      const now = performance.now();
+      if (partRunCache && partRunCache.videoId === videoId && now - partRunCache.at < 1000) return partRunCache.run;
+      const group = getPartGroupForVideoId(videoId);
+      const run = [];
+      let index = -1;
+      if (group && group.isMultiPart) {
+        const ytId = getYoutubeId(videoId);
+        group.parts.forEach((p) => {
+          const b = getVideoBounds(p);
+          if (!b.isPart || getYoutubeId(p) !== ytId) return;
+          if (p.videoId === videoId) index = run.length;
+          run.push({ videoId: p.videoId, start: b.startSec, end: b.endSec });
+        });
+      }
+      partRunCache = { videoId, at: now, run: { parts: run, index } };
+      return partRunCache.run;
+    }
+
+    function getPartRunEndSec(videoId) {
+      const { parts, index } = getPartRun(videoId);
+      return index >= 0 ? parts[parts.length - 1].end : getVideoBounds(videoId).endSec;
+    }
+
+    // Where part i starts being shown: never before the previous part has finished (overlap) nor before its own start (gap)
+    function locatePartAt(parts, seconds) {
+      let found = 0;
+      for (let i = 1; i < parts.length; i++) {
+        if (seconds >= Math.max(parts[i - 1].end, parts[i].start)) found = i; else break;
+      }
+      return found;
+    }
+
+    // Called with every playback time. Returns true when it switched parts (and already drew the new one).
+    function handlePartBoundary(rawSec) {
+      if (isLoopingSentence) return false;
+      const { parts, index } = getPartRun(currentVideoId);
+      if (index < 0) return false;
+      const cur = parts[index];
+      const sec = Math.max(0, rawSec + syncOffset);
+      const prevRaw = lastKnownRawTime;
+      const playedThrough = rawSec >= prevRaw && rawSec - prevRaw < 2.5;
+
+      let target = index;
+      if (sec >= cur.end && index + 1 < parts.length) target = Math.max(index, locatePartAt(parts, sec));
+      else if (sec < cur.start - 1.5 && rawSec < cur.start - 1.5) target = Math.min(index, locatePartAt(parts, sec));
+
+      if (target !== index) {
+        const prevId = currentVideoId;
+        const completed = playedThrough && target === index + 1;
+        applyCurrentVideo(parts[target].videoId, {
+          persistLocal: true,
+          persistCloud: true,
+          skipSavePrevious: true,
+          explicitStartSeconds: rawSec,
+          continuePlayback: true
+        });
+        finishPartChange();
+        // Saving repaints the lists, so keep it out of the frame that swaps the subtitles
+        setTimeout(() => {
+          saveWatchProgressForVideo(prevId, completed ? cur.end : prevRaw, { force: true, markComplete: completed });
+          recordLastWatchedMeta(currentVideoId, { lastTime: lastKnownRawTime });
+        }, 400);
+        return true;
+      }
+
+      // End of the last part of this YouTube video (a seek cancels the player's own endSeconds)
+      if (index === parts.length - 1 && playedThrough && prevRaw < cur.end && rawSec >= cur.end && !isFallbackPlaying) {
+        saveWatchProgressForVideo(currentVideoId, cur.end, { force: true, markComplete: true });
+        const nextPart = getNextPart(currentVideoId);
+        if (nextPart) {
+          goToPartStart(nextPart, { prevCompleted: true });
+          return true;
+        }
+        try { ytPlayer.pauseVideo(); } catch (e) {}
+      }
+      return false;
+    }
+
+    // Part tab, or moving on to a part that is another YouTube video
+    function goToPartStart(part, { prevCompleted = false } = {}) {
+      const bounds = getVideoBounds(part);
+      if (getYoutubeId(part) !== getYoutubeId(currentVideoId)) showPartVeil(getYoutubeId(part));
+      applyCurrentVideo(part.videoId, {
+        persistLocal: true,
+        persistCloud: true,
+        resetPlayback: true,
+        autoplay: true,
+        forcePlayer: true,
+        skipSavePrevious: prevCompleted,
+        explicitStartSeconds: bounds.isPart ? bounds.startSec : 0
+      });
+      finishPartChange();
+    }
+
+    function finishPartChange() {
+      ['scriptListContainer', 'pinnedNowPlayingBody'].forEach((id) => {
+        const el = document.getElementById(id);
+        if (!el) return;
+        el.classList.remove('part-swap-in');
+        void el.offsetWidth;
+        el.classList.add('part-swap-in');
+      });
+      alignScriptToActiveRow();
+    }
+
+    // The old scroll position means nothing in the new list: start close to the current sentence and glide the rest
+    function alignScriptToActiveRow() {
+      const row = document.querySelector(`#scriptListContainer .script-row[data-seg-idx="${activeIndex}"]`);
+      if (activeTab !== 'script' || !row || !row.offsetParent) return;
+      const listBox = document.getElementById('scriptListContainer');
+      const rowRect = row.getBoundingClientRect();
+      const glide = (scroller, from, to, viewH) => {
+        const target = Math.max(0, to);
+        const near = target + Math.sign(from - target) * Math.min(Math.abs(from - target), viewH * 0.6);
+        scroller.scrollTo({ top: near, behavior: 'instant' });
+        scroller.scrollTo({ top: target, behavior: autoScroll ? 'smooth' : 'instant' });
+      };
+      if (listBox.scrollHeight > listBox.clientHeight + 1 && getComputedStyle(listBox).overflowY !== 'visible') {
+        const rowTop = listBox.scrollTop + rowRect.top - listBox.getBoundingClientRect().top;
+        glide(listBox, listBox.scrollTop, rowTop - (activeIndex === 0 ? 12 : listBox.clientHeight / 2 - rowRect.height / 2), listBox.clientHeight);
+        return;
+      }
+      if (holdScriptAutoScroll) return;
+      const videoBox = document.getElementById('videoAspectOuter');
+      const stickyBottom = videoBox && getComputedStyle(videoBox).position === 'sticky' ? videoBox.offsetHeight + (parseFloat(getComputedStyle(videoBox).top) || 0) : 80;
+      const target = window.scrollY + rowRect.top - stickyBottom - 12;
+      // Only when the page is already down in the script; someone watching at the top is left there
+      if (window.scrollY <= target) return;
+      lastProgrammaticScrollAt = Date.now();
+      glide(window, window.scrollY, target, window.innerHeight);
+    }
+
+    function showPartVeil(ytId) {
+      const veil = document.getElementById('partVideoVeil');
+      if (!veil) return;
+      veil.style.backgroundImage = `url("https://i.ytimg.com/vi/${encodeURIComponent(ytId)}/hqdefault.jpg")`;
+      veil.classList.add('is-on');
+      clearTimeout(partVeilTimer);
+      partVeilTimer = setTimeout(hidePartVeil, 3000); // never leave the player covered
+    }
+
+    function hidePartVeil() {
+      clearTimeout(partVeilTimer);
+      const veil = document.getElementById('partVideoVeil');
+      if (veil) veil.classList.remove('is-on');
+    }
+
+    function prefetchNextPartIfNear(rawSec) {
+      const cur = getVideoBounds(currentVideoId);
+      const endSec = cur.isPart ? cur.endSec : estimateVideoDuration(getCurrentVideo());
+      if (!(endSec > 0) || rawSec + syncOffset < endSec - PART_PREFETCH_LEAD_SEC) return;
+      const next = getNextPart(currentVideoId);
+      if (!next) return;
+      if (!Array.isArray(next.subtitles) || next.subtitles.length === 0) {
+        applyBundledVideoPatches({ allowCloudPush: cloudSyncAllowed });
+        return;
+      }
+      if (getYoutubeId(next) !== getYoutubeId(currentVideoId)) {
+        new Image().src = `https://i.ytimg.com/vi/${encodeURIComponent(getYoutubeId(next))}/hqdefault.jpg`;
+      }
+      const signature = getScriptRowsSignature(next.videoId);
+      if (nextPartRows && nextPartRows.subs === next.subtitles && nextPartRows.signature === signature) return;
+      const job = { videoId: next.videoId, subs: next.subtitles, signature, rows: [] };
+      nextPartRows = job;
+      const ctx = getScriptRowContext(next.videoId, job.subs);
+      const later = window.requestIdleCallback ? (fn) => window.requestIdleCallback(fn, { timeout: 500 }) : (fn) => setTimeout(fn, 40);
+      const buildSlice = () => {
+        if (nextPartRows !== job) return;
+        const stopAt = performance.now() + 6;
+        while (job.rows.length < job.subs.length && performance.now() < stopAt) {
+          job.rows.push(createScriptRow(job.subs[job.rows.length], job.rows.length, ctx));
+        }
+        if (job.rows.length < job.subs.length) later(buildSlice);
+      };
+      later(buildSlice);
+    }
+
+    // Everything besides the subtitles that decides how a row looks
+    function getScriptRowsSignature(videoId) {
+      return JSON.stringify([
+        subtitleMaskMode,
+        getBookmarksForVideo(videoId),
+        (savedVocab || []).map(v => v && [v.word, v.meaning, v.note])
+      ]);
+    }
+
+    function getScriptRowContext(videoId, subs) {
+      return {
+        subs,
+        bookmarkedSet: new Set(getBookmarksForVideo(videoId)),
+        blurEn: shouldBlurEnglish(),
+        blurKo: shouldBlurKorean()
+      };
+    }
+
+    function takePreparedScriptRows(videoId, subs) {
+      const job = nextPartRows;
+      if (!job || job.videoId !== videoId) return [];
+      nextPartRows = null;
+      return job.subs === subs && job.signature === getScriptRowsSignature(videoId) ? job.rows : [];
+    }
+
     function startYtSyncLoop() {
       if (ytRafId !== null) cancelAnimationFrame(ytRafId);
       const tick = () => {
@@ -9804,7 +10113,7 @@
           try {
             const state = ytPlayer.getPlayerState ? ytPlayer.getPlayerState() : -1;
             const currentTime = ytPlayer.getCurrentTime();
-            if (typeof currentTime === 'number' && Number.isFinite(currentTime)) {
+            if (typeof currentTime === 'number' && Number.isFinite(currentTime) && !isStalePlayerTime(currentTime)) {
               if (state === YT.PlayerState.PLAYING) {
                 syncToTime(currentTime, false);
               } else if (
@@ -9832,6 +10141,7 @@
         updateLoopButtonsUI();
       }
       if (isPlayerReady && ytPlayer && typeof ytPlayer.seekTo === 'function') {
+        guardPlayerTime(s);
         try { ytPlayer.seekTo(s, true); if (typeof ytPlayer.playVideo === 'function') ytPlayer.playVideo(); } catch (e) {}
       }
     }
@@ -9865,7 +10175,7 @@
         fallbackLastTick = now;
         fallbackTime += deltaSec * currentPlaybackRate;
         const maxVal = Number(document.getElementById('timeScrubber').max) || 820;
-        if (fallbackTime > maxVal) { stopFallbackTimer(); return; }
+        if (fallbackTime > maxVal && !handlePartBoundary(fallbackTime)) { stopFallbackTimer(); return; }
         syncToTime(fallbackTime, false);
         fallbackRafId = requestAnimationFrame(stepFallback);
       };
@@ -9888,11 +10198,13 @@
 
     function syncToTime(currentSeconds, force) {
       const rawSec = Math.max(0, Number(currentSeconds) || 0);
+      if (!force && handlePartBoundary(rawSec)) return;
       lastKnownRawTime = rawSec;
       const formatted = formatTime(rawSec);
       const timeChanged = formatted !== lastFormattedTime;
       if (timeChanged) {
         lastFormattedTime = formatted;
+        if (!force) prefetchNextPartIfNear(rawSec);
         document.getElementById('currentTimeBadge').textContent = formatted;
         // Live-update active progress bar once per second (no Firebase write)
         const curVid = getCurrentVideo();
@@ -9944,10 +10256,7 @@
         }
       }
 
-      let idx = 0;
-      for (let i = 0; i < subs.length; i++) {
-        if (effectiveSeconds >= subs[i].time) idx = i; else break;
-      }
+      let idx = findSubtitleIndexAt(subs, effectiveSeconds);
 
       // While looping, keep activeIndex locked on the looped sentence until user explicitly moves
       if (isLoopingSentence && !force && loopSentenceIndex >= 0 && loopSentenceIndex < subs.length && idx > loopSentenceIndex) {
@@ -10094,7 +10403,13 @@
     function renderPinnedCard() {
       const vid = getCurrentVideo();
       const seg = (vid.subtitles || [])[activeIndex];
-      if (!seg) return;
+      if (!seg) {
+        if ((vid.subtitles || []).length === 0) {
+          document.getElementById('pinnedEn').textContent = '';
+          document.getElementById('pinnedKo').textContent = '';
+        }
+        return;
+      }
       document.getElementById('pinnedTimeLabel').textContent = formatTime(seg.time);
 
       const pinnedEn = document.getElementById('pinnedEn');
@@ -10973,6 +11288,121 @@ expressions에는 놓치기 쉬운 표현이나 숙어를 1~3개만 넣어.`;
       });
     }
 
+    function createScriptRow(seg, idx, { subs, bookmarkedSet, blurEn, blurKo }) {
+      const row = document.createElement('div');
+      row.className = 'script-row rounded-xl px-3.5 py-3 sm:px-4 sm:py-3.5 cursor-pointer';
+      row.dataset.segIdx = idx;
+      row.dataset.segTime = seg.time;
+
+      const isBookmarked = bookmarkedSet.has(idx);
+      const mergedVocab = getMergedVocabForSegment(seg);
+      const vocabBadges = mergedVocab
+        .filter(v => v && v.word)
+        .map(v => {
+          const badgeClass = v.isUserSaved
+            ? 'bg-gold/15 text-[#F8D97B] border border-gold/30 hover:bg-gold/25'
+            : 'bg-white/[0.05] text-inkSecondary border border-white/[0.09] hover:bg-white/[0.1] hover:text-inkPrimary';
+          const prefix = v.isUserSaved ? '⭐ ' : '';
+          return `<button type="button" class="vocab-chip-btn inline-block text-[11px] font-medium px-2 py-0.5 rounded-md transition active:scale-95 ${badgeClass}" data-seg-idx="${idx}" data-vocab-word="${escapeHtml(v.word)}" title="클릭해서 뜻·메모 보기">${prefix}${escapeHtml(v.word)}</button>`;
+        })
+        .join('');
+
+      const enBlurClass = blurEn ? 'sub-blur' : '';
+      const koBlurClass = blurKo ? 'sub-blur' : '';
+      const koHtml = seg.ko
+        ? `<p class="ko-line subtitle-ko-text text-[13.5px] sm:text-[14px] leading-[1.62] inline-block px-0.5 ${koBlurClass}">${escapeHtml(seg.ko)}</p>`
+        : '';
+
+      row.innerHTML = `
+        <div class="flex flex-col sm:flex-row sm:items-start gap-1.5 sm:gap-3">
+          <div class="flex sm:flex-col items-center sm:items-start justify-between gap-1.5 shrink-0 sm:mt-0.5">
+            <span class="row-time-pill self-start shrink-0 text-[10.5px] sm:text-[11px] font-mono font-semibold px-1.5 sm:px-2 py-0.5 rounded-md bg-white/[0.04] border border-white/[0.07] text-inkMuted tabular-nums transition-colors">
+              ${formatTime(seg.time)}
+            </span>
+            <div class="row-actions flex items-center gap-1">
+              <button
+                type="button"
+                class="row-loop-btn row-action-btn"
+                data-seg-idx="${idx}"
+                title="이 문장 무한 반복 (A-B 루프)"
+              >🔁</button>
+              <button
+                type="button"
+                class="row-bookmark-btn row-action-btn ${isBookmarked ? 'is-active' : ''}"
+                data-seg-idx="${idx}"
+                title="${isBookmarked ? '어려운 문장 찜 해제' : '어려운 문장 찜하기'}"
+              >${isBookmarked ? '⭐' : '☆'}</button>
+              <button
+                type="button"
+                class="row-ai-btn row-action-btn"
+                aria-expanded="false"
+                title="앞뒤 문맥을 함께 보고 이 문장의 속뜻을 쉽게 설명해요"
+              >✨ AI 설명</button>
+            </div>
+          </div>
+          <div class="flex-1 min-w-0 space-y-1.5">
+            <p class="selectable-en subtitle-en-text text-[16px] sm:text-[16.5px] lg:text-[17px] font-medium leading-[1.64] ${enBlurClass}">
+              ${renderSegmentEnglish(seg, mergedVocab, idx, subs)}
+            </p>
+            ${koHtml}
+            ${vocabBadges ? `<div class="flex flex-wrap gap-1.5 pt-1">${vocabBadges}</div>` : ''}
+          </div>
+        </div>
+      `;
+
+      attachInlineVocabClickHandlers(row);
+
+      const loopBtn = row.querySelector('.row-loop-btn');
+      if (loopBtn) {
+        loopBtn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          toggleSentenceLoop(idx);
+        });
+      }
+      const bookmarkBtn = row.querySelector('.row-bookmark-btn');
+      if (bookmarkBtn) {
+        bookmarkBtn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          toggleSentenceBookmark(idx);
+        });
+      }
+      row.querySelector('.row-ai-btn').addEventListener('click', (e) => {
+        e.stopPropagation();
+        toggleAiExplain(idx);
+      });
+
+      const enLine = row.querySelector('.selectable-en');
+      if (enLine) {
+        enLine.addEventListener('click', (e) => {
+          if (blurEn && !enLine.classList.contains('revealed')) {
+            e.stopPropagation();
+            enLine.classList.add('revealed');
+          }
+        });
+      }
+
+      const koLine = row.querySelector('.ko-line');
+      if (koLine) {
+        koLine.addEventListener('click', (e) => {
+          if (blurKo) {
+            e.stopPropagation();
+            koLine.classList.toggle('revealed');
+          }
+        });
+      }
+      row.addEventListener('click', (e) => {
+        if (shouldSuppressWordClick()) {
+          e.preventDefault();
+          e.stopPropagation();
+          return;
+        }
+        const sel = window.getSelection();
+        if (sel && sel.toString().trim().length > 0) return;
+        seekToCaptionTime(seg.time);
+      });
+      return row;
+    }
+
     function renderScriptList() {
       const vid = getCurrentVideo();
       const subs = vid.subtitles || [];
@@ -10986,7 +11416,6 @@ expressions에는 놓치기 쉬운 표현이나 숙어를 1~3개만 넣어.`;
       }
       scriptRenderDeferred = false;
       const container = document.getElementById('scriptListContainer');
-      container.innerHTML = '';
 
       if (subs.length === 0) {
         container.innerHTML = `<div class="text-center py-12 px-4 text-sm text-inkMuted">아직 자막이 없습니다. 오른쪽 위 <b class="text-gold">+ 추가</b> 버튼을 눌러 JSON을 등록해 보세요.</div>`;
@@ -11020,126 +11449,16 @@ expressions에는 놓치기 쉬운 표현이나 숙어를 1~3개만 넣어.`;
         return;
       }
 
-      const blurEn = shouldBlurEnglish();
-      const blurKo = shouldBlurKorean();
-
-      entries.forEach(({ seg, idx }) => {
-        const row = document.createElement('div');
-        row.className = 'script-row rounded-xl px-3.5 py-3 sm:px-4 sm:py-3.5 cursor-pointer';
-        row.dataset.segIdx = idx;
-        row.dataset.segTime = seg.time;
-        if (idx === activeIndex) row.classList.add('row-active');
-
-        const isBookmarked = bookmarkedSet.has(idx);
-        const isRowLooping = isLoopingSentence && loopSentenceIndex === idx;
-        const mergedVocab = getMergedVocabForSegment(seg);
-        const vocabBadges = mergedVocab
-          .filter(v => v && v.word)
-          .map(v => {
-            const badgeClass = v.isUserSaved
-              ? 'bg-gold/15 text-[#F8D97B] border border-gold/30 hover:bg-gold/25'
-              : 'bg-white/[0.05] text-inkSecondary border border-white/[0.09] hover:bg-white/[0.1] hover:text-inkPrimary';
-            const prefix = v.isUserSaved ? '⭐ ' : '';
-            return `<button type="button" class="vocab-chip-btn inline-block text-[11px] font-medium px-2 py-0.5 rounded-md transition active:scale-95 ${badgeClass}" data-seg-idx="${idx}" data-vocab-word="${escapeHtml(v.word)}" title="클릭해서 뜻·메모 보기">${prefix}${escapeHtml(v.word)}</button>`;
-          })
-          .join('');
-
-        const enBlurClass = blurEn ? 'sub-blur' : '';
-        const koBlurClass = blurKo ? 'sub-blur' : '';
-        const koHtml = seg.ko
-          ? `<p class="ko-line subtitle-ko-text text-[13.5px] sm:text-[14px] leading-[1.62] inline-block px-0.5 ${koBlurClass}">${escapeHtml(seg.ko)}</p>`
-          : '';
-
-        row.innerHTML = `
-          <div class="flex flex-col sm:flex-row sm:items-start gap-1.5 sm:gap-3">
-            <div class="flex sm:flex-col items-center sm:items-start justify-between gap-1.5 shrink-0 sm:mt-0.5">
-              <span class="row-time-pill self-start shrink-0 text-[10.5px] sm:text-[11px] font-mono font-semibold px-1.5 sm:px-2 py-0.5 rounded-md bg-white/[0.04] border border-white/[0.07] text-inkMuted tabular-nums transition-colors">
-                ${formatTime(seg.time)}
-              </span>
-              <div class="row-actions flex items-center gap-1">
-                <button
-                  type="button"
-                  class="row-loop-btn row-action-btn ${isRowLooping ? 'is-active' : ''}"
-                  data-seg-idx="${idx}"
-                  title="이 문장 무한 반복 (A-B 루프)"
-                >🔁</button>
-                <button
-                  type="button"
-                  class="row-bookmark-btn row-action-btn ${isBookmarked ? 'is-active' : ''}"
-                  data-seg-idx="${idx}"
-                  title="${isBookmarked ? '어려운 문장 찜 해제' : '어려운 문장 찜하기'}"
-                >${isBookmarked ? '⭐' : '☆'}</button>
-                <button
-                  type="button"
-                  class="row-ai-btn row-action-btn"
-                  aria-expanded="false"
-                  title="앞뒤 문맥을 함께 보고 이 문장의 속뜻을 쉽게 설명해요"
-                >✨ AI 설명</button>
-              </div>
-            </div>
-            <div class="flex-1 min-w-0 space-y-1.5">
-              <p class="selectable-en subtitle-en-text text-[16px] sm:text-[16.5px] lg:text-[17px] font-medium leading-[1.64] ${enBlurClass}">
-                ${renderSegmentEnglish(seg, mergedVocab, idx)}
-              </p>
-              ${koHtml}
-              ${vocabBadges ? `<div class="flex flex-wrap gap-1.5 pt-1">${vocabBadges}</div>` : ''}
-            </div>
-          </div>
-        `;
-
-        attachInlineVocabClickHandlers(row);
-
-        const loopBtn = row.querySelector('.row-loop-btn');
-        if (loopBtn) {
-          loopBtn.addEventListener('click', (e) => {
-            e.stopPropagation();
-            toggleSentenceLoop(idx);
-          });
-        }
-        const bookmarkBtn = row.querySelector('.row-bookmark-btn');
-        if (bookmarkBtn) {
-          bookmarkBtn.addEventListener('click', (e) => {
-            e.stopPropagation();
-            toggleSentenceBookmark(idx);
-          });
-        }
-        row.querySelector('.row-ai-btn').addEventListener('click', (e) => {
-          e.stopPropagation();
-          toggleAiExplain(idx);
-        });
-
-        const enLine = row.querySelector('.selectable-en');
-        if (enLine) {
-          enLine.addEventListener('click', (e) => {
-            if (blurEn && !enLine.classList.contains('revealed')) {
-              e.stopPropagation();
-              enLine.classList.add('revealed');
-            }
-          });
-        }
-
-        const koLine = row.querySelector('.ko-line');
-        if (koLine) {
-          koLine.addEventListener('click', (e) => {
-            if (blurKo) {
-              e.stopPropagation();
-              koLine.classList.toggle('revealed');
-            }
-          });
-        }
-        row.addEventListener('click', (e) => {
-          if (shouldSuppressWordClick()) {
-            e.preventDefault();
-            e.stopPropagation();
-            return;
-          }
-          const sel = window.getSelection();
-          if (sel && sel.toString().trim().length > 0) return;
-          seekToCaptionTime(seg.time);
-        });
-        container.appendChild(row);
-        syncAiExplainCard(row, idx);
+      const ctx = getScriptRowContext(currentVideoId, subs);
+      const prepared = takePreparedScriptRows(currentVideoId, subs);
+      const rows = entries.map(({ seg, idx }) => {
+        const row = prepared[idx] || createScriptRow(seg, idx, ctx);
+        row.classList.toggle('row-active', idx === activeIndex);
+        row.querySelector('.row-loop-btn').classList.toggle('is-active', isLoopingSentence && loopSentenceIndex === idx);
+        return row;
       });
+      container.replaceChildren(...rows); // one step: the list is never empty in between
+      entries.forEach(({ idx }, i) => syncAiExplainCard(rows[i], idx));
 
       updateKaraokeWords(Math.max(0, lastKnownRawTime + syncOffset), true);
     }
@@ -14172,7 +14491,7 @@ expressions에는 놓치기 쉬운 표현이나 숙어를 1~3개만 넣어.`;
     }
 
     // ==================== PWA Auto-Update & Cache-Bypass Refresh ====================
-    const APP_VERSION = '2026.12.23.60';
+    const APP_VERSION = '2026.12.23.61';
     const STORAGE_APP_VERSION_KEY = 'dual_sub_room_app_version_v1';
     const STORAGE_SESSION_RELOADED_VER_KEY = 'dual_sub_room_session_reloaded_ver_v1';
     let pwaSwRegistration = null;
