@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ko" class="dark">
 <head>
-  <link rel="manifest" href="./manifest.json?v=2026.12.23.54" />
+  <link rel="manifest" href="./manifest.json?v=2026.12.23.55" />
   <meta name="theme-color" content="#0B0D11" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black" />
@@ -321,6 +321,66 @@
       border-radius: 16px;
     }
 
+    @media (max-width: 380px) {
+      #selectionActionBar.is-mobile-dock { gap: 4px; padding: 8px 6px; }
+      #selectionActionBar.is-mobile-dock > button:not(#selDismissBtn) { padding-left: 8px; padding-right: 8px; gap: 4px; }
+    }
+
+    /* Listen (browser TTS) */
+    .reader-en-col { border-radius: 8px; scroll-margin-top: 96px; transition: background-color 0.2s ease, box-shadow 0.2s ease; }
+    .reader-para-row.is-tts-active .reader-en-col {
+      background: rgba(56, 189, 248, 0.085);
+      box-shadow: 0 0 0 8px rgba(56, 189, 248, 0.085);
+    }
+    .para-tts-btn {
+      width: 36px;
+      height: 36px;
+      flex-shrink: 0;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 10px;
+      font-size: 13px;
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      user-select: none;
+      -webkit-user-select: none;
+      transition: background-color 0.15s ease, border-color 0.15s ease;
+    }
+    .para-tts-btn:hover { background: rgba(255, 255, 255, 0.1); }
+    .reader-para-row.is-tts-active .para-tts-btn {
+      background: rgba(56, 189, 248, 0.2);
+      border-color: rgba(56, 189, 248, 0.5);
+    }
+    @media (min-width: 640px) {
+      .reader-en-col { position: relative; padding-right: 48px; min-height: 36px; }
+      .para-tts-btn { position: absolute; top: 0; right: 0; }
+    }
+    #ttsMiniBar {
+      position: fixed;
+      z-index: 70;
+      left: 50%;
+      bottom: max(12px, calc(8px + env(safe-area-inset-bottom, 0px)));
+      transform: translateX(-50%);
+      display: none;
+      align-items: center;
+      gap: 8px;
+      max-width: calc(100vw - 20px);
+      padding: 6px 8px;
+      border-radius: 16px;
+      background: #1B202C;
+      border: 1px solid rgba(56, 189, 248, 0.4);
+      box-shadow: 0 14px 34px rgba(0, 0, 0, 0.72);
+    }
+    body.tts-active #ttsMiniBar { display: flex; }
+    body.tts-active #selectionActionBar.is-mobile-dock {
+      bottom: max(80px, calc(76px + env(safe-area-inset-bottom, 0px))) !important;
+    }
+    body.tts-active #toastRoot { bottom: calc(140px + env(safe-area-inset-bottom, 0px)); }
+    body.tts-unsupported #ttsControlBar,
+    body.tts-unsupported #selListenBtn,
+    body.tts-unsupported .para-tts-btn { display: none !important; }
+
     /* AI Tip Card */
     #aiTipModalCard {
       position: fixed;
@@ -636,11 +696,19 @@
         <p id="chapterMetaKo" class="font-ko text-xs sm:text-[13px] text-inkMuted"></p>
       </header>
 
+      <!-- Listen Controls (browser built-in speechSynthesis, no API usage) -->
+      <div id="ttsControlBar" role="group" aria-label="원어 듣기" class="flex flex-wrap items-center gap-2">
+        <button id="ttsPlayPageBtn" type="button" class="min-h-[40px] min-w-[112px] px-3.5 rounded-xl bg-skyStudio/15 hover:bg-skyStudio/25 border border-skyStudio/40 text-skyStudio text-xs font-extrabold active:scale-95 transition whitespace-nowrap">🔊 전체 듣기</button>
+        <button id="ttsStopBtn" type="button" disabled class="min-h-[40px] px-3 rounded-xl bg-white/[0.05] hover:bg-white/[0.11] border border-white/[0.1] text-inkSecondary text-xs font-bold active:scale-95 transition whitespace-nowrap disabled:opacity-40 disabled:pointer-events-none">⏹ 정지</button>
+        <select data-tts-rate aria-label="읽기 속도" class="min-h-[40px] px-2.5 rounded-xl bg-[#0B0D11] border border-white/[0.1] text-xs font-semibold text-inkPrimary"></select>
+        <select id="ttsVoiceSelect" aria-label="영어 음성 선택" class="min-h-[40px] flex-1 min-w-[140px] sm:max-w-[280px] px-2.5 rounded-xl bg-[#0B0D11] border border-white/[0.1] text-xs font-semibold text-inkPrimary"></select>
+      </div>
+
       <!-- Hint Banner -->
       <div class="flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-xl bg-[#0B0D11]/70 border border-white/[0.06] text-[11.5px] text-inkSecondary">
         <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
           <span>💡 <b class="text-[#F8D97B]">밑줄 표현</b> 클릭 → 뜻·뉘앙스 & 단어장 저장</span>
-          <span>✨ <b class="text-skyStudio">영어 문장 드래그</b> → [복사] 또는 [✨ AI 팁]</span>
+          <span>✨ <b class="text-skyStudio">영어 문장 드래그</b> → [복사] · [✨ AI 팁] · [🔊 듣기]</span>
         </div>
         <span id="markedCountHint" class="font-mono text-[11px] text-gold shrink-0">핵심 표현 0개</span>
       </div>
@@ -784,6 +852,14 @@
     </div>
   </div>
 
+  <!-- Listen Mini Bar (visible only while reading aloud or paused) -->
+  <div id="ttsMiniBar" role="toolbar" aria-label="원어 듣기 재생 컨트롤">
+    <button id="ttsMiniToggleBtn" type="button" aria-label="일시정지" class="w-11 h-11 shrink-0 rounded-xl bg-skyStudio/18 hover:bg-skyStudio/28 border border-skyStudio/40 text-skyStudio text-base flex items-center justify-center active:scale-95 transition">⏸</button>
+    <button id="ttsMiniStopBtn" type="button" aria-label="정지" class="w-11 h-11 shrink-0 rounded-xl bg-white/[0.07] hover:bg-white/[0.14] border border-white/[0.1] text-inkPrimary text-base flex items-center justify-center active:scale-95 transition">⏹</button>
+    <span id="ttsMiniLabel" class="min-w-0 truncate px-1 text-xs font-semibold text-inkPrimary"></span>
+    <select data-tts-rate aria-label="읽기 속도" class="h-11 shrink-0 px-2 rounded-xl bg-[#0B0D11] border border-white/[0.1] text-xs font-semibold text-inkPrimary"></select>
+  </div>
+
   <!-- Floating Sentence Selection Action Bar -->
   <div id="selectionActionBar" role="toolbar" aria-label="선택한 영어 문장 도구">
     <span id="selectionPreviewSnippet" class="hidden sm:inline max-w-[140px] truncate text-[11px] font-en text-inkMuted pl-1.5 pr-1"></span>
@@ -794,6 +870,10 @@
     <button id="selAiTipBtn" type="button" class="px-3 py-1.5 rounded-xl bg-gold text-obsidian hover:brightness-105 text-xs font-extrabold flex items-center gap-1.5 active:scale-95 transition whitespace-nowrap">
       <span>✨</span>
       <span>AI 팁</span>
+    </button>
+    <button id="selListenBtn" type="button" class="px-3 py-1.5 rounded-xl bg-skyStudio/18 hover:bg-skyStudio/28 border border-skyStudio/40 text-skyStudio text-xs font-bold flex items-center gap-1.5 active:scale-95 transition whitespace-nowrap">
+      <span>🔊</span>
+      <span>듣기</span>
     </button>
     <button id="selDismissBtn" type="button" title="닫기" class="w-7 h-7 rounded-lg hover:bg-white/[0.1] text-inkMuted hover:text-inkPrimary flex items-center justify-center text-xs transition">✕</button>
   </div>
@@ -1078,7 +1158,7 @@
   <div id="toastRoot" class="fixed bottom-6 left-1/2 -translate-x-1/2 z-[9999] pointer-events-none"></div>
 
   <script>
-    const APP_VERSION = '2026.12.23.54';
+    const APP_VERSION = '2026.12.23.55';
     const STORAGE_VOCAB_KEY = 'dual_sub_room_saved_vocab_v2';
     const STORAGE_GEMINI_KEY = 'dual_sub_room_gemini_api_key_v1';
     const STORAGE_BOOK_PAGES_KEY = 'dual_sub_room_book_pages_v2';
@@ -1399,12 +1479,395 @@
     function speakEnglish(text) {
       if (!text || !('speechSynthesis' in window)) return;
       try {
+        ttsStop();
         window.speechSynthesis.cancel();
         const u = new SpeechSynthesisUtterance(String(text));
-        u.lang = 'en-US';
+        ttsApplyVoice(u);
         u.rate = 0.94;
         window.speechSynthesis.speak(u);
       } catch (e) {}
+    }
+
+    // ==================== Listen: Browser Speech Synthesis (no API usage) ====================
+    const STORAGE_TTS_KEY = 'dual_sub_room_reader_tts_v1';
+    const TTS_RATES = [0.75, 0.9, 1, 1.2, 1.5];
+    const TTS_MAX_CHUNK = 160; // Some engines cut off utterances that run longer than ~15s
+    const TTS_START_TIMEOUT_MS = 6000;
+    const TTS_SUPPORTED = 'speechSynthesis' in window && 'SpeechSynthesisUtterance' in window;
+
+    let ttsPrefs = loadTtsPrefs();
+    let ttsSelectionText = '';
+    let ttsVoiceListSig = null;
+    // session: { mode: 'page'|'para'|'sel', queue: [{ text, paraIdx }], pos, offset, paused, sig, paraTotal }
+    let ttsSession = null;
+    let ttsToken = 0; // Bumped on every speak/cancel so events from older utterances are ignored
+    let ttsUtterance = null; // Kept referenced: Chrome may drop onend if the utterance is garbage-collected
+    let ttsSpeakTimer = 0;
+    let ttsWatchdog = 0;
+
+    function loadTtsPrefs() {
+      let saved = null;
+      try { saved = JSON.parse(localStorage.getItem(STORAGE_TTS_KEY) || 'null'); } catch (e) {}
+      return {
+        rate: saved && TTS_RATES.includes(saved.rate) ? saved.rate : 1,
+        voice: saved && typeof saved.voice === 'string' ? saved.voice : 'lang:en-US'
+      };
+    }
+
+    function saveTtsPrefs() {
+      try { localStorage.setItem(STORAGE_TTS_KEY, JSON.stringify(ttsPrefs)); } catch (e) {}
+    }
+
+    // Android reports en_US, others en-US
+    function ttsLang(voice) {
+      return String((voice && voice.lang) || '').replace(/_/g, '-');
+    }
+
+    function ttsVoiceKey(voice) {
+      return `voice:${voice.voiceURI}|${ttsLang(voice)}`;
+    }
+
+    function getEnglishVoices() {
+      if (!TTS_SUPPORTED) return [];
+      const rank = (v) => ({ 'en-us': 0, 'en-gb': 1 })[ttsLang(v).toLowerCase()] ?? 2;
+      return Array.from(window.speechSynthesis.getVoices() || [])
+        .filter(v => /^en(-|$)/i.test(ttsLang(v)))
+        .sort((a, b) => rank(a) - rank(b) || ttsLang(a).localeCompare(ttsLang(b)) || a.name.localeCompare(b.name));
+    }
+
+    function pickVoiceForLang(voices, lang) {
+      const score = (v) =>
+        (/natural|neural|premium|enhanced/i.test(v.name) ? 4 : 0) +
+        (/samantha|daniel|google|aria|jenny|sonia/i.test(v.name) ? 2 : 0) +
+        (v.default ? 1 : 0);
+      return voices
+        .filter(v => ttsLang(v).toLowerCase() === lang.toLowerCase())
+        .sort((a, b) => score(b) - score(a))[0] || null;
+    }
+
+    // Looks voices up again on every utterance, so a late voiceschanged is picked up from the next sentence on.
+    function ttsApplyVoice(u) {
+      const voices = getEnglishVoices();
+      const isLangChoice = ttsPrefs.voice.startsWith('lang:');
+      const lang = isLangChoice ? ttsPrefs.voice.slice(5) : (ttsPrefs.voice.split('|').pop() || 'en-US');
+      const voice = (!isLangChoice && voices.find(v => ttsVoiceKey(v) === ttsPrefs.voice)) || pickVoiceForLang(voices, lang);
+      u.lang = voice ? ttsLang(voice) : lang;
+      if (voice) u.voice = voice;
+    }
+
+    function renderTtsVoiceOptions() {
+      const sel = document.getElementById('ttsVoiceSelect');
+      const voices = getEnglishVoices();
+      const sig = voices.map(ttsVoiceKey).join('\n');
+      if (!sel || sig === ttsVoiceListSig) return;
+      ttsVoiceListSig = sig;
+      const regionNames = { 'en-us': '미국식', 'en-gb': '영국식', 'en-au': '호주식', 'en-in': '인도식', 'en-ca': '캐나다식', 'en-ie': '아일랜드식' };
+      const options = [
+        '<option value="lang:en-US">🇺🇸 미국식 (자동)</option>',
+        '<option value="lang:en-GB">🇬🇧 영국식 (자동)</option>'
+      ];
+      const seen = new Set();
+      voices.forEach((v) => {
+        const key = ttsVoiceKey(v);
+        if (seen.has(key)) return;
+        seen.add(key);
+        const lang = ttsLang(v);
+        options.push(`<option value="${escapeHtml(key)}">${escapeHtml(regionNames[lang.toLowerCase()] || lang)} · ${escapeHtml(v.name)}</option>`);
+      });
+      sel.innerHTML = options.join('');
+      // A saved voice may not have loaded yet: show its accent for now but keep the saved choice.
+      sel.value = ttsPrefs.voice;
+      if (sel.selectedIndex < 0) sel.value = /\|en-GB$/i.test(ttsPrefs.voice) ? 'lang:en-GB' : 'lang:en-US';
+    }
+
+    function splitForSpeech(raw) {
+      const text = String(raw || '').replace(/\[판독 불가\]/g, ' ').replace(/\s+/g, ' ').trim();
+      const sentences = [];
+      const boundary = /[.!?…]+["'”’)\]]*\s+(?=["'“‘(\[]*[\p{Lu}\p{N}])/gu;
+      let start = 0;
+      let m;
+      while ((m = boundary.exec(text))) {
+        const end = m.index + m[0].length;
+        if (/(?:^|[\s"'“‘(])(?:Mr|Mrs|Ms|Dr|St|Prof|Rev|Capt|Col|Gen|Lt|Sgt|Jr|Sr|vs|No|[A-Z])\.\s+$/.test(text.slice(start, end))) continue;
+        sentences.push(text.slice(start, end).trim());
+        start = end;
+      }
+      sentences.push(text.slice(start).trim());
+
+      const chunks = [];
+      sentences.forEach((sentence) => {
+        let rest = sentence;
+        while (rest.length > TTS_MAX_CHUNK) {
+          const head = rest.slice(0, TTS_MAX_CHUNK);
+          const clause = Math.max(...[', ', '; ', ': ', '— ', '– '].map(p => head.lastIndexOf(p)));
+          let cut = clause > 40 ? clause + 1 : head.lastIndexOf(' ');
+          if (cut <= 0) cut = TTS_MAX_CHUNK;
+          chunks.push(rest.slice(0, cut).trim());
+          rest = rest.slice(cut).trim();
+        }
+        chunks.push(rest);
+      });
+      return chunks.filter(c => /[\p{L}\p{N}]/u.test(c));
+    }
+
+    function ttsPageSig(page) {
+      return page ? JSON.stringify([page.id, (page.paragraphs || []).map(p => p.en || '')]) : '';
+    }
+
+    function ttsStart(mode, items) {
+      if (!TTS_SUPPORTED) return;
+      ttsHalt();
+      const queue = items.flatMap(it => splitForSpeech(it.text).map(text => ({ text, paraIdx: it.paraIdx })));
+      if (queue.length === 0) {
+        ttsStop();
+        showToast('읽을 영어 문장이 없어요.');
+        return;
+      }
+      ttsSession = { mode, queue, pos: 0, offset: 0, paused: false, retried: false, sig: ttsPageSig(getActivePage()), paraTotal: items.length };
+      renderTtsVoiceOptions();
+      ttsSpeakCurrent();
+    }
+
+    function ttsPlayPage() {
+      const page = getActivePage();
+      if (page) ttsStart('page', page.paragraphs.map((p, paraIdx) => ({ text: p.en, paraIdx })));
+    }
+
+    // Silences the engine without touching the session. Returns true if something was actually playing or queued.
+    function ttsHalt() {
+      ttsToken++;
+      clearTimeout(ttsSpeakTimer);
+      clearInterval(ttsWatchdog);
+      ttsUtterance = null;
+      if (!TTS_SUPPORTED) return false;
+      const synth = window.speechSynthesis;
+      const wasBusy = synth.speaking || synth.pending;
+      try { synth.cancel(); } catch (e) {}
+      return wasBusy;
+    }
+
+    function ttsStop() {
+      if (!ttsSession) return;
+      ttsHalt();
+      ttsSession = null;
+      ttsSyncUI();
+    }
+
+    // pause()/resume() are unreliable on Android, so pausing cancels and remembers the position instead.
+    function ttsPause() {
+      if (!ttsSession || ttsSession.paused) return;
+      ttsSession.paused = true;
+      ttsHalt();
+      ttsSyncUI();
+    }
+
+    function ttsTogglePause() {
+      if (!ttsSession) return;
+      if (ttsSession.paused) {
+        ttsSession.paused = false;
+        ttsSpeakCurrent();
+      } else {
+        ttsPause();
+      }
+    }
+
+    function ttsFail(message) {
+      ttsStop();
+      showToast(message, 3200);
+    }
+
+    function ttsSpeakCurrent() {
+      const session = ttsSession;
+      if (!session) return;
+      const wasBusy = ttsHalt();
+      const token = ttsToken;
+      const item = session.queue[session.pos];
+      const base = session.offset;
+      const u = new SpeechSynthesisUtterance(item.text.slice(base));
+      ttsApplyVoice(u);
+      u.rate = ttsPrefs.rate;
+      let started = false;
+      let idleTicks = 0;
+      const speakAt = Date.now();
+
+      const advance = () => {
+        if (token !== ttsToken) return;
+        const prevPara = item.paraIdx;
+        session.pos++;
+        session.offset = 0;
+        session.retried = false;
+        if (session.pos >= session.queue.length) {
+          ttsStop();
+          return;
+        }
+        const nextPara = session.queue[session.pos].paraIdx;
+        if (session.mode === 'page' && nextPara !== prevPara) ttsFollowParagraph(prevPara, nextPara);
+        ttsSpeakCurrent();
+      };
+      u.onstart = () => { if (token === ttsToken) started = true; };
+      u.onboundary = (e) => {
+        if (token !== ttsToken) return;
+        started = true;
+        if (e.name !== 'sentence' && e.charIndex > 0) session.offset = base + e.charIndex;
+      };
+      u.onend = advance;
+      u.onerror = (e) => {
+        if (token !== ttsToken) return;
+        if (e.error === 'interrupted' || e.error === 'canceled') ttsStop();
+        else ttsFail('⚠️ 음성을 재생하지 못했어요. 다른 영어 음성을 선택해 보세요.');
+      };
+      ttsUtterance = u;
+
+      const speak = () => { if (token === ttsToken) window.speechSynthesis.speak(u); };
+      // Speak synchronously when idle (iOS needs the tap gesture); right after a cancel some engines drop the call.
+      if (wasBusy) ttsSpeakTimer = setTimeout(speak, 80);
+      else speak();
+
+      // Recover from engines that never fire start/end events
+      ttsWatchdog = setInterval(() => {
+        if (token !== ttsToken) return;
+        const synth = window.speechSynthesis;
+        if (started) {
+          idleTicks = synth.speaking || synth.pending ? 0 : idleTicks + 1;
+          if (idleTicks >= 2) advance();
+        } else if (!synth.speaking && Date.now() - speakAt > TTS_START_TIMEOUT_MS) {
+          if (session.retried) {
+            ttsFail('⚠️ 음성이 시작되지 않아요. 기기의 영어 음성(TTS) 설정을 확인해 주세요.');
+          } else {
+            session.retried = true;
+            ttsSpeakCurrent();
+          }
+        }
+      }, 1000);
+      ttsSyncUI();
+    }
+
+    // Follows the reading position only while the reader is still looking at it
+    function ttsFollowParagraph(prevIdx, nextIdx) {
+      const col = (idx) => document.querySelector(`.reader-para-row[data-para-idx="${idx}"] .reader-en-col`);
+      const prev = col(prevIdx);
+      const next = col(nextIdx);
+      if (!prev || !next) return;
+      const p = prev.getBoundingClientRect();
+      const n = next.getBoundingClientRect();
+      const wasWatching = p.bottom > 0 && p.top < window.innerHeight;
+      if (wasWatching && n.bottom > window.innerHeight - 90) next.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+
+    function ttsStopIfContentChanged(page) {
+      if (ttsSession && ttsSession.sig !== ttsPageSig(page)) ttsStop();
+    }
+
+    function ttsSyncUI() {
+      const s = ttsSession;
+      const item = s ? s.queue[s.pos] : null;
+      document.body.classList.toggle('tts-active', Boolean(s));
+      document.querySelectorAll('.reader-para-row').forEach((row) => {
+        const isCurrent = Boolean(item) && s.mode !== 'sel' && Number(row.dataset.paraIdx) === item.paraIdx;
+        row.classList.toggle('is-tts-active', isCurrent);
+        const btn = row.querySelector('.para-tts-btn');
+        if (btn) {
+          const canStop = isCurrent && s.mode === 'para';
+          btn.textContent = canStop ? '⏹' : '🔊';
+          btn.title = canStop ? '듣기 정지' : '이 문단 듣기';
+          btn.setAttribute('aria-label', `${Number(row.dataset.paraIdx) + 1}번째 문단 ${canStop ? '듣기 정지' : '듣기'}`);
+        }
+      });
+      const pageMode = Boolean(s) && s.mode === 'page';
+      document.getElementById('ttsPlayPageBtn').textContent = !pageMode ? '🔊 전체 듣기' : s.paused ? '▶ 이어 듣기' : '⏸ 일시정지';
+      document.getElementById('ttsStopBtn').disabled = !s;
+      const miniBtn = document.getElementById('ttsMiniToggleBtn');
+      miniBtn.textContent = s && s.paused ? '▶' : '⏸';
+      miniBtn.setAttribute('aria-label', s && s.paused ? '이어 듣기' : '일시정지');
+      document.getElementById('ttsMiniLabel').textContent = !s ? ''
+        : s.mode === 'page' ? `문단 ${item.paraIdx + 1}/${s.paraTotal}`
+        : s.mode === 'para' ? `문단 ${item.paraIdx + 1}`
+        : '선택 구절';
+    }
+
+    // Only the English part of the selection (a drag across paragraphs also covers translations and buttons)
+    function extractEnglishSelectionText() {
+      const sel = window.getSelection();
+      if (!sel || sel.isCollapsed || sel.rangeCount === 0) return '';
+      const range = sel.getRangeAt(0);
+      return Array.from(document.querySelectorAll('#englishContentArea [data-en-para]'))
+        .filter(p => range.intersectsNode(p))
+        .map((p) => {
+          const part = document.createRange();
+          part.selectNodeContents(p);
+          if (range.compareBoundaryPoints(Range.START_TO_START, part) > 0) part.setStart(range.startContainer, range.startOffset);
+          if (range.compareBoundaryPoints(Range.END_TO_END, part) < 0) part.setEnd(range.endContainer, range.endOffset);
+          return part.toString().trim();
+        })
+        .filter(Boolean)
+        .join(' ');
+    }
+
+    function initTts() {
+      if (!TTS_SUPPORTED) {
+        document.body.classList.add('tts-unsupported');
+        return;
+      }
+      const synth = window.speechSynthesis;
+      try { synth.cancel(); } catch (e) {} // Chrome can keep speaking across a reload
+
+      const rateSelects = document.querySelectorAll('[data-tts-rate]');
+      rateSelects.forEach((sel) => {
+        sel.innerHTML = TTS_RATES.map(r => `<option value="${r}">${r === 1 ? '1.0' : r}x</option>`).join('');
+        sel.value = String(ttsPrefs.rate);
+        sel.addEventListener('change', () => {
+          ttsPrefs.rate = Number(sel.value);
+          rateSelects.forEach((other) => { other.value = sel.value; });
+          saveTtsPrefs();
+          if (ttsSession && !ttsSession.paused) ttsSpeakCurrent();
+        });
+      });
+      document.getElementById('ttsVoiceSelect').addEventListener('change', (e) => {
+        ttsPrefs.voice = e.target.value;
+        saveTtsPrefs();
+        if (ttsSession && !ttsSession.paused) ttsSpeakCurrent();
+      });
+
+      // Voices can arrive late, or without any event on some mobile browsers: listen and also poll for a while
+      renderTtsVoiceOptions();
+      if (synth.addEventListener) synth.addEventListener('voiceschanged', renderTtsVoiceOptions);
+      else synth.onvoiceschanged = renderTtsVoiceOptions;
+      let polls = 0;
+      const pollTimer = setInterval(() => {
+        renderTtsVoiceOptions();
+        if (++polls >= 20 || getEnglishVoices().length > 0) clearInterval(pollTimer);
+      }, 500);
+
+      document.getElementById('ttsPlayPageBtn').addEventListener('click', () => {
+        if (ttsSession && ttsSession.mode === 'page') ttsTogglePause();
+        else ttsPlayPage();
+      });
+      document.getElementById('ttsStopBtn').addEventListener('click', ttsStop);
+      document.getElementById('ttsMiniStopBtn').addEventListener('click', ttsStop);
+      document.getElementById('ttsMiniToggleBtn').addEventListener('click', ttsTogglePause);
+      document.getElementById('englishContentArea').addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-tts-para]');
+        if (!btn) return;
+        const paraIdx = Number(btn.dataset.ttsPara);
+        const isThisPlaying = ttsSession && ttsSession.mode === 'para' && ttsSession.queue[0].paraIdx === paraIdx;
+        if (isThisPlaying) {
+          ttsStop();
+          return;
+        }
+        const page = getActivePage();
+        const para = page && page.paragraphs[paraIdx];
+        if (para) ttsStart('para', [{ text: para.en, paraIdx }]);
+      });
+      const listenBtn = document.getElementById('selListenBtn');
+      listenBtn.addEventListener('mousedown', (e) => e.preventDefault()); // Keep the text selected
+      listenBtn.addEventListener('click', () => {
+        if (ttsSelectionText) ttsStart('sel', [{ text: ttsSelectionText, paraIdx: -1 }]);
+      });
+
+      // The add/edit window covers the playback controls
+      ['openAddPageBtn', 'editCurrentPageBtn'].forEach(id => document.getElementById(id).addEventListener('click', ttsStop));
+      document.addEventListener('visibilitychange', () => { if (document.hidden) ttsStop(); });
+      window.addEventListener('pagehide', ttsStop);
     }
 
     // ==================== Storage & Firebase Persistence ====================
@@ -1617,6 +2080,7 @@
 
     function renderActivePage() {
       const page = getActivePage();
+      ttsStopIfContentChanged(page);
       const emptyEl = document.getElementById('emptyReaderState');
       const articleEl = document.getElementById('bookReadingArticle');
       const indexSec = document.getElementById('expressionIndexSection');
@@ -1651,8 +2115,10 @@
         const hasKo = Boolean(para.ko && para.ko.trim());
         return `
           <div class="reader-para-row" data-para-idx="${pIdx}">
-            <div class="space-y-2.5">
+            <div class="reader-en-col space-y-2.5">
               <p class="reader-en-text indent-5 sm:indent-7" data-en-para="${pIdx}">${highlightParagraphHtml(para.en || '', highlights)}</p>
+              <div class="flex items-center gap-2">
+                <button type="button" class="para-tts-btn" data-tts-para="${pIdx}" aria-label="${pIdx + 1}번째 문단 듣기" title="이 문단 듣기">🔊</button>
               ${hasKo ? `
                 <button
                   type="button"
@@ -1661,6 +2127,7 @@
                 >
                   <span>${isStackHidden ? '🇰🇷 한국어 번역 보기 ▾' : '🇰🇷 번역 접기 ▴'}</span>
                 </button>` : ''}
+              </div>
             </div>
             <div class="reader-ko-col ${isStackHidden ? 'is-hidden-ko' : ''}" data-ko-para="${pIdx}">
               ${hasKo ? `<p class="reader-ko-text">${escapeHtml(para.ko)}</p>` : '<p class="text-xs text-inkMuted italic">등록된 번역이 없습니다. 영어 문장을 드래그해 ✨ AI 팁으로 해석을 확인해 보세요.</p>'}
@@ -1668,6 +2135,7 @@
           </div>`;
       }).join('');
 
+      ttsSyncUI();
       renderExpressionIndex(page);
     }
 
@@ -2139,6 +2607,7 @@
         }
         currentSelectedText = ctx.text;
         currentSelectionContext = ctx;
+        ttsSelectionText = extractEnglishSelectionText() || ctx.text;
         const bar = document.getElementById('selectionActionBar');
         const snippet = document.getElementById('selectionPreviewSnippet');
         const copyLabel = document.getElementById('selCopyLabel');
@@ -3229,6 +3698,7 @@
       updateAiKeyButtonUI();
       renderActivePage();
       initEvents();
+      initTts();
       initFirebase();
 
       if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
