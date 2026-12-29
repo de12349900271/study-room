@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ko" class="dark">
 <head>
-  <link rel="manifest" href="./manifest.json?v=2026.12.23.56" />
+  <link rel="manifest" href="./manifest.json?v=2026.12.23.57" />
   <meta name="theme-color" content="#0B0D11" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black" />
@@ -209,6 +209,39 @@
     .vocab-diff-pop-item.is-current {
       background: rgba(245, 196, 81, 0.14);
     }
+
+    /* Random card review: fixed regions, so revealing an answer never moves anything */
+    #quizModal { display: none; }
+    #quizModal.is-open { display: flex; }
+    #quizPanel {
+      width: 100%;
+      max-width: 560px;
+      height: min(720px, calc(100dvh - 24px));
+      display: flex;
+      flex-direction: column;
+    }
+    .quiz-region {
+      flex: 1 1 0;
+      min-height: 0;
+      overflow-y: auto;
+      overscroll-behavior: contain;
+      display: flex;
+      padding: 14px 16px;
+    }
+    .quiz-region > div { margin: auto; width: 100%; text-align: center; overflow-wrap: anywhere; }
+    #quizAnswer { flex-grow: 1.25; border-top: 1px dashed rgba(255, 255, 255, 0.12); }
+    #quizCard { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+    .quiz-mode-btn[aria-pressed="true"] {
+      background: rgba(245, 196, 81, 0.18);
+      border-color: rgba(245, 196, 81, 0.45);
+      color: #F8D97B;
+    }
+    body.quiz-open #toastRoot { bottom: auto; top: calc(16px + env(safe-area-inset-top, 0px)); }
+    @media (max-height: 520px) {
+      #quizPanel { height: calc(100dvh - 8px); }
+      #quizPanel .quiz-tight { padding-top: 4px; padding-bottom: 4px; }
+      .quiz-region { padding: 6px 14px; }
+    }
   </style>
 </head>
 <body class="font-sans text-inkPrimary selection:bg-gold/25 selection:text-gold">
@@ -289,9 +322,9 @@
             type="button"
             role="tab"
             aria-selected="true"
-            class="flex-1 sm:flex-initial px-4 py-1.5 sm:py-2 rounded-lg text-xs sm:text-[13px] font-bold bg-[#1E2432] text-inkPrimary border border-white/[0.09] shadow-sm transition flex items-center justify-center gap-1.5 whitespace-nowrap"
+            class="flex-1 sm:flex-initial px-1 sm:px-4 py-2 rounded-lg text-xs sm:text-[13px] font-bold bg-[#1E2432] text-inkPrimary border border-white/[0.09] shadow-sm transition flex items-center justify-center gap-1.5 whitespace-nowrap"
           >
-            <span id="deckTabIcon">🗂️</span>
+            <span id="deckTabIcon" class="hidden sm:inline">🗂️</span>
             <span id="deckTabLabel">출처별 덱</span>
             <span id="deckCountTabBadge" class="text-[11px] font-mono text-gold">0</span>
           </button>
@@ -300,11 +333,22 @@
             type="button"
             role="tab"
             aria-selected="false"
-            class="flex-1 sm:flex-initial px-4 py-1.5 sm:py-2 rounded-lg text-xs sm:text-[13px] font-semibold text-inkSecondary hover:text-inkPrimary border border-transparent transition flex items-center justify-center gap-1.5 whitespace-nowrap"
+            class="flex-1 sm:flex-initial px-1 sm:px-4 py-2 rounded-lg text-xs sm:text-[13px] font-semibold text-inkSecondary hover:text-inkPrimary border border-transparent transition flex items-center justify-center gap-1.5 whitespace-nowrap"
           >
-            <span>📚</span>
+            <span class="hidden sm:inline">📚</span>
             <span>전체 단어</span>
             <span id="allCountTabBadge" class="text-[11px] font-mono text-inkMuted">0</span>
+          </button>
+          <button
+            id="viewTabMemorizedBtn"
+            type="button"
+            role="tab"
+            aria-selected="false"
+            class="flex-1 sm:flex-initial px-1 sm:px-4 py-2 rounded-lg text-xs sm:text-[13px] font-semibold text-inkSecondary hover:text-inkPrimary border border-transparent transition flex items-center justify-center gap-1.5 whitespace-nowrap"
+          >
+            <span class="hidden sm:inline">✅</span>
+            <span>외운 단어</span>
+            <span id="memorizedCountTabBadge" class="text-[11px] font-mono text-emeraldStudio">0</span>
           </button>
         </div>
 
@@ -466,6 +510,11 @@
             <span>←</span>
             <span>덱 목록으로</span>
           </button>
+          <button
+            id="deckMemorizedBtn"
+            type="button"
+            class="hidden ml-auto px-3 py-1.5 rounded-xl bg-emeraldStudio/12 hover:bg-emeraldStudio/22 border border-emeraldStudio/30 text-[#6EE7B7] text-xs font-bold active:scale-95 transition"
+          ></button>
           <a
             id="deckOpenVideoLink"
             href="./index.html"
@@ -548,6 +597,15 @@
 
     <!-- ==================== VIEW 2: ALL WORDS ==================== -->
     <section id="allWordsSection" class="hidden space-y-4">
+      <!-- Memorized words only: random card review entry -->
+      <div id="memorizedBar" class="hidden studio-card rounded-2xl p-3.5 sm:p-4 flex flex-wrap items-center justify-between gap-3">
+        <div class="min-w-0">
+          <h2 class="text-sm sm:text-base font-extrabold text-inkPrimary">✅ 외운 단어 목록</h2>
+          <p id="memorizedBarHint" class="text-[11.5px] text-inkMuted mt-0.5"></p>
+        </div>
+        <button id="openQuizBtn" type="button" class="w-full sm:w-auto min-h-[44px] px-5 rounded-xl bg-gold text-obsidian hover:brightness-105 text-[13px] font-extrabold active:scale-95 transition whitespace-nowrap disabled:opacity-40 disabled:pointer-events-none">🎲 랜덤 카드 복습</button>
+      </div>
+
       <div class="studio-card rounded-2xl p-3.5 sm:p-4 space-y-3">
         <!-- Status Filter Tabs -->
         <div id="allStatusTabs" class="flex items-center gap-1.5 flex-wrap"></div>
@@ -634,6 +692,33 @@
     </div>
   </div>
 
+  <!-- Random Card Review -->
+  <div id="quizModal" role="dialog" aria-modal="true" aria-label="랜덤 카드 복습" class="fixed inset-0 z-[60] items-center justify-center bg-[#07090D] px-3">
+    <div id="quizPanel" class="gap-2.5">
+      <div class="quiz-tight shrink-0 flex items-center justify-between gap-2">
+        <div class="min-w-0 flex items-center gap-2">
+          <h3 class="text-sm sm:text-base font-extrabold text-inkPrimary whitespace-nowrap">🎲 랜덤 카드</h3>
+          <span id="quizProgress" class="px-2 py-0.5 rounded-full bg-gold/15 border border-gold/30 text-[#F8D97B] text-xs font-mono font-bold whitespace-nowrap"></span>
+          <span id="quizScope" class="text-[11px] text-inkMuted truncate"></span>
+        </div>
+        <button id="quizCloseBtn" type="button" aria-label="카드 복습 닫기" class="shrink-0 w-11 h-11 rounded-xl bg-white/[0.07] hover:bg-white/[0.14] text-inkPrimary">✕</button>
+      </div>
+      <div class="shrink-0 grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-[#0B0D11] border border-white/[0.08]" role="group" aria-label="카드 복습 모드">
+        <button type="button" data-quiz-mode="english" aria-pressed="false" class="quiz-mode-btn min-h-[40px] rounded-lg border border-transparent text-xs sm:text-[13px] font-bold text-inkSecondary transition">🙈 영어 가리기</button>
+        <button type="button" data-quiz-mode="meaning" aria-pressed="false" class="quiz-mode-btn min-h-[40px] rounded-lg border border-transparent text-xs sm:text-[13px] font-bold text-inkSecondary transition">🙈 한국어 가리기</button>
+      </div>
+      <div id="quizCard" class="studio-card flex-1 min-h-0 rounded-2xl overflow-hidden flex flex-col cursor-pointer select-none">
+        <div id="quizQuestion" class="quiz-region custom-scroll"></div>
+        <div id="quizAnswer" class="quiz-region custom-scroll" aria-live="polite"></div>
+      </div>
+      <div class="quiz-tight shrink-0 grid grid-cols-2 sm:grid-cols-3 gap-2 pb-1">
+        <button id="quizRevealBtn" type="button" class="min-h-[48px] rounded-xl bg-skyStudio/15 hover:bg-skyStudio/25 border border-skyStudio/40 text-skyStudio text-[13px] font-extrabold transition disabled:opacity-40 disabled:pointer-events-none"></button>
+        <button id="quizNextBtn" type="button" class="min-h-[48px] rounded-xl bg-gold text-obsidian hover:brightness-105 text-[13px] font-extrabold transition disabled:opacity-40 disabled:pointer-events-none"></button>
+        <button id="quizReturnBtn" type="button" class="col-span-2 sm:col-span-1 min-h-[48px] rounded-xl bg-roseStudio/10 hover:bg-roseStudio/20 border border-roseStudio/30 text-[#FDA4AF] text-[13px] font-bold transition disabled:opacity-40 disabled:pointer-events-none">↩ 다시 외우기</button>
+      </div>
+    </div>
+  </div>
+
   <!-- Quick Floating Difficulty Editor Popover -->
   <div id="vocabDiffPopover" role="menu" aria-label="단어 난이도 변경"></div>
 
@@ -641,7 +726,7 @@
   <div id="toastRoot" class="fixed bottom-6 left-1/2 -translate-x-1/2 z-[9999] pointer-events-none"></div>
 
   <script>
-    const APP_VERSION = '2026.12.23.56';
+    const APP_VERSION = '2026.12.23.57';
     const STORAGE_VIDEOS_KEY = 'dual_sub_room_videos_v2';
     const STORAGE_VOCAB_KEY = 'dual_sub_room_saved_vocab_v2';
     const STORAGE_BOOK_PAGES_KEY = 'dual_sub_room_book_pages_v1';
@@ -678,7 +763,9 @@
       : (initialBookIdParam ? 'book' : 'all'); // 'all' | 'video' | 'book'
     let selectedBookFilter = initialBookIdParam || 'all'; // 'all' | bookId
 
-    let currentTopView = initialBookIdParam ? 'all' : 'decks'; // 'decks' | 'all'
+    const initialViewParam = (initialVocabParams.get('view') || '').trim().toLowerCase();
+    let currentTopView = initialViewParam === 'memorized' ? 'memorized' : (initialBookIdParam ? 'all' : 'decks'); // 'decks' | 'all' | 'memorized'
+    let memorizedViewItems = [];  // What the memorized view currently lists = scope of the random card review
     let activeDeckKey = null;     // null = overview grid, string = focused deck detail
     let reviewMaskMode = 'none';  // 'none' (모두 보기) | 'meaning' (뜻 가리기) | 'english' (영어 가리기)
     let activeDiffPopoverItemKey = null;
@@ -690,14 +777,14 @@
 
     // Deck detail filters
     let deckDetailPartFilter = 'all';       // 'all' | part videoId or pageId
-    let deckDetailStatusFilter = 'all';     // 'all' | 'learning' | 'starred' | 'mastered'
+    let deckDetailStatusFilter = 'all';     // 'all' | 'starred'
     let deckDetailDifficultyFilter = 'all'; // 'all' | 'advanced' | 'intermediate' | 'basic' | 'none'
     let deckDetailTypeFilter = 'all';       // 'all' | 'word' | 'idiom' | 'sentence'
     let deckDetailSearchQuery = '';
     let deckDetailSortBy = 'time';          // 'time' | 'newest' | 'oldest' | 'alpha'
 
     // All words filters
-    let allStatusFilter = 'all';     // 'all' | 'learning' | 'starred' | 'mastered'
+    let allStatusFilter = 'all';     // 'all' | 'starred'
     let allDifficultyFilter = 'all'; // 'all' | 'advanced' | 'intermediate' | 'basic' | 'none'
     let allSearchQuery = '';
     let allVideoFilter = 'all';
@@ -901,6 +988,20 @@
       return deriveBookId(getVocabBookTitle(item));
     }
 
+    // "외움" lives in status ('mastered'), which every page already reads; memorized/memorizedAt always mirror it.
+    function isMemorized(item) {
+      return Boolean(item) && item.status === 'mastered';
+    }
+
+    function memorizedPatch(on) {
+      return { status: on ? 'mastered' : 'learning', memorized: on, memorizedAt: on ? Date.now() : null };
+    }
+
+    // The deck and word lists hold words still being learned; memorized words live only in their own view
+    function belongsToCurrentView(item) {
+      return isMemorized(item) === (currentTopView === 'memorized');
+    }
+
     function normalizeSavedVocab(raw) {
       const arr = Array.isArray(raw) ? raw : (raw && typeof raw === 'object' ? Object.values(raw) : []);
       return arr
@@ -928,7 +1029,9 @@
             videoTitle: String(item.videoTitle || '').trim(),
             contextEn: String(item.contextEn || '').trim(),
             time: (!isBook && item.time !== undefined && item.time !== null && item.time !== '' && Number.isFinite(Number(item.time))) ? Number(item.time) : null,
-            status: item.status === 'mastered' ? 'mastered' : 'learning',
+            status: isMemorized(item) ? 'mastered' : 'learning',
+            memorized: isMemorized(item),
+            memorizedAt: isMemorized(item) && Number(item.memorizedAt) > 0 ? Number(item.memorizedAt) : null,
             starred: Boolean(item.starred),
             createdAt: Number.isFinite(Number(item.createdAt)) ? Number(item.createdAt) : 0,
             updatedAt: Number.isFinite(Number(item.updatedAt)) ? Number(item.updatedAt) : 0,
@@ -1153,7 +1256,7 @@
                 count: 0
               });
             }
-            pageMap.get(pKey).count += 1;
+            if (!isMemorized(item)) pageMap.get(pKey).count += 1;
           });
           deck.partStats = Array.from(pageMap.values()).sort((a, b) => (a.partNum - b.partNum) || a.label.localeCompare(b.label));
           deck.isMultiPart = deck.partStats.length > 1;
@@ -1183,7 +1286,7 @@
                 });
               }
             }
-            if (partMap.has(item.videoId)) {
+            if (partMap.has(item.videoId) && !isMemorized(item)) {
               partMap.get(item.videoId).count += 1;
             }
           });
@@ -1286,6 +1389,9 @@
           return b._orderIdx - a._orderIdx;
         });
       }
+      if (mode === 'memorized') {
+        return arr.sort((a, b) => ((b.memorizedAt || b.updatedAt) - (a.memorizedAt || a.updatedAt)) || (a._orderIdx - b._orderIdx));
+      }
       // newest (default)
       return arr.sort((a, b) => {
         if (a.createdAt && b.createdAt && a.createdAt !== b.createdAt) return b.createdAt - a.createdAt;
@@ -1296,9 +1402,7 @@
     function createStatusTabsHtml(counts, activeStatus) {
       const defs = [
         { key: 'all', label: '전체', count: counts.all },
-        { key: 'learning', label: '학습 중', count: counts.learning },
-        { key: 'starred', label: '⭐ 별표', count: counts.starred },
-        { key: 'mastered', label: '✓ 외움', count: counts.mastered }
+        { key: 'starred', label: '⭐ 별표', count: counts.starred }
       ];
       return defs.map(d => {
         const isActive = activeStatus === d.key;
@@ -1506,9 +1610,9 @@
             >${isStarred ? '⭐' : '☆'}</button>
             <button
               type="button"
-              class="card-master-btn h-7 px-2.5 rounded-lg border text-[11.5px] font-bold flex items-center gap-1 active:scale-95 transition whitespace-nowrap ${isMastered ? 'bg-emeraldStudio/20 border-emeraldStudio/45 text-emeraldStudio' : 'bg-white/[0.05] border-white/[0.1] text-inkSecondary hover:text-emeraldStudio hover:border-emeraldStudio/35'}"
-              title="${isMastered ? '학습 중으로 변경' : '외움으로 완료 처리'}"
-            >${isMastered ? '✓ 외움' : '외움 표시'}</button>
+              class="card-master-btn h-8 px-2.5 rounded-lg border text-[11.5px] font-bold flex items-center gap-1 active:scale-95 transition whitespace-nowrap ${isMastered ? 'bg-emeraldStudio/20 border-emeraldStudio/45 text-emeraldStudio' : 'bg-white/[0.05] border-white/[0.1] text-inkSecondary hover:text-emeraldStudio hover:border-emeraldStudio/35'}"
+              title="${isMastered ? '기본 단어장으로 되돌리기' : '외운 단어 목록으로 옮기기'}"
+            >${isMastered ? '↩ 단어장으로 복귀' : '☑ 외운 단어'}</button>
             <button
               type="button"
               class="card-delete-btn h-7 px-2 rounded-lg bg-white/[0.03] hover:bg-roseStudio/12 border border-white/[0.08] hover:border-roseStudio/35 text-[11px] font-medium text-inkMuted hover:text-roseStudio active:scale-95 transition"
@@ -1554,8 +1658,8 @@
         e.stopPropagation();
         updateVocabItem(
           item,
-          { status: isMastered ? 'learning' : 'mastered' },
-          isMastered ? `'${item.word}' → 학습 중` : `✅ '${item.word}' 외움 완료!`
+          memorizedPatch(!isMastered),
+          isMastered ? `↩ '${item.word}' 단어장으로 복귀` : `✅ '${item.word}' 외운 단어로 이동`
         );
       });
       card.querySelector('.card-delete-btn').addEventListener('click', (e) => {
@@ -1579,9 +1683,10 @@
     }
 
     function renderSourceFilterBar(allDecks) {
-      const videoItemsCount = savedVocab.filter(x => x.sourceType !== 'book').length;
-      const bookItemsCount = savedVocab.filter(x => x.sourceType === 'book').length;
-      const allCount = savedVocab.length;
+      const viewItems = savedVocab.filter(belongsToCurrentView);
+      const videoItemsCount = viewItems.filter(x => x.sourceType !== 'book').length;
+      const bookItemsCount = viewItems.filter(x => x.sourceType === 'book').length;
+      const allCount = viewItems.length;
 
       document.getElementById('sourceCountAll').textContent = String(allCount);
       document.getElementById('sourceCountVideo').textContent = String(videoItemsCount);
@@ -1643,7 +1748,7 @@
 
       const chips = [
         { id: 'all', label: '전체 원서', count: bookItemsCount, icon: '📚' },
-        ...bookDecks.map(d => ({ id: d.bookId, label: d.title, count: d.totalCount, icon: '📖' }))
+        ...bookDecks.map(d => ({ id: d.bookId, label: d.title, count: d.items.filter(belongsToCurrentView).length, icon: '📖' }))
       ];
 
       chipsWrap.innerHTML = chips.map(c => {
@@ -1682,7 +1787,7 @@
       const scopedDecks = filterDecksBySource(allDecks);
       const scopedItems = savedVocab.filter(matchesSourceAndBookFilter);
       const total = scopedItems.length;
-      const mastered = scopedItems.filter(x => x.status === 'mastered').length;
+      const mastered = scopedItems.filter(isMemorized).length;
       const learning = total - mastered;
       const starred = scopedItems.filter(x => x.starred).length;
 
@@ -1710,7 +1815,8 @@
       }
 
       document.getElementById('deckCountTabBadge').textContent = String(scopedDecks.length);
-      document.getElementById('allCountTabBadge').textContent = String(total);
+      document.getElementById('allCountTabBadge').textContent = String(learning);
+      document.getElementById('memorizedCountTabBadge').textContent = String(mastered);
       document.getElementById('statLearningCount').textContent = String(learning);
       document.getElementById('statStarredCount').textContent = String(starred);
       document.getElementById('statMasteredCount').textContent = String(mastered);
@@ -1859,8 +1965,6 @@
     }
 
     function matchesStatusFilter(item, statusFilter) {
-      if (statusFilter === 'learning') return item.status !== 'mastered';
-      if (statusFilter === 'mastered') return item.status === 'mastered';
       if (statusFilter === 'starred') return Boolean(item.starred);
       return true;
     }
@@ -1933,6 +2037,10 @@
         openLink.classList.add('hidden');
       }
 
+      const memBtn = document.getElementById('deckMemorizedBtn');
+      memBtn.textContent = `✅ 외운 단어 ${deck.masteredCount}개 보기`;
+      memBtn.classList.toggle('hidden', deck.masteredCount === 0);
+
       const partsBadge = document.getElementById('deckDetailPartsBadge');
       const partWrap = document.getElementById('deckDetailPartFilterWrap');
       const partListEl = document.getElementById('deckDetailPartFilterList');
@@ -1942,7 +2050,7 @@
         partWrap.classList.remove('hidden');
 
         const pills = [
-          { id: 'all', label: `전체 (${deck.totalCount})` },
+          { id: 'all', label: `전체 (${deck.unmasteredCount})` },
           ...deck.partStats.map(ps => ({ id: ps.videoId, label: `${ps.label} (${ps.count})` }))
         ];
         partListEl.innerHTML = pills.map(p => {
@@ -1966,6 +2074,7 @@
       // Scope by part/page + keyword search first
       const q = deckDetailSearchQuery.trim().toLowerCase();
       const baseScoped = deck.items.filter(item => {
+        if (isMemorized(item)) return false;
         if (deckDetailPartFilter !== 'all') {
           if (isBook) {
             const pKey = item.pageId || item.pageLabel || 'default_page';
@@ -1990,9 +2099,7 @@
       );
       const statusCounts = {
         all: preStatusItems.length,
-        learning: preStatusItems.filter(x => x.status !== 'mastered').length,
-        starred: preStatusItems.filter(x => x.starred).length,
-        mastered: preStatusItems.filter(x => x.status === 'mastered').length
+        starred: preStatusItems.filter(x => x.starred).length
       };
       const statusTabsEl = document.getElementById('deckDetailStatusTabs');
       statusTabsEl.innerHTML = createStatusTabsHtml(statusCounts, deckDetailStatusFilter);
@@ -2032,7 +2139,7 @@
       );
       items = sortWordItems(items, deckDetailSortBy);
 
-      document.getElementById('deckDetailResultCountLabel').textContent = `총 ${items.length}개 표시 중 (${isBook ? '이 원서' : '이 영상'} ${deck.totalCount}개)`;
+      document.getElementById('deckDetailResultCountLabel').textContent = `총 ${items.length}개 표시 중 (${isBook ? '이 원서' : '이 영상'} ${deck.unmasteredCount}개)`;
       const hasDeckFilter = Boolean(
         q ||
         deckDetailPartFilter !== 'all' ||
@@ -2045,7 +2152,7 @@
       const listEl = document.getElementById('deckDetailWordsList');
       listEl.innerHTML = '';
       if (items.length === 0) {
-        listEl.innerHTML = `<div class="col-span-full studio-card rounded-2xl py-12 px-5 text-center space-y-1.5"><div class="text-2xl opacity-75">🔎</div><p class="text-sm font-bold text-inkPrimary">표시할 단어가 없어요</p><p class="text-xs text-inkMuted">난이도·유형·상태 필터나 검색어를 조정해 보세요.</p></div>`;
+        listEl.innerHTML = `<div class="col-span-full studio-card rounded-2xl py-12 px-5 text-center space-y-1.5"><div class="text-2xl opacity-75">${deck.isAllMastered ? '🎉' : '🔎'}</div><p class="text-sm font-bold text-inkPrimary">${deck.isAllMastered ? '이 덱의 단어를 모두 외웠어요!' : '표시할 단어가 없어요'}</p><p class="text-xs text-inkMuted">${deck.isAllMastered ? '외운 단어 목록에서 랜덤 카드로 복습해 보세요.' : '난이도·유형·상태 필터나 검색어를 조정해 보세요.'}</p></div>`;
         return true;
       }
 
@@ -2057,12 +2164,15 @@
 
     function renderAllWordsView(allDecks) {
       closeVocabDiffPopover();
-      const sourceScopedItems = savedVocab.filter(matchesSourceAndBookFilter);
-      const scopedDecks = filterDecksBySource(allDecks);
+      const isMemorizedView = currentTopView === 'memorized';
+      const sourceScopedItems = savedVocab.filter(item => belongsToCurrentView(item) && matchesSourceAndBookFilter(item));
+      const scopedDecks = filterDecksBySource(allDecks)
+        .map(d => ({ key: d.key, title: d.title, sourceType: d.sourceType, count: d.items.filter(belongsToCurrentView).length }))
+        .filter(d => d.count > 0);
 
       // Populate source/book/video dropdown with counts
       const vidSelect = document.getElementById('allVideoFilterSelect');
-      const sortedDecksForDropdown = scopedDecks.slice().sort((a, b) => b.totalCount - a.totalCount);
+      const sortedDecksForDropdown = scopedDecks.slice().sort((a, b) => b.count - a.count);
       const validKeys = new Set(['all', ...sortedDecksForDropdown.map(d => d.key)]);
       if (!validKeys.has(allVideoFilter)) allVideoFilter = 'all';
 
@@ -2079,7 +2189,7 @@
         ...sortedDecksForDropdown.map(d => {
           const prefix = sourceFilter === 'all' ? (d.sourceType === 'book' ? '📖 ' : '🎬 ') : '';
           const shortTitle = d.title.length > 40 ? `${d.title.slice(0, 40)}…` : d.title;
-          return `<option value="${escapeHtml(d.key)}">${prefix}${escapeHtml(shortTitle)} (${d.totalCount})</option>`;
+          return `<option value="${escapeHtml(d.key)}">${prefix}${escapeHtml(shortTitle)} (${d.count})</option>`;
         })
       ].join('');
       vidSelect.value = allVideoFilter;
@@ -2110,9 +2220,7 @@
       );
       const statusCounts = {
         all: preStatusList.length,
-        learning: preStatusList.filter(x => x.status !== 'mastered').length,
-        starred: preStatusList.filter(x => x.starred).length,
-        mastered: preStatusList.filter(x => x.status === 'mastered').length
+        starred: preStatusList.filter(x => x.starred).length
       };
       const statusTabsEl = document.getElementById('allStatusTabs');
       statusTabsEl.innerHTML = createStatusTabsHtml(statusCounts, allStatusFilter);
@@ -2150,7 +2258,12 @@
       let finalItems = statusScoped.filter(
         item => matchesDifficultyFilter(item, allDifficultyFilter) && matchesTypeFilter(item, allTypeFilter)
       );
-      finalItems = sortWordItems(finalItems, allSortBy);
+      finalItems = sortWordItems(finalItems, isMemorizedView && allSortBy === 'newest' ? 'memorized' : allSortBy);
+
+      memorizedViewItems = isMemorizedView ? finalItems : [];
+      document.getElementById('memorizedBar').classList.toggle('hidden', !isMemorizedView);
+      document.getElementById('memorizedBarHint').textContent = `현재 필터의 ${finalItems.length}개 단어로 복습해요. 헷갈리는 단어는 단어장으로 되돌릴 수 있어요.`;
+      document.getElementById('openQuizBtn').disabled = finalItems.length === 0;
 
       const scopeLabel = sourceFilter === 'video' ? '영상' : (sourceFilter === 'book' ? '원서' : '전체');
       document.getElementById('allResultCountLabel').textContent = `총 ${finalItems.length}개 표시 중 (${scopeLabel} ${sourceScopedItems.length}개)`;
@@ -2166,6 +2279,11 @@
       const listEl = document.getElementById('allWordsList');
       listEl.innerHTML = '';
       if (finalItems.length === 0) {
+        const hasMemorizedInScope = !isMemorizedView && savedVocab.some(item => isMemorized(item) && matchesSourceAndBookFilter(item));
+        if (sourceScopedItems.length === 0 && (isMemorizedView || hasMemorizedInScope)) {
+          listEl.innerHTML = `<div class="col-span-full studio-card rounded-2xl py-12 px-5 text-center space-y-2"><div class="text-2xl opacity-75">${isMemorizedView ? '✅' : '🎉'}</div><p class="text-sm font-bold text-inkPrimary">${isMemorizedView ? '아직 외운 단어가 없어요' : '저장한 단어를 모두 외웠어요!'}</p><p class="text-xs text-inkMuted">${isMemorizedView ? '단어 카드의 [☑ 외운 단어] 버튼을 누르면 여기에 모여요.' : '[외운 단어] 탭에서 랜덤 카드로 복습해 보세요.'}</p></div>`;
+          return;
+        }
         const emptyTitle = sourceScopedItems.length === 0
           ? (sourceFilter === 'book' ? '아직 원서에서 저장한 단어가 없어요' : (sourceFilter === 'video' ? '아직 영상에서 저장한 단어가 없어요' : '아직 저장한 단어가 없어요'))
           : '조건에 맞는 단어가 없어요';
@@ -2189,19 +2307,22 @@
 
       const tabDecks = document.getElementById('viewTabDecksBtn');
       const tabAll = document.getElementById('viewTabAllBtn');
-      const activeCls = 'flex-1 sm:flex-initial px-4 py-1.5 sm:py-2 rounded-lg text-xs sm:text-[13px] font-bold bg-[#1E2432] text-inkPrimary border border-white/[0.09] shadow-sm transition flex items-center justify-center gap-1.5 whitespace-nowrap';
-      const inactiveCls = 'flex-1 sm:flex-initial px-4 py-1.5 sm:py-2 rounded-lg text-xs sm:text-[13px] font-semibold text-inkSecondary hover:text-inkPrimary border border-transparent transition flex items-center justify-center gap-1.5 whitespace-nowrap';
+      const activeCls = 'flex-1 sm:flex-initial px-1 sm:px-4 py-2 rounded-lg text-xs sm:text-[13px] font-bold bg-[#1E2432] text-inkPrimary border border-white/[0.09] shadow-sm transition flex items-center justify-center gap-1.5 whitespace-nowrap';
+      const inactiveCls = 'flex-1 sm:flex-initial px-1 sm:px-4 py-2 rounded-lg text-xs sm:text-[13px] font-semibold text-inkSecondary hover:text-inkPrimary border border-transparent transition flex items-center justify-center gap-1.5 whitespace-nowrap';
 
       tabDecks.className = currentTopView === 'decks' ? activeCls : inactiveCls;
       tabDecks.setAttribute('aria-selected', String(currentTopView === 'decks'));
       tabAll.className = currentTopView === 'all' ? activeCls : inactiveCls;
       tabAll.setAttribute('aria-selected', String(currentTopView === 'all'));
+      const tabMemorized = document.getElementById('viewTabMemorizedBtn');
+      tabMemorized.className = currentTopView === 'memorized' ? activeCls : inactiveCls;
+      tabMemorized.setAttribute('aria-selected', String(currentTopView === 'memorized'));
 
       const decksOverview = document.getElementById('decksOverviewSection');
       const deckDetail = document.getElementById('deckDetailSection');
       const allWords = document.getElementById('allWordsSection');
 
-      if (currentTopView === 'all') {
+      if (currentTopView !== 'decks') {
         decksOverview.classList.add('hidden');
         deckDetail.classList.add('hidden');
         allWords.classList.remove('hidden');
@@ -2224,6 +2345,201 @@
         allWords.classList.add('hidden');
         renderDecksGrid(decks);
       }
+      renderQuiz();
+    }
+
+    // ==================== Random Card Review (memorized words) ====================
+    const STORAGE_QUIZ_MODE_KEY = 'dual_sub_room_vocab_quiz_mode_v1';
+    // { keys, pos, revealed, hint, total, returned, scope }: keys are shuffled, each word appears once per round
+    let quiz = null;
+    let quizMode = 'english'; // Which side is hidden: 'english' | 'meaning'
+    try { if (localStorage.getItem(STORAGE_QUIZ_MODE_KEY) === 'meaning') quizMode = 'meaning'; } catch (e) {}
+
+    // Stable across list reordering and cloud updates (unlike _itemKey)
+    function quizKeyOf(item) {
+      return [item.sourceType, item.bookId, item.videoId, item.word.toLowerCase()].join('|');
+    }
+
+    function findQuizItem(key) {
+      return savedVocab.find(item => isMemorized(item) && quizKeyOf(item) === key) || null;
+    }
+
+    function shuffled(list) {
+      const arr = list.slice();
+      for (let i = arr.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [arr[i], arr[j]] = [arr[j], arr[i]];
+      }
+      return arr;
+    }
+
+    function startQuizRound(keys, scope, avoidFirst = '') {
+      const order = shuffled(keys);
+      if (order.length > 1 && order[0] === avoidFirst) order.push(order.shift());
+      quiz = { keys: order, pos: 0, revealed: false, hint: false, total: order.length, returned: 0, scope };
+      renderQuiz();
+    }
+
+    function openQuiz() {
+      const keys = Array.from(new Set(memorizedViewItems.map(quizKeyOf)));
+      if (keys.length === 0) return;
+      const book = sourceFilter === 'book' && selectedBookFilter !== 'all' ? memorizedViewItems[0].bookTitle : '';
+      const scope = book || ({ all: '전체 외운 단어', video: '영상', book: '전체 원서' })[sourceFilter];
+      document.body.style.paddingRight = `${window.innerWidth - document.documentElement.clientWidth}px`;
+      document.body.style.overflow = 'hidden';
+      document.body.classList.add('quiz-open');
+      document.getElementById('quizModal').classList.add('is-open');
+      startQuizRound(keys, scope);
+      document.getElementById('quizRevealBtn').focus({ preventScroll: true });
+    }
+
+    function stopSpeaking() {
+      if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+    }
+
+    function closeQuiz() {
+      if (!quiz) return;
+      quiz = null;
+      stopSpeaking();
+      document.getElementById('quizModal').classList.remove('is-open');
+      document.body.classList.remove('quiz-open');
+      document.body.style.overflow = '';
+      document.body.style.paddingRight = '';
+      document.getElementById('openQuizBtn').focus({ preventScroll: true });
+    }
+
+    // Blanks the word and its inflections so a hint never gives the answer away
+    function maskAnswer(text, word) {
+      const stems = word.split(/[^\p{L}\p{N}]+/u).filter(t => t.length > 2 || word.length <= 2)
+        .map(t => (t.length > 4 ? t.slice(0, Math.max(4, t.length - 3)) : t));
+      if (!text || stems.length === 0) return '';
+      return text.replace(new RegExp(`(?<![\\p{L}\\p{N}])(?:${stems.join('|')})[a-z]*`, 'giu'), '____');
+    }
+
+    function getQuizHint(item) {
+      const context = maskAnswer(item.contextEn, item.word);
+      if (context && context !== item.contextEn) return `"${context}"`;
+      return maskAnswer(item.note, item.word);
+    }
+
+    function quizWordHtml(item) {
+      return `<p class="font-en text-2xl sm:text-3xl font-extrabold text-[#F8D97B] leading-tight">${escapeHtml(item.word)}</p>
+        <button type="button" data-quiz-speak class="mt-3 min-h-[44px] px-4 rounded-xl bg-white/[0.07] hover:bg-white/[0.14] border border-white/[0.12] text-xs font-bold text-inkPrimary">🔊 발음 듣기</button>`;
+    }
+
+    function quizDetailHtml(item) {
+      return `${item.note ? `<p class="mt-3 text-[13px] text-inkSecondary leading-relaxed whitespace-pre-wrap">${escapeHtml(item.note)}</p>` : ''}
+        ${item.contextEn ? `<p class="mt-3 font-en text-[13px] text-inkSecondary italic leading-relaxed">"${escapeHtml(item.contextEn)}"</p>` : ''}`;
+    }
+
+    function quizMeaningHtml(item) {
+      return `<p class="text-xl sm:text-2xl font-bold text-inkPrimary leading-snug">${escapeHtml(item.meaning || '(뜻 미입력)')}</p>`;
+    }
+
+    function renderQuiz() {
+      if (!quiz) return;
+      // Words deleted or returned to the word list elsewhere drop out of the round
+      while (quiz.pos < quiz.keys.length && !findQuizItem(quiz.keys[quiz.pos])) {
+        quiz.keys.splice(quiz.pos, 1);
+        quiz.revealed = false;
+        quiz.hint = false;
+      }
+      const item = quiz.pos < quiz.keys.length ? findQuizItem(quiz.keys[quiz.pos]) : null;
+      const questionEl = document.getElementById('quizQuestion');
+      const answerEl = document.getElementById('quizAnswer');
+      const revealBtn = document.getElementById('quizRevealBtn');
+      const nextBtn = document.getElementById('quizNextBtn');
+
+      document.querySelectorAll('[data-quiz-mode]').forEach(btn => btn.setAttribute('aria-pressed', String(btn.dataset.quizMode === quizMode)));
+      document.getElementById('quizScope').textContent = quiz.scope;
+      document.getElementById('quizProgress').textContent = item ? `${quiz.pos + 1} / ${quiz.keys.length}` : '완료';
+      document.getElementById('quizReturnBtn').disabled = !item;
+      revealBtn.disabled = !item;
+      revealBtn.textContent = quiz.revealed ? '🙈 정답 가리기' : '👁 정답 보기';
+
+      if (!item) {
+        const remaining = quiz.keys.filter(findQuizItem).length;
+        questionEl.innerHTML = '<div><p class="text-4xl">🎉</p><p class="mt-2 text-xl font-extrabold text-inkPrimary">복습 완료!</p></div>';
+        answerEl.innerHTML = `<div class="text-[13px] text-inkSecondary leading-relaxed"><p>${quiz.total}개 단어를 한 바퀴 돌았어요.</p>${quiz.returned ? `<p>${quiz.returned}개는 단어장으로 되돌렸어요.</p>` : ''}${remaining ? '' : '<p>이 범위에 남은 외운 단어가 없어요.</p>'}</div>`;
+        nextBtn.textContent = '🔀 다시 섞기';
+        nextBtn.disabled = remaining === 0;
+        return;
+      }
+
+      nextBtn.textContent = '🎲 다음 랜덤 카드';
+      nextBtn.disabled = false;
+      const hint = quizMode === 'english' ? getQuizHint(item) : '';
+      const hintHtml = !hint || quiz.revealed ? ''
+        : quiz.hint ? `<p class="mt-3 text-[13px] text-skyStudio leading-relaxed">💡 ${escapeHtml(hint)}</p>`
+        : '<button type="button" data-quiz-hint class="mt-3 min-h-[44px] px-4 rounded-xl bg-skyStudio/10 border border-skyStudio/30 text-xs font-bold text-skyStudio">💡 맥락 힌트</button>';
+      questionEl.innerHTML = `<div>${quizMode === 'english' ? quizMeaningHtml(item) + hintHtml : quizWordHtml(item)}</div>`;
+      answerEl.innerHTML = !quiz.revealed
+        ? '<div class="text-[13px] font-semibold text-inkMuted">👆 카드를 눌러 정답 확인</div>'
+        : `<div>${quizMode === 'english' ? quizWordHtml(item) : quizMeaningHtml(item)}${quizDetailHtml(item)}</div>`;
+    }
+
+    function toggleQuizAnswer() {
+      if (!quiz || quiz.pos >= quiz.keys.length) return;
+      quiz.revealed = !quiz.revealed;
+      renderQuiz();
+    }
+
+    function showQuizCardAt(pos) {
+      stopSpeaking();
+      quiz.pos = pos;
+      quiz.revealed = false;
+      quiz.hint = false;
+      renderQuiz();
+      document.getElementById('quizQuestion').scrollTop = 0;
+      document.getElementById('quizAnswer').scrollTop = 0;
+    }
+
+    function nextQuizCard() {
+      if (!quiz) return;
+      if (quiz.pos < quiz.keys.length) {
+        showQuizCardAt(quiz.pos + 1);
+        return;
+      }
+      const remaining = quiz.keys.filter(findQuizItem);
+      if (remaining.length > 0) startQuizRound(remaining, quiz.scope, quiz.keys[quiz.keys.length - 1]);
+    }
+
+    function returnQuizWord() {
+      const item = quiz && findQuizItem(quiz.keys[quiz.pos]);
+      if (!item) return;
+      quiz.returned++;
+      updateVocabItem(item, memorizedPatch(false), `↩ '${item.word}' 단어장으로 복귀`);
+      showQuizCardAt(quiz.pos);
+    }
+
+    function initQuiz() {
+      document.getElementById('openQuizBtn').addEventListener('click', openQuiz);
+      document.getElementById('quizCloseBtn').addEventListener('click', closeQuiz);
+      document.getElementById('quizRevealBtn').addEventListener('click', toggleQuizAnswer);
+      document.getElementById('quizNextBtn').addEventListener('click', nextQuizCard);
+      document.getElementById('quizReturnBtn').addEventListener('click', returnQuizWord);
+      document.querySelectorAll('[data-quiz-mode]').forEach(btn => btn.addEventListener('click', () => {
+        if (!quiz || quizMode === btn.dataset.quizMode) return;
+        quizMode = btn.dataset.quizMode;
+        try { localStorage.setItem(STORAGE_QUIZ_MODE_KEY, quizMode); } catch (e) {}
+        showQuizCardAt(quiz.pos);
+      }));
+      document.getElementById('quizCard').addEventListener('click', (e) => {
+        if (!quiz) return;
+        if (e.target.closest('[data-quiz-speak]')) {
+          speakEnglish(findQuizItem(quiz.keys[quiz.pos])?.word);
+        } else if (e.target.closest('[data-quiz-hint]')) {
+          quiz.hint = true;
+          renderQuiz();
+        } else {
+          toggleQuizAnswer();
+        }
+      });
+      document.addEventListener('keydown', (e) => {
+        if (!quiz) return;
+        if (e.key === 'Escape') closeQuiz();
+        else if (e.key === 'ArrowRight' && !e.repeat) nextQuizCard();
+      });
     }
 
     // ==================== CSV Export ====================
@@ -2388,6 +2704,16 @@
         currentTopView = 'all';
         renderAll();
       });
+      document.getElementById('viewTabMemorizedBtn').addEventListener('click', () => {
+        currentTopView = 'memorized';
+        renderAll();
+      });
+      document.getElementById('deckMemorizedBtn').addEventListener('click', () => {
+        currentTopView = 'memorized';
+        allVideoFilter = activeDeckKey || 'all';
+        renderAll();
+      });
+      initQuiz();
       document.getElementById('backToDecksBtn').addEventListener('click', () => {
         activeDeckKey = null;
         if (sourceFilter === 'book') {

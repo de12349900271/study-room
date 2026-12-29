@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ko" class="dark">
 <head>
-  <link rel="manifest" href="./manifest.json?v=2026.12.23.56" />
+  <link rel="manifest" href="./manifest.json?v=2026.12.23.57" />
   <meta name="theme-color" content="#0B0D11" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black" />
@@ -807,6 +807,15 @@
           >
             이 책 전체 <span id="drawerScopeBookCount" class="font-mono text-[11px]">0</span>
           </button>
+          <button
+            id="drawerScopeMemorizedBtn"
+            type="button"
+            role="tab"
+            aria-selected="false"
+            class="flex-1 px-1 py-2 rounded-lg text-[11px] sm:text-xs font-semibold text-inkSecondary hover:text-inkPrimary border border-transparent transition whitespace-nowrap"
+          >
+            외운 단어 <span id="drawerScopeMemorizedCount" class="font-mono text-[11px] text-emeraldStudio">0</span>
+          </button>
         </div>
       </div>
 
@@ -1209,7 +1218,7 @@
   <div id="toastRoot" class="fixed bottom-6 left-1/2 -translate-x-1/2 z-[9999] pointer-events-none"></div>
 
   <script>
-    const APP_VERSION = '2026.12.23.56';
+    const APP_VERSION = '2026.12.23.57';
     const STORAGE_VOCAB_KEY = 'dual_sub_room_saved_vocab_v2';
     const STORAGE_GEMINI_KEY = 'dual_sub_room_gemini_api_key_v1';
     const STORAGE_BOOK_PAGES_KEY = 'dual_sub_room_book_pages_v2';
@@ -1336,7 +1345,7 @@
 
     // Book-dedicated Vocab Drawer state
     let bookVocabDrawerOpen = false;
-    let bookVocabScope = 'book'; // 'page' | 'book'
+    let bookVocabScope = 'book'; // 'page' | 'book' | 'memorized'
     let bookVocabDiffFilter = 'all'; // 'all' | 'advanced' | 'intermediate' | 'basic' | 'none'
 
     let currentPopoverItem = null;
@@ -1999,6 +2008,15 @@
       return bookPages.find(p => p.id === activePageId) || bookPages[0];
     }
 
+    // "외움" lives in status ('mastered'), which every page already reads; memorized/memorizedAt always mirror it.
+    function isMemorized(item) {
+      return Boolean(item) && item.status === 'mastered';
+    }
+
+    function memorizedPatch(on) {
+      return { status: on ? 'mastered' : 'learning', memorized: on, memorizedAt: on ? Date.now() : null };
+    }
+
     function findSavedVocabEntry(word, pageOverride = null) {
       const norm = String(word || '').trim().toLowerCase();
       if (!norm) return null;
@@ -2013,21 +2031,26 @@
 
     function getBookVocabEntries(pageOverride = null) {
       const page = pageOverride || getActivePage();
-      if (!page) return { bookId: '', bookTitle: '', pageEntries: [], bookEntries: [] };
+      if (!page) return { bookId: '', bookTitle: '', pageEntries: [], bookEntries: [], memorizedEntries: [] };
       const curBookId = getPageBookId(page);
       const bookEntries = [];
       const pageEntries = [];
+      const memorizedEntries = [];
       savedVocab.forEach((item, rawIdx) => {
         if (!item || !isBookVocabItem(item)) return;
         if (getVocabBookId(item) !== curBookId) return;
         const wrapped = { item, rawIdx };
+        if (isMemorized(item)) {
+          memorizedEntries.push(wrapped);
+          return;
+        }
         bookEntries.push(wrapped);
         const itemPageId = getVocabPageId(item);
         const matchPage = (itemPageId && itemPageId === page.id)
           || (!itemPageId && item.pageLabel && page.pageLabel && item.pageLabel === page.pageLabel);
         if (matchPage) pageEntries.push(wrapped);
       });
-      return { bookId: curBookId, bookTitle: page.bookTitle || '내 원서', pageEntries, bookEntries };
+      return { bookId: curBookId, bookTitle: page.bookTitle || '내 원서', pageEntries, bookEntries, memorizedEntries };
     }
 
     function updateBookVocabButtonBadge() {
@@ -2943,31 +2966,33 @@
         return;
       }
 
-      const { bookId, bookTitle, pageEntries, bookEntries } = getBookVocabEntries(page);
+      const { bookId, bookTitle, pageEntries, bookEntries, memorizedEntries } = getBookVocabEntries(page);
+      const isMemorizedScope = bookVocabScope === 'memorized';
       document.getElementById('drawerBookTitleBadge').textContent = bookTitle;
       document.getElementById('drawerSubHint').textContent =
-        bookVocabScope === 'page'
+        isMemorizedScope
+          ? `${bookTitle}에서 외운 단어 · 헷갈리면 단어장으로 되돌리세요`
+          : bookVocabScope === 'page'
           ? `${bookTitle} · ${page.pageLabel || page.chapterEn}에서 저장한 단어`
           : `${bookTitle} 전체 페이지에서 저장한 단어 (영상 단어 제외)`;
       document.getElementById('drawerScopePageCount').textContent = String(pageEntries.length);
       document.getElementById('drawerScopeBookCount').textContent = String(bookEntries.length);
+      document.getElementById('drawerScopeMemorizedCount').textContent = String(memorizedEntries.length);
 
       const fullLink = document.getElementById('drawerOpenFullVocabLink');
       if (fullLink) {
-        fullLink.href = `./vocab.html?source=book&bookId=${encodeURIComponent(bookId)}`;
+        fullLink.href = `./vocab.html?source=book&bookId=${encodeURIComponent(bookId)}${isMemorizedScope ? '&view=memorized' : ''}`;
+        fullLink.textContent = isMemorizedScope ? '🎲 랜덤 카드 복습 ↗' : '전체 단어장 ↗';
       }
 
       // Scope toggle button states
-      const activeScopeCls = 'flex-1 px-2.5 py-1.5 rounded-lg text-xs font-bold bg-emeraldStudio/20 text-[#6EE7B7] border border-emeraldStudio/40 transition whitespace-nowrap';
-      const inactiveScopeCls = 'flex-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold text-inkSecondary hover:text-inkPrimary border border-transparent transition whitespace-nowrap';
-      const pageBtn = document.getElementById('drawerScopePageBtn');
-      const bookBtn = document.getElementById('drawerScopeBookBtn');
-      if (pageBtn && bookBtn) {
-        pageBtn.className = bookVocabScope === 'page' ? activeScopeCls : inactiveScopeCls;
-        pageBtn.setAttribute('aria-selected', String(bookVocabScope === 'page'));
-        bookBtn.className = bookVocabScope === 'book' ? activeScopeCls : inactiveScopeCls;
-        bookBtn.setAttribute('aria-selected', String(bookVocabScope === 'book'));
-      }
+      const activeScopeCls = 'flex-1 px-1 py-2 rounded-lg text-[11px] sm:text-xs font-bold bg-emeraldStudio/20 text-[#6EE7B7] border border-emeraldStudio/40 transition whitespace-nowrap';
+      const inactiveScopeCls = 'flex-1 px-1 py-2 rounded-lg text-[11px] sm:text-xs font-semibold text-inkSecondary hover:text-inkPrimary border border-transparent transition whitespace-nowrap';
+      [['drawerScopePageBtn', 'page'], ['drawerScopeBookBtn', 'book'], ['drawerScopeMemorizedBtn', 'memorized']].forEach(([id, scope]) => {
+        const btn = document.getElementById(id);
+        btn.className = bookVocabScope === scope ? activeScopeCls : inactiveScopeCls;
+        btn.setAttribute('aria-selected', String(bookVocabScope === scope));
+      });
 
       // Difficulty filter pill active styles
       document.querySelectorAll('#drawerDiffFilterBar .drawer-diff-pill').forEach((btn) => {
@@ -2983,7 +3008,7 @@
         btn.className = `drawer-diff-pill px-2 py-1 rounded-lg border text-[11px] transition ${isAct ? (activeStyleMap[key] || activeStyleMap.all) : 'font-semibold bg-[#0B0D11] text-inkSecondary hover:text-inkPrimary border-white/[0.08]'}`;
       });
 
-      const scoped = bookVocabScope === 'page' ? pageEntries : bookEntries;
+      const scoped = isMemorizedScope ? memorizedEntries : (bookVocabScope === 'page' ? pageEntries : bookEntries);
       const filtered = scoped.filter(({ item }) => {
         if (bookVocabDiffFilter === 'all') return true;
         const d = normalizeDifficulty(item.difficulty) || 'none';
@@ -2995,8 +3020,8 @@
         listEl.innerHTML = `
           <div class="rounded-2xl bg-[#0B0D11]/70 border border-white/[0.08] py-12 px-5 text-center space-y-2">
             <div class="text-2xl opacity-75">📖</div>
-            <p class="text-sm font-bold text-inkPrimary">${isScopeEmpty ? (bookVocabScope === 'page' ? '이 페이지에 저장한 단어가 아직 없어요' : '이 책에 저장한 단어가 아직 없어요') : '선택한 난이도의 단어가 없어요'}</p>
-            <p class="text-xs text-inkMuted leading-relaxed">${isScopeEmpty ? '본문의 밑줄 표현을 클릭해 [⭐ 단어장에 저장]하면 이 책 단어장에 따로 정리됩니다.' : '상단 난이도 필터를 [전체]로 바꿔 확인해 보세요.'}</p>
+            <p class="text-sm font-bold text-inkPrimary">${isScopeEmpty ? (isMemorizedScope ? '이 책에서 외운 단어가 아직 없어요' : bookVocabScope === 'page' ? '이 페이지에 저장한 단어가 아직 없어요' : '이 책에 저장한 단어가 아직 없어요') : '선택한 난이도의 단어가 없어요'}</p>
+            <p class="text-xs text-inkMuted leading-relaxed">${isScopeEmpty ? (isMemorizedScope ? '단어 카드의 [☑ 외운 단어]를 누르면 여기로 옮겨집니다.' : '본문의 밑줄 표현을 클릭해 [⭐ 단어장에 저장]하면 이 책 단어장에 따로 정리됩니다.') : '상단 난이도 필터를 [전체]로 바꿔 확인해 보세요.'}</p>
           </div>
         `;
         return;
@@ -3040,7 +3065,7 @@
             </div>
             <div class="flex items-center gap-1 shrink-0">
               <button type="button" class="bv-star-btn h-7 px-2 rounded-lg border text-xs flex items-center transition ${isStarred ? 'bg-gold/20 border-gold/45 text-gold' : 'bg-white/[0.04] border-white/[0.08] text-inkMuted hover:text-gold'}" title="${isStarred ? '별표 해제' : '별표'}">${isStarred ? '⭐' : '☆'}</button>
-              <button type="button" class="bv-master-btn h-7 px-2 rounded-lg border text-[11px] font-bold flex items-center transition ${isMastered ? 'bg-emeraldStudio/20 border-emeraldStudio/45 text-emeraldStudio' : 'bg-white/[0.04] border-white/[0.09] text-inkSecondary hover:text-emeraldStudio'}" title="${isMastered ? '학습 중으로' : '외움 처리'}">${isMastered ? '✓ 외움' : '외움'}</button>
+              <button type="button" class="bv-master-btn h-8 px-2 rounded-lg border text-[11px] font-bold flex items-center transition whitespace-nowrap ${isMastered ? 'bg-emeraldStudio/20 border-emeraldStudio/45 text-emeraldStudio' : 'bg-white/[0.04] border-white/[0.09] text-inkSecondary hover:text-emeraldStudio'}" title="${isMastered ? '이 책 단어장으로 되돌리기' : '외운 단어 목록으로 옮기기'}">${isMastered ? '↩ 단어장으로 복귀' : '☑ 외운 단어'}</button>
               <button type="button" class="bv-del-btn h-7 px-2 rounded-lg bg-white/[0.03] hover:bg-roseStudio/15 border border-white/[0.08] hover:border-roseStudio/35 text-[11px] font-medium text-inkMuted hover:text-roseStudio transition" title="삭제">삭제</button>
             </div>
           </div>
@@ -3069,8 +3094,8 @@
         card.querySelector('.bv-master-btn').addEventListener('click', () => {
           updateBookVocabEntry(
             rawIdx,
-            { status: isMastered ? 'learning' : 'mastered' },
-            isMastered ? `'${item.word}' → 학습 중` : `✅ '${item.word}' 외움 완료!`
+            memorizedPatch(!isMastered),
+            isMastered ? `↩ '${item.word}' 단어장으로 복귀` : `✅ '${item.word}' 외운 단어로 이동`
           );
         });
         card.querySelector('.bv-del-btn').addEventListener('click', () => deleteBookVocabEntry(rawIdx));
@@ -3830,6 +3855,10 @@
       });
       document.getElementById('drawerScopeBookBtn').addEventListener('click', () => {
         bookVocabScope = 'book';
+        renderBookVocabDrawer();
+      });
+      document.getElementById('drawerScopeMemorizedBtn').addEventListener('click', () => {
+        bookVocabScope = 'memorized';
         renderBookVocabDrawer();
       });
       document.getElementById('drawerDiffFilterBar').addEventListener('click', (e) => {
