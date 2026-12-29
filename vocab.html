@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ko" class="dark">
 <head>
-  <link rel="manifest" href="./manifest.json?v=2026.12.23.59" />
+  <link rel="manifest" href="./manifest.json?v=2026.12.23.60" />
   <meta name="theme-color" content="#0B0D11" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black" />
@@ -726,7 +726,7 @@
   <div id="toastRoot" class="fixed bottom-6 left-1/2 -translate-x-1/2 z-[9999] pointer-events-none"></div>
 
   <script>
-    const APP_VERSION = '2026.12.23.59';
+    const APP_VERSION = '2026.12.23.60';
     const STORAGE_VIDEOS_KEY = 'dual_sub_room_videos_v2';
     const STORAGE_VOCAB_KEY = 'dual_sub_room_saved_vocab_v2';
     const STORAGE_BOOK_PAGES_KEY = 'dual_sub_room_book_pages_v1';
@@ -2878,6 +2878,38 @@
 
       if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
         navigator.serviceWorker.register(`./sw.js?v=${APP_VERSION}`, { updateViaCache: 'none' }).catch(() => {});
+      }
+    });
+  
+
+    // ==================== "← 공부방": return to the video being watched (phones / tablets) ====================
+    // index.html leaves its state here when the user leaves from the player, and removes it when leaving from Home.
+    const SESSION_WATCH_RETURN_KEY = 'dual_sub_room_watch_return_v1';
+    // If this page itself was reached with Back, the entry before it is not necessarily that video
+    let reachedByBack = false;
+    try { reachedByBack = performance.getEntriesByType('navigation')[0].type === 'back_forward'; } catch (e) {}
+    window.addEventListener('pageshow', (e) => { if (e.persisted) reachedByBack = true; });
+    document.addEventListener('click', (e) => {
+      const link = e.target && e.target.closest ? e.target.closest('a[href="./index.html"]') : null;
+      if (!link || e.defaultPrevented || e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey) return;
+      if (!window.matchMedia('(max-width: 1023px), (pointer: coarse)').matches) return;
+      let st = null;
+      try { st = JSON.parse(sessionStorage.getItem(SESSION_WATCH_RETURN_KEY) || 'null'); } catch (err) {}
+      if (!st || !st.videoId) return;
+      e.preventDefault();
+      const fallbackUrl = `./index.html?watch=${encodeURIComponent(st.videoId)}&resume=1`;
+      let cameFromIndex = false;
+      try {
+        const ref = new URL(document.referrer);
+        cameFromIndex = ref.origin === location.origin && ref.pathname.replace(/index\.html$/, '') === location.pathname.replace(/vocab(\.html)?$/, '');
+      } catch (err) {}
+      if (cameFromIndex && !reachedByBack && window.history.length > 1) {
+        let leaving = false;
+        window.addEventListener('pagehide', () => { leaving = true; }, { once: true });
+        window.history.back();
+        setTimeout(() => { if (!leaving) window.location.href = fallbackUrl; }, 1200);
+      } else {
+        window.location.href = fallbackUrl;
       }
     });
   </script>

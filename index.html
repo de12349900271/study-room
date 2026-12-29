@@ -2,7 +2,7 @@
 <html lang="ko" class="dark">
 <head>
   <!-- PWA App Manifest & Icons -->
-  <link rel="manifest" href="./manifest.json?v=2026.12.23.59" />
+  <link rel="manifest" href="./manifest.json?v=2026.12.23.60" />
   <meta name="theme-color" content="#0B0D11" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black" />
@@ -638,17 +638,17 @@
 
     /* Mobile phone optimization (<= 768px): Pull-down header + sticky video ONLY + fixed non-trapping NOW PLAYING + no bottom bar */
     @media (max-width: 768px) {
-      /* Prevent Chrome pull-to-refresh conflict when pulling down top header */
+      /* No pull-to-refresh or edge bounce: neither may compete with scrolling the script */
       html,
       body {
-        overscroll-behavior-y: contain !important;
+        overscroll-behavior-y: none !important;
       }
       /* Keep video & update banner flush directly below Android status bar while header is hidden */
       body {
         padding-top: var(--mobile-top-safe) !important;
       }
 
-      /* Hidden-by-default Mobile Top Header (revealed on pull-down / scroll-up / handle tap) */
+      /* Hidden-by-default Mobile Top Header (revealed by its handle, or a pull-down at the very top of the page) */
       #studioHeader {
         position: fixed !important;
         top: 0 !important;
@@ -693,6 +693,12 @@
         line-height: 1;
         touch-action: none;
         transition: opacity 0.18s ease, transform 0.18s ease;
+      }
+      /* Larger touch area for the small handle */
+      #mobileHeaderPullTab::after {
+        content: "";
+        position: absolute;
+        inset: 0 -14px -12px;
       }
       body.mobile-header-open #mobileHeaderPullTab,
       body.vocab-drawer-open #mobileHeaderPullTab {
@@ -1165,6 +1171,42 @@
     .selectable-en .inline-vocab-pill {
       -webkit-touch-callout: none !important;
       -webkit-tap-highlight-color: transparent !important;
+    }
+
+    /* Mobile / portrait tablet: jump back up to the video from deep inside the script */
+    #scrollToVideoBtn {
+      display: none;
+    }
+    @media (max-width: 1023px) {
+      body:not(.mobile-home-mode) #scrollToVideoBtn {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        position: fixed;
+        right: calc(12px + env(safe-area-inset-right, 0px));
+        bottom: calc(72px + env(safe-area-inset-bottom, 0px));
+        z-index: 34;
+        height: 42px;
+        padding: 0 14px;
+        border-radius: 999px;
+        border: 1px solid rgba(245, 196, 81, 0.5);
+        background: rgba(20, 24, 33, 0.95);
+        color: #F8D97B;
+        font-size: 13px;
+        font-weight: 800;
+        white-space: nowrap;
+        box-shadow: 0 8px 24px rgba(0, 0, 0, 0.55);
+        opacity: 0;
+        visibility: hidden;
+        transform: translateY(12px);
+        transition: opacity 0.2s ease, transform 0.2s ease, visibility 0.2s;
+        touch-action: manipulation;
+      }
+      body:not(.mobile-home-mode):not(.vocab-drawer-open) #scrollToVideoBtn.is-visible {
+        opacity: 1;
+        visibility: visible;
+        transform: none;
+      }
     }
 
     /* ==================== PC-ONLY (>= 1024px) YouTube Desktop Home Layout ==================== */
@@ -2962,6 +3004,11 @@
   >
     <span>📖</span>
     <span>스크립트 열기</span>
+  </button>
+
+  <!-- Mobile / portrait tablet: appears after scrolling deep into the script -->
+  <button id="scrollToVideoBtn" type="button" aria-label="맨 위 영상으로 이동">
+    <span aria-hidden="true">↑</span><span>영상</span>
   </button>
 
   <!-- ==================== PC-ONLY (>= 1024px) YouTube Desktop Home Shell ==================== -->
@@ -5305,6 +5352,89 @@
       return true;
     }
 
+    // ==================== Return to the video after visiting another page (vocab.html etc.) ====================
+    // Kept in sessionStorage: this tab only, never synced. vocab.html reads the same key.
+    const SESSION_WATCH_RETURN_KEY = 'dual_sub_room_watch_return_v1';
+    let restoredWatchReturn = null;
+
+    function getCurrentWatchSeconds() {
+      let sec = Number(lastKnownRawTime) || 0;
+      if (isFallbackPlaying) return Math.max(0, Number(fallbackTime) || 0);
+      try {
+        const t = Number(isPlayerReady && ytPlayer ? ytPlayer.getCurrentTime() : NaN);
+        // A cued player that was never started reports 0; the resume position is the real one
+        if (Number.isFinite(t) && (t >= 1 || sec < 1)) sec = t;
+      } catch (e) {}
+      return Math.max(0, Math.round(sec * 10) / 10);
+    }
+
+    function saveWatchReturnState() {
+      try {
+        if (document.body.classList.contains('mobile-home-mode') || !currentVideoId) {
+          sessionStorage.removeItem(SESSION_WATCH_RETURN_KEY);
+          return;
+        }
+        const drawer = document.getElementById('mobileVocabDrawer');
+        sessionStorage.setItem(SESSION_WATCH_RETURN_KEY, JSON.stringify({
+          videoId: currentVideoId,
+          time: getCurrentWatchSeconds(),
+          scrollY: Math.round(window.scrollY || 0),
+          tab: activeTab,
+          scriptCollapsed: document.body.classList.contains('mobile-script-collapsed'),
+          drawerOpen: Boolean(drawer && drawer.classList.contains('mobile-open'))
+        }));
+      } catch (e) {}
+    }
+
+    function readWatchReturnState() {
+      try {
+        const st = JSON.parse(sessionStorage.getItem(SESSION_WATCH_RETURN_KEY) || 'null');
+        return st && st.videoId && Number.isFinite(Number(st.time)) ? st : null;
+      } catch (e) {
+        return null;
+      }
+    }
+
+    function restoreWatchReturnScroll() {
+      if (!restoredWatchReturn || restoredWatchReturn.userMoved || isPcDesktopViewport()) return;
+      lastProgrammaticScrollAt = Date.now();
+      window.scrollTo({ top: Number(restoredWatchReturn.scrollY) || 0, behavior: 'auto' });
+    }
+
+    // Reopen the panel the user left from (script / vocab tab, key-expression sheet) and the scroll position
+    function restoreWatchReturnView(st) {
+      restoredWatchReturn = { ...st, userMoved: false };
+      const markMoved = () => { if (restoredWatchReturn) restoredWatchReturn.userMoved = true; };
+      ['touchstart', 'wheel', 'keydown', 'mousedown'].forEach((name) => window.addEventListener(name, markMoved, { passive: true, once: true }));
+      if (!isPcDesktopViewport()) {
+        const click = (id) => { const el = document.getElementById(id); if (el) el.click(); };
+        if (st.scriptCollapsed === false && document.body.classList.contains('mobile-script-collapsed')) click('mobileScriptToggleBtn');
+        if (st.tab === 'vocab' && activeTab !== 'vocab') click('tabVocabBtn');
+        if (st.drawerOpen) click('mobileVocabToggleBtn');
+      }
+      requestAnimationFrame(() => {
+        restoreWatchReturnScroll();
+        setTimeout(restoreWatchReturnScroll, 350); // fonts and thumbnails may still change the page height
+      });
+      showToast(`▶ 보던 위치(${formatTime(Number(st.time) || 0)})로 돌아왔어요`, 2200);
+    }
+
+    function initWatchReturn() {
+      document.addEventListener('click', (e) => {
+        const link = e.target && e.target.closest ? e.target.closest('a[href*="vocab.html"], a[href*="reader.html"], a[href*="writing.html"]') : null;
+        if (link) saveWatchReturnState();
+      }, true);
+      window.addEventListener('pagehide', saveWatchReturnState);
+      window.addEventListener('pageshow', (e) => {
+        if (!e.persisted) return;
+        // Restored from the back/forward cache: view and position are intact, but words may have changed on vocab.html
+        savedVocab = loadSavedVocab();
+        updateSavedVocabBadge();
+        renderSavedVocabList();
+        renderPcYouTubeHome();
+      });
+    }
+
     function saveCurrentWatchProgress(options = {}) {
       let curTime = lastKnownRawTime;
       if (isPlayerReady && ytPlayer && typeof ytPlayer.getCurrentTime === 'function' && !isFallbackPlaying) {
@@ -5615,6 +5745,7 @@
         url.searchParams.delete('videoId');
         url.searchParams.delete('v');
         url.searchParams.delete('t');
+        url.searchParams.delete('resume');
         const vid = String(videoId || currentVideoId || '').trim();
         url.searchParams.set('watch', vid || '1');
       } else {
@@ -7895,6 +8026,8 @@
     }
 
     let lastProgrammaticScrollAt = 0;
+    // After [↑ 영상], playback must not drag the page back down until the user scrolls down again ('' | 'moving' | 'arrived')
+    let holdScriptAutoScroll = '';
 
     function updateSubtitleMaskUI() {
       document.querySelectorAll('.mask-mode-btn').forEach(btn => {
@@ -9580,7 +9713,7 @@
 
       currentVideoId = resolvedId;
 
-      if (isPcDesktopViewport() && !isPcHomeViewActive() && window.history.state && window.history.state.pcView === 'player' && window.history.state.videoId !== resolvedId) {
+      if (!isPcHomeViewActive() && !isMobileHomeViewActive() && window.history.state && window.history.state.pcView === 'player' && window.history.state.videoId !== resolvedId) {
         syncPcViewHistoryState('player', {
           push: false,
           videoId: resolvedId,
@@ -9904,6 +10037,8 @@
               const listRect = listBox.getBoundingClientRect();
               const targetTop = listBox.scrollTop + (rowRect.top - listRect.top) - (listBox.clientHeight / 2) + (rowRect.height / 2);
               listBox.scrollTo({ top: Math.max(0, targetTop), behavior: 'smooth' });
+            } else if (holdScriptAutoScroll) {
+              // Staying at the video on purpose
             } else if (activeIndex === 0) {
               lastProgrammaticScrollAt = Date.now();
               window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -11822,7 +11957,7 @@ expressions에는 놓치기 쉬운 표현이나 숙어를 1~3개만 넣어.`;
         shortcutsModal.addEventListener('click', (e) => { if (e.target === shortcutsModal) closeShortcutsModal(); });
       }
 
-      // Mobile Top Header (<= 768px): Hidden by default; pull-down at top, scroll-up, or top-handle tap to reveal; auto-hide on scroll-down/outside tap/inactivity
+      // Mobile Top Header (<= 768px): Hidden by default; only its handle or a pull-down at the very top reveals it; auto-hide on scroll-down/outside tap/inactivity
       (() => {
         const studioHeader = document.getElementById('studioHeader');
         const pullTab = document.getElementById('mobileHeaderPullTab');
@@ -11861,7 +11996,7 @@ expressions에는 놓치기 쉬운 표현이나 숙어를 1~3개만 넣어.`;
         };
 
         const openMobileHeader = () => {
-          if (!isMobileHdr() || hasBlockingOverlay()) return;
+          if (!isMobileHdr() || hasBlockingOverlay() || isMobileHomeViewActive()) return;
           openedAt = Date.now();
           document.body.classList.add('mobile-header-open');
           if (pullTab) pullTab.setAttribute('aria-expanded', 'true');
@@ -11930,6 +12065,8 @@ expressions에는 놓치기 쉬운 표현이나 숙어를 1~3개만 넣어.`;
         });
 
         // 3) Pull-down gesture at top of page (non-blocking passive listener, respects Chrome overscroll-behavior-y: contain)
+        // The finger must go down while the page is already at its real top; arriving there by scrolling does not count
+        const HEADER_PULL_TOP_PX = 2;
         let pullState = null;
         document.addEventListener('touchstart', (e) => {
           if (!isMobileHdr() || e.touches.length !== 1 || hasBlockingOverlay()) {
@@ -11949,8 +12086,10 @@ expressions에는 놓치기 쉬운 표현이나 숙어를 1~3개만 넣어.`;
             pullState = null;
             return;
           }
+          // A box scrolled inside the page (long NOW PLAYING text) keeps the gesture for itself
+          const innerScroller = t && t.closest ? t.closest('#pinnedNowPlayingBody, #activeVocabContainer') : null;
           const scrollY = window.scrollY || document.documentElement.scrollTop || 0;
-          if (scrollY <= 14) {
+          if (scrollY <= HEADER_PULL_TOP_PX && !(innerScroller && innerScroller.scrollTop > 0)) {
             pullState = {
               x: e.touches[0].clientX,
               y: e.touches[0].clientY
@@ -11963,13 +12102,13 @@ expressions에는 놓치기 쉬운 표현이나 숙어를 1~3개만 넣어.`;
         document.addEventListener('touchmove', (e) => {
           if (!pullState || !isMobileHdr() || e.touches.length !== 1) return;
           const scrollY = window.scrollY || document.documentElement.scrollTop || 0;
-          if (scrollY > 14) {
+          if (scrollY > HEADER_PULL_TOP_PX) {
             pullState = null;
             return;
           }
           const dy = e.touches[0].clientY - pullState.y;
           const dx = e.touches[0].clientX - pullState.x;
-          if (dy >= 38 && dy > Math.abs(dx) * 1.25) {
+          if (dy >= 48 && dy > Math.abs(dx) * 1.25) {
             pullState = null;
             openMobileHeader();
           } else if (dy < -12) {
@@ -11980,9 +12119,8 @@ expressions에는 놓치기 쉬운 표현이나 숙어를 1~3개만 넣어.`;
         document.addEventListener('touchend', () => { pullState = null; }, { passive: true });
         document.addEventListener('touchcancel', () => { pullState = null; }, { passive: true });
 
-        // 4) Scroll-up reveals header, scroll-down hides header (ignores programmatic playback auto-scroll)
+        // 4) Scrolling never reveals the header; scrolling down puts an open one away
         let lastScrollY = window.scrollY || 0;
-        let upAccum = 0;
         let downAccum = 0;
         window.addEventListener('scroll', () => {
           const curY = Math.max(0, window.scrollY || document.documentElement.scrollTop || 0);
@@ -11990,26 +12128,14 @@ expressions에는 놓치기 쉬운 표현이나 숙어를 1~3개만 넣어.`;
           lastScrollY = curY;
 
           if (!isMobileHdr() || hasBlockingOverlay()) return;
-          if (Date.now() - lastProgrammaticScrollAt < 900) {
-            upAccum = 0;
+          if (delta <= 0 || Date.now() - lastProgrammaticScrollAt < 900) {
             downAccum = 0;
             return;
           }
-
-          if (delta < 0) {
-            upAccum += -delta;
+          downAccum += delta;
+          if (downAccum >= 18 && curY > 20 && document.body.classList.contains('mobile-header-open') && document.activeElement !== videoSelect) {
             downAccum = 0;
-            if (upAccum >= 28 && !document.body.classList.contains('mobile-header-open')) {
-              upAccum = 0;
-              openMobileHeader();
-            }
-          } else if (delta > 0) {
-            downAccum += delta;
-            upAccum = 0;
-            if (downAccum >= 18 && curY > 20 && document.body.classList.contains('mobile-header-open') && document.activeElement !== videoSelect) {
-              downAccum = 0;
-              closeMobileHeader();
-            }
+            closeMobileHeader();
           }
         }, { passive: true });
 
@@ -12029,6 +12155,33 @@ expressions에는 놓치기 쉬운 표현이나 숙어를 1~3개만 넣어.`;
           if (!isMobileHdr()) closeMobileHeader();
           syncPinnedBodyOverflow();
         }, { passive: true });
+      })();
+
+      // [↑ 영상] button: visible only deep in the page, jumps to the very top
+      (() => {
+        const btn = document.getElementById('scrollToVideoBtn');
+        if (!btn) return;
+        const update = () => {
+          const y = window.scrollY || document.documentElement.scrollTop || 0;
+          btn.classList.toggle('is-visible', y > Math.max(420, window.innerHeight * 0.6));
+          if (holdScriptAutoScroll) {
+            if (y <= 4) holdScriptAutoScroll = 'arrived';
+            else if (holdScriptAutoScroll === 'arrived' && y > 120) holdScriptAutoScroll = '';
+          }
+        };
+        btn.addEventListener('click', () => {
+          const reduceMotion = Boolean(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+          holdScriptAutoScroll = 'moving';
+          lastProgrammaticScrollAt = Date.now();
+          window.scrollTo({ top: 0, behavior: reduceMotion ? 'auto' : 'smooth' });
+        });
+        // Touching the page takes over from an unfinished jump
+        window.addEventListener('touchstart', (e) => {
+          if (holdScriptAutoScroll === 'moving' && !btn.contains(e.target)) holdScriptAutoScroll = '';
+        }, { passive: true });
+        window.addEventListener('scroll', update, { passive: true });
+        window.addEventListener('resize', update, { passive: true });
+        update();
       })();
 
       // PC Keyboard Shortcuts (guarded against input/textarea/select/contenteditable & open modals)
@@ -13654,19 +13807,27 @@ expressions에는 놓치기 쉬운 표현이나 숙어를 1~3개만 넣어.`;
           if (isFirstRemoteSync) {
             // Deep-link from vocab.html (?videoId=...&t=...) takes priority ONCE on initial load
             const deepTarget = consumeDeepLinkTargetIfReady(true);
-            if (deepTarget) {
+            if (deepTarget && restoredWatchReturn) {
+              // Already back at the saved position: refresh the data without touching the player or the view
+              if (videos.some(v => v.videoId === currentVideoId)) {
+                applyCurrentVideo(currentVideoId, { persistLocal: true, persistCloud: false, skipSavePrevious: true });
+                if (!document.body.classList.contains('mobile-home-mode')) restoreWatchReturnScroll();
+              }
+            } else if (deepTarget) {
               enterPcPlayerView({ pushHistory: false, videoId: deepTarget.videoId });
               applyCurrentVideo(deepTarget.videoId, {
                 persistLocal: true,
                 persistCloud: false,
                 resetPlayback: true,
-                autoplay: !deepTarget.isWatchQuery,
+                autoplay: !deepTarget.isWatchQuery && !deepTarget.returnState,
                 forcePlayer: true,
                 applyResume: Boolean(deepTarget.isWatchQuery),
                 skipSavePrevious: true,
                 explicitStartSeconds: deepTarget.isWatchQuery ? null : deepTarget.jumpTime
               });
-              if (deepTarget.hasTime) {
+              if (deepTarget.returnState) {
+                restoreWatchReturnView(deepTarget.returnState);
+              } else if (deepTarget.hasTime) {
                 showToast(`▶ '${deepTarget.videoTitle}' (${formatTime(deepTarget.rawTime)})로 이동했어요!`, 3200);
               }
             } else {
@@ -13909,6 +14070,20 @@ expressions에는 놓치기 쉬운 표현이나 숙어를 1~3개만 넣어.`;
     let pendingDeepLinkTarget = (() => {
       try {
         const params = new URLSearchParams(window.location.search || '');
+        const nav = performance.getEntriesByType ? performance.getEntriesByType('navigation')[0] : null;
+        const entryView = window.history.state && window.history.state.pcView;
+        const cameBack = Boolean(nav && nav.type === 'back_forward' && entryView !== 'home');
+        const back = (cameBack || params.get('resume') === '1') ? readWatchReturnState() : null;
+        if (back) {
+          return {
+            videoId: back.videoId,
+            rawTime: Number(back.time),
+            jumpTime: Number(back.time),
+            hasTime: false,
+            isWatchQuery: false,
+            returnState: back
+          };
+        }
         const vid = String(params.get('videoId') || params.get('v') || '').trim();
         if (vid) {
           const rawT = params.get('t');
@@ -13942,7 +14117,7 @@ expressions에는 놓치기 쉬운 표현이나 숙어를 1~3개만 넣어.`;
       try {
         const url = new URL(window.location.href);
         let changed = false;
-        ['videoId', 'v', 't'].forEach((k) => {
+        ['videoId', 'v', 't', 'resume'].forEach((k) => {
           if (url.searchParams.has(k)) {
             url.searchParams.delete(k);
             changed = true;
@@ -13950,6 +14125,14 @@ expressions에는 놓치기 쉬운 표현이나 숙어를 1~3개만 넣어.`;
         });
         if (changed) {
           window.history.replaceState(window.history.state || {}, document.title, url.pathname + url.search + url.hash);
+          // The player is open: leave its video in the URL, otherwise coming back lands on Home
+          if (!document.body.classList.contains('mobile-home-mode')) {
+            syncPcViewHistoryState('player', {
+              push: false,
+              videoId: currentVideoId,
+              fromHome: Boolean(window.history.state && window.history.state.fromHome)
+            });
+          }
         }
       } catch (e) {}
     }
@@ -13978,7 +14161,8 @@ expressions에는 놓치기 쉬운 표현이나 숙어를 1~3개만 넣어.`;
         rawTime: pendingDeepLinkTarget.rawTime,
         jumpTime: pendingDeepLinkTarget.jumpTime,
         hasTime: pendingDeepLinkTarget.hasTime,
-        isWatchQuery
+        isWatchQuery,
+        returnState: pendingDeepLinkTarget.returnState || null
       };
       if (clearAfter) {
         pendingDeepLinkTarget = null;
@@ -13988,7 +14172,7 @@ expressions에는 놓치기 쉬운 표현이나 숙어를 1~3개만 넣어.`;
     }
 
     // ==================== PWA Auto-Update & Cache-Bypass Refresh ====================
-    const APP_VERSION = '2026.12.23.59';
+    const APP_VERSION = '2026.12.23.60';
     const STORAGE_APP_VERSION_KEY = 'dual_sub_room_app_version_v1';
     const STORAGE_SESSION_RELOADED_VER_KEY = 'dual_sub_room_session_reloaded_ver_v1';
     let pwaSwRegistration = null;
@@ -14204,7 +14388,7 @@ expressions에는 놓치기 쉬운 표현이나 숙어를 1~3개만 넣어.`;
           persistLocal: true,
           persistCloud: false,
           resetPlayback: true,
-          autoplay: !initialDeepTarget.isWatchQuery,
+          autoplay: !initialDeepTarget.isWatchQuery && !initialDeepTarget.returnState,
           forcePlayer: false,
           applyResume: Boolean(initialDeepTarget.isWatchQuery),
           skipSavePrevious: true,
@@ -14231,7 +14415,12 @@ expressions에는 놓치기 쉬운 표현이나 숙어를 1~3개만 넣어.`;
       renderSavedVocabList();
       initEvents();
       initPcYouTubeHomeEvents();
+      initWatchReturn();
       renderPcYouTubeHome();
+      if (initialDeepTarget && initialDeepTarget.returnState) {
+        cleanupDeepLinkQueryParams();
+        restoreWatchReturnView(initialDeepTarget.returnState);
+      }
       initAuthEvents();
       initFirebaseSync();
       initPwaAutoUpdater();
