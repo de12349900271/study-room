@@ -2,7 +2,7 @@
 <html lang="ko" class="dark">
 <head>
   <!-- PWA App Manifest & Icons -->
-  <link rel="manifest" href="./manifest.json?v=2026.12.23.62" />
+  <link rel="manifest" href="./manifest.json?v=2026.12.23.63" />
   <meta name="theme-color" content="#0B0D11" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black" />
@@ -4352,7 +4352,7 @@
     const STORAGE_WORD_DICT_CACHE_KEY = 'dual_sub_room_word_dict_cache_v1';
     const STORAGE_RATE_KEY = 'dual_sub_room_playback_rate_v1';
     const STORAGE_SYNC_OFFSETS_KEY = 'dual_sub_room_sync_offsets_v1';
-    const WATCH_PROGRESS_SAVE_INTERVAL_MS = 12000;
+    const WATCH_PROGRESS_SAVE_INTERVAL_MS = 8000;
     const WATCH_COMPLETE_RATIO = 0.9;
     const PLAYBACK_RATES = [0.75, 0.85, 1.0, 1.25];
     const MASK_MODE_ORDER = ['all', 'en-only', 'ko-only', 'hide-both'];
@@ -4410,16 +4410,27 @@
     let savedVocab = loadSavedVocab();
     let bookmarkedSentences = loadBookmarkedSentences();
     let watchProgress = loadWatchProgress();
-    let hasLoadedRemoteWatchProgress = false;
+    // 'pending': the newest cloud record is not known yet, nothing may be saved. 'ready': synced. 'offline': this device only.
+    let watchSyncState = 'pending';
+    let watchSyncTimer = null;
+    let recheckingPosition = false;
+    let lastRecheckAt = 0;
+    let lateRecheckUntil = 0;
+    let positionTouched = false; // played or moved since it was opened or last saved; merely showing it is not watching
+    let openPositionAt = 0; // timestamp of the record the open position is based on
+    let serverTimeOffsetMs = 0;
+    let lastProgressStamp = 0;
+    let cloudIdToken = '';
+    const dirtyProgress = new Set(); // saved here, not confirmed by the cloud yet
+    const progressWritesInFlight = new Set();
+    const progressBeaconStamps = {};
     let lastProgressSaveAt = 0;
     let lastProgressSavedKey = '';
     let lastProgressSavedSec = -1;
-    let resumeAppliedVideoId = null;
     let pendingResumeSeconds = 0;
     let activeWatchProgressRef = null;
     let activeWatchProgressHandler = null;
     const DEVICE_CLIENT_ID = `dev_${Math.random().toString(36).slice(2, 10)}`;
-    const lastAppliedRemoteUpdatedAt = {};
 
     let activeIndex = 0;
     let activeTab = 'script';
@@ -4723,45 +4734,38 @@
       return groups.find(g => g.parts.some(p => p.videoId === targetId)) || null;
     }
 
+    // The part with the newest record, whichever device wrote it
+    function getLatestWatchedPart(group) {
+      let latest = null;
+      ((group && group.parts) || []).forEach((part) => {
+        const at = Number((watchProgress[part.videoId] || {}).updatedAt) || 0;
+        if (at > 0 && (!latest || at >= latest.at)) latest = { part, at };
+      });
+      return latest;
+    }
+
+    function getGroupOfVideo(videoId) {
+      return buildGroupedVideoList(videos).find(g => g.parts.some(p => p.videoId === videoId)) || null;
+    }
+
     function pickResumePartForGroup(group) {
       if (!group || !Array.isArray(group.parts) || group.parts.length === 0) return null;
       if (group.parts.length === 1) return group.parts[0];
+      const isDone = (p) => getWatchProgressMeta(p.videoId, p).status === 'done';
 
-      // 1) Already active part inside this group
-      const activePart = group.parts.find(p => p.videoId === currentVideoId);
-      if (activePart) return activePart;
+      const latest = getLatestWatchedPart(group);
+      if (!latest) return group.parts.find(p => p.videoId === currentVideoId) || group.parts[0];
+      if (!isDone(latest.part)) return latest.part;
 
-      // 2) Most recently studied part that is still in progress
-      let bestWatching = null;
-      let bestWatchingAt = -1;
-      let lastTouchedIdx = -1;
-      let lastTouchedAt = -1;
+      // The newest part was finished: go on with the next unfinished one
+      return group.parts.slice(group.parts.indexOf(latest.part) + 1).find(p => !isDone(p))
+        || group.parts.find(p => !isDone(p))
+        || group.parts[0];
+    }
 
-      group.parts.forEach((p, idx) => {
-        const meta = getWatchProgressMeta(p.videoId, p);
-        const upd = Number(meta.updatedAt) || 0;
-        if (meta.status === 'watching' && upd >= bestWatchingAt) {
-          bestWatching = p;
-          bestWatchingAt = upd;
-        }
-        if (upd > lastTouchedAt) {
-          lastTouchedAt = upd;
-          lastTouchedIdx = idx;
-        }
-      });
-
-      if (bestWatching) return bestWatching;
-
-      // 3) Next uncompleted part after last completed part (or first uncompleted part)
-      if (lastTouchedIdx >= 0) {
-        for (let i = lastTouchedIdx + 1; i < group.parts.length; i++) {
-          if (getWatchProgressMeta(group.parts[i].videoId, group.parts[i]).status !== 'done') {
-            return group.parts[i];
-          }
-        }
-      }
-      const firstUnfinished = group.parts.find(p => getWatchProgressMeta(p.videoId, p).status !== 'done');
-      return firstUnfinished || group.parts[0];
+    function getResumePartId(videoId) {
+      const part = pickResumePartForGroup(getGroupOfVideo(videoId));
+      return part ? part.videoId : videoId;
     }
 
     function normalizeVideosList(raw) {
@@ -5079,7 +5083,9 @@
           lastTime: Math.round(lastTime * 10) / 10,
           duration: Math.round(duration * 10) / 10,
           updatedAt,
-          ...(updatedBy ? { updatedBy } : {})
+          ...(updatedBy ? { updatedBy } : {}),
+          ...(entry.groupId ? { groupId: String(entry.groupId) } : {}),
+          ...(Number(entry.part) > 0 ? { part: Number(entry.part) } : {})
         };
       });
       return normalized;
@@ -5105,7 +5111,10 @@
         const l = watchProgress[vid];
         const localUpdatedAt = l ? (Number(l.updatedAt) || 0) : 0;
         const remoteUpdatedAt = Number(r.updatedAt) || 0;
-        if (!l || remoteUpdatedAt > localUpdatedAt || (remoteUpdatedAt === localUpdatedAt && r.lastTime !== l.lastTime)) {
+        // Older app versions stamped an old position as new just by opening the page. Such a record has no groupId:
+        // on the first sync the cloud decides.
+        const unreliableLocal = l && !l.groupId && !hasCompletedInitialRemoteSync && remoteUpdatedAt !== localUpdatedAt;
+        if (!l || unreliableLocal || remoteUpdatedAt > localUpdatedAt || (remoteUpdatedAt === localUpdatedAt && r.lastTime !== l.lastTime)) {
           watchProgress[vid] = r;
           updatedVideoIds.push(vid);
         }
@@ -5114,6 +5123,155 @@
         saveWatchProgressLocal();
       }
       return updatedVideoIds;
+    }
+
+    function serverNow() {
+      return Date.now() + serverTimeOffsetMs;
+    }
+
+    // Always newer than every known record of the same video, even if some device's clock runs ahead
+    function nextProgressStamp(videoId) {
+      const group = getGroupOfVideo(videoId);
+      const latest = getLatestWatchedPart(group);
+      lastProgressStamp = Math.max(Math.round(serverNow()), lastProgressStamp + 1, latest ? latest.at + 1 : 0);
+      return lastProgressStamp;
+    }
+
+    function getProgressRestUrl(path, extra = '') {
+      const auth = cloudIdToken ? `auth=${encodeURIComponent(cloudIdToken)}` : '';
+      const query = [auth, extra].filter(Boolean).join('&');
+      return `${FIREBASE_CONFIG.databaseURL}/studyRoom/watchProgress${path}.json${query ? `?${query}` : ''}`;
+    }
+
+    async function refreshCloudIdToken() {
+      try {
+        cloudIdToken = currentUser && currentUser.getIdToken ? await currentUser.getIdToken() : '';
+      } catch (e) {}
+    }
+
+    // A record is replaced only by a newer one, so a write delayed by sleep or a lost connection cannot undo another device
+    function pushDirtyProgress() {
+      if (!hasCompletedInitialRemoteSync || watchSyncState === 'offline' || !cloudDb || cloudPermissionDenied) return;
+      dirtyProgress.forEach((videoId) => {
+        const entry = watchProgress[videoId];
+        if (!entry) { dirtyProgress.delete(videoId); return; }
+        if (progressWritesInFlight.has(videoId)) return;
+        progressWritesInFlight.add(videoId);
+        cloudDb.ref(`studyRoom/watchProgress/${videoId}`).transaction(
+          (cur) => (cur && (Number(cur.updatedAt) || 0) >= entry.updatedAt ? undefined : entry),
+          undefined,
+          false
+        ).then(() => {
+          progressWritesInFlight.delete(videoId);
+          if (((watchProgress[videoId] || {}).updatedAt || 0) <= entry.updatedAt) dirtyProgress.delete(videoId);
+          else pushDirtyProgress();
+        }).catch((err) => {
+          progressWritesInFlight.delete(videoId); // stays dirty: retried with the next save or when back online
+          if (isPermissionDeniedError(err)) {
+            cloudPermissionDenied = true;
+            cloudSyncAllowed = false;
+          }
+        });
+      });
+    }
+
+    // Leaving the page: the database connection may be cut before it sends, a keepalive request is not
+    function flushProgressOnLeave() {
+      saveCurrentWatchProgress({ force: true });
+      if (watchSyncState === 'offline' || !hasCompletedInitialRemoteSync || cloudPermissionDenied) return;
+      dirtyProgress.forEach((videoId) => {
+        const entry = watchProgress[videoId];
+        if (!entry || entry.updatedBy !== DEVICE_CLIENT_ID || serverNow() - entry.updatedAt > 60000) return;
+        if (progressBeaconStamps[videoId] === entry.updatedAt) return;
+        progressBeaconStamps[videoId] = entry.updatedAt;
+        try {
+          // POST + override and a plain-text body avoid a CORS preflight, which would not survive the page
+          fetch(getProgressRestUrl(`/${encodeURIComponent(videoId)}`, 'x-http-method-override=PUT'), {
+            method: 'POST',
+            keepalive: true,
+            body: JSON.stringify(entry)
+          }).catch(() => {});
+        } catch (e) {}
+      });
+    }
+
+    function setWatchSyncPending() {
+      watchSyncState = 'pending';
+      clearTimeout(watchSyncTimer);
+      // No answer from the cloud: keep the position on this device until it answers
+      watchSyncTimer = setTimeout(() => {
+        if (watchSyncState === 'pending' && !recheckingPosition) setWatchSyncOffline();
+      }, 10000);
+    }
+
+    function setWatchSyncOffline() {
+      clearTimeout(watchSyncTimer);
+      watchSyncState = 'offline';
+      if (positionTouched) saveCurrentWatchProgress({ force: true });
+    }
+
+    function setWatchSyncReady() {
+      clearTimeout(watchSyncTimer);
+      // Runs on every cloud update: only the first answer may save, or each save would trigger the next one
+      const firstAnswer = watchSyncState !== 'ready';
+      watchSyncState = 'ready';
+      if (firstAnswer && positionTouched) saveCurrentWatchProgress({ force: true });
+      pushDirtyProgress();
+    }
+
+    // Another device has watched this video further on (or elsewhere) since the open position was set: go there
+    function moveToLatestPosition() {
+      const group = getGroupOfVideo(currentVideoId);
+      const latest = getLatestWatchedPart(group);
+      if (!latest || latest.at <= openPositionAt) return false;
+      if ((watchProgress[latest.part.videoId] || {}).updatedBy === DEVICE_CLIENT_ID) return false;
+
+      const part = pickResumePartForGroup(group);
+      const partChanged = part.videoId !== currentVideoId;
+      const play = isPlaybackActive() || playWanted || pendingPlayerAutoplay;
+      applyCurrentVideo(part.videoId, {
+        persistLocal: true,
+        persistCloud: false,
+        resetPlayback: true,
+        autoplay: play,
+        keepPaused: !play,
+        forcePlayer: true,
+        applyResume: true,
+        skipSavePrevious: true,
+        quietResume: true
+      });
+      if (partChanged) finishPartChange();
+      if (!isPcHomeViewActive() && !isMobileHomeViewActive()) {
+        const partLabel = group.isMultiPart ? `Part ${group.parts.indexOf(part) + 1} · ` : '';
+        showToast(`📱 다른 기기에서 보던 ${partLabel}${formatTime(lastKnownRawTime)}부터 이어져요`, 3000);
+      }
+      return true;
+    }
+
+    // Back in the app (screen on, app switch, back/forward cache, online again)
+    async function recheckLatestPosition() {
+      if (!cloudDb || cloudPermissionDenied || !hasCompletedInitialRemoteSync) return;
+      if (recheckingPosition || Date.now() - lastRecheckAt < 1500) return;
+      recheckingPosition = true;
+      lastRecheckAt = Date.now();
+      const keptPlaying = isPlaybackActive();
+      setWatchSyncPending();
+      const abort = new AbortController();
+      const abortTimer = setTimeout(() => abort.abort(), 5000);
+      try {
+        // Asked over HTTP: after sleep the database client can answer from its old cache
+        await refreshCloudIdToken();
+        const res = await fetch(getProgressRestUrl(''), { cache: 'no-store', signal: abort.signal });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        if (mergeRemoteWatchProgressMap(await res.json()).length > 0) refreshWatchProgressUIOnly();
+        if (!keptPlaying) moveToLatestPosition();
+      } catch (e) {
+        lateRecheckUntil = Date.now() + 20000; // the live listener may still deliver it
+      } finally {
+        clearTimeout(abortTimer);
+        recheckingPosition = false;
+        setWatchSyncReady();
+      }
     }
 
     // UI-only refresh for real-time onValue updates (NEVER touches active YouTube player)
@@ -5285,11 +5443,9 @@
 
       const prev = watchProgress[videoId];
 
-      // Guard: never overwrite remote/saved progress with initial default 0 before Firebase hydrates
-      if (!hasLoadedRemoteWatchProgress && !markComplete && !allowResetZero) {
-        const minValid = bounds.isPart ? bounds.startSec + 1 : 1;
-        if ((Number(rawTime) || 0) < minValid) return false;
-      }
+      // Until the newest cloud record is known, an old position from this device must not be saved as the newest
+      if (watchSyncState === 'pending') return false;
+      if (videoId === currentVideoId && !positionTouched && !markComplete && !isPlaybackActive()) return false;
 
       const duration = bounds.isPart
         ? Math.max(1, Math.round((bounds.endSec - bounds.startSec) * 10) / 10)
@@ -5320,7 +5476,7 @@
         return false;
       }
 
-      const now = Date.now();
+      const now = performance.now();
       const sameVideo = lastProgressSavedKey === videoId;
 
       if (!force) {
@@ -5334,16 +5490,18 @@
       const entry = {
         lastTime: safeTime,
         duration: Math.round(duration * 10) / 10,
-        updatedAt: now,
-        updatedBy: DEVICE_CLIENT_ID
+        updatedAt: nextProgressStamp(videoId),
+        updatedBy: DEVICE_CLIENT_ID,
+        groupId: getVideoGroupKey(vObj) || videoId,
+        part: getVideoPartNumber(vObj) || 1
       };
       watchProgress[videoId] = entry;
-      lastAppliedRemoteUpdatedAt[videoId] = now;
+      if (videoId === currentVideoId) openPositionAt = entry.updatedAt;
       lastProgressSaveAt = now;
       lastProgressSavedKey = videoId;
       lastProgressSavedSec = safeTime;
       saveWatchProgressLocal();
-      recordLastWatchedMeta(videoId, { lastTime: safeTime, duration: entry.duration, updatedAt: now });
+      recordLastWatchedMeta(videoId, { lastTime: safeTime, duration: entry.duration, updatedAt: entry.updatedAt });
 
       // Update UI immediately
       updateActiveVideoProgressUI();
@@ -5356,17 +5514,11 @@
         renderMobileYouTubeApp();
       }
 
-      // Lightweight Firebase write: common shared path studyRoom/watchProgress/{videoId}
-      // (Respects existing studyRoom RTDB security rules without causing PERMISSION_DENIED)
-      if (syncCloud && hasLoadedRemoteWatchProgress && cloudDb && !isApplyingRemote && !cloudPermissionDenied) {
-        try {
-          cloudDb.ref(`studyRoom/watchProgress/${videoId}`).set(entry).catch((err) => {
-            if (isPermissionDeniedError(err)) {
-              cloudPermissionDenied = true;
-              cloudSyncAllowed = false;
-            }
-          });
-        } catch (e) {}
+      // Shared by all devices of the account: studyRoom/watchProgress/{part videoId}
+      if (syncCloud) {
+        dirtyProgress.add(videoId);
+        pushDirtyProgress();
+        refreshCloudIdToken();
       }
       return true;
     }
@@ -5397,6 +5549,7 @@
         sessionStorage.setItem(SESSION_WATCH_RETURN_KEY, JSON.stringify({
           videoId: currentVideoId,
           time: getCurrentWatchSeconds(),
+          at: positionTouched ? Math.max(Math.round(serverNow()), openPositionAt) : openPositionAt,
           scrollY: Math.round(window.scrollY || 0),
           tab: activeTab,
           scriptCollapsed: document.body.classList.contains('mobile-script-collapsed'),
@@ -5451,6 +5604,7 @@
         updateSavedVocabBadge();
         renderSavedVocabList();
         renderPcYouTubeHome();
+        recheckLatestPosition();
       });
     }
 
@@ -5464,7 +5618,10 @@
       } else if (isFallbackPlaying) {
         curTime = fallbackTime;
       }
-      return saveWatchProgressForVideo(currentVideoId, curTime, options);
+      const saved = saveWatchProgressForVideo(currentVideoId, curTime, options);
+      // Paused and saved: leaving this screen later must not stamp the same old spot as new again
+      if (options.force && watchSyncState !== 'pending' && !isPlaybackActive()) positionTouched = false;
+      return saved;
     }
 
     function updateActiveVideoProgressUI() {
@@ -6802,8 +6959,14 @@
         considerCandidate(vid, entry.updatedAt, entry.lastTime, entry.duration);
       });
 
+      // Opened on this device but not watched yet: decides which video, never which part or time of a watched one
       const localMeta = loadLastWatchedMeta();
-      if (localMeta) {
+      const metaHit = localMeta ? lookupByVideoId.get(localMeta.videoId) : null;
+      const metaLatest = metaHit ? getLatestWatchedPart(metaHit.group) : null;
+      if (metaLatest) {
+        const saved = watchProgress[metaLatest.part.videoId];
+        considerCandidate(metaLatest.part.videoId, localMeta.updatedAt, saved.lastTime, saved.duration);
+      } else if (localMeta) {
         considerCandidate(localMeta.videoId, localMeta.updatedAt, localMeta.lastTime, localMeta.duration);
       }
 
@@ -6836,24 +6999,21 @@
       if (activeTab !== 'script' && typeof switchToScriptTabFn === 'function') {
         switchToScriptTabFn();
       }
-      const target = getResumeTargetForVideo(data.videoId);
+      const videoId = getResumePartId(data.videoId);
+      const target = getResumeTargetForVideo(videoId);
       const startSec = Number.isFinite(Number(target.startSeconds))
         ? Math.max(0, Number(target.startSeconds))
         : (data.lastTime >= 1 ? data.lastTime : 0);
 
-      recordLastWatchedMeta(data.videoId, {
-        lastTime: data.lastTime,
-        duration: data.duration
-      });
-      enterPcPlayerView({ pushHistory: true, videoId: data.videoId });
-      applyCurrentVideo(data.videoId, {
+      recordLastWatchedMeta(videoId);
+      enterPcPlayerView({ pushHistory: true, videoId });
+      applyCurrentVideo(videoId, {
         persistLocal: true,
         persistCloud: true,
         resetPlayback: true,
         autoplay: true,
         forcePlayer: true,
-        applyResume: true,
-        explicitStartSeconds: startSec
+        applyResume: true
       });
       if (typeof syncToTime === 'function' && startSec > 0) {
         syncToTime(startSec, true);
@@ -7985,7 +8145,8 @@
         } catch (err) {}
         const shouldShowPlayer = Boolean((st && st.pcView === 'player') || urlWatch);
         if (shouldShowPlayer) {
-          const targetVid = (st && st.videoId) || (urlWatch && urlWatch !== '1' ? urlWatch : '') || currentVideoId;
+          // The history entry may name an older part of the same video
+          const targetVid = getResumePartId((st && st.videoId) || (urlWatch && urlWatch !== '1' ? urlWatch : '') || currentVideoId);
           enterPcPlayerView({ pushHistory: false, videoId: targetVid });
           if (targetVid && targetVid !== currentVideoId && Array.isArray(videos) && videos.some(v => v && v.videoId === targetVid)) {
             applyCurrentVideo(targetVid, {
@@ -9702,7 +9863,10 @@
             },
             onStateChange: (e) => {
               if (e.data === YT.PlayerState.PLAYING && stopUnwantedPlay()) return;
-              if (e.data === YT.PlayerState.PLAYING) playWanted = true;
+              if (e.data === YT.PlayerState.PLAYING) {
+                playWanted = true;
+                positionTouched = true;
+              }
               else if (e.data !== YT.PlayerState.BUFFERING && e.data !== -1) playWanted = false;
               if (e.data === YT.PlayerState.PLAYING) {
                 hidePartVeil();
@@ -9748,6 +9912,7 @@
         applyResume = false,
         skipSavePrevious = false,
         explicitStartSeconds = null,
+        quietResume = false,
         keepPaused = false, // same YouTube video, paused: move there without starting it
         continuePlayback = false // the player is already at explicitStartSeconds: swap everything around it, leave it alone
       } = options;
@@ -9785,19 +9950,19 @@
       let resumeMessage = '';
       if (hasExplicitStart) {
         resumeStartSeconds = Math.max(0, Math.round(explicitStartSeconds * 10) / 10);
-        resumeAppliedVideoId = resolvedId;
         pendingResumeSeconds = resumeStartSeconds;
       } else if (resetPlayback || videoChanged || applyResume) {
-        const shouldResume = (applyResume || videoChanged || resetPlayback) && (resumeAppliedVideoId !== resolvedId || !hasLoadedRemoteWatchProgress);
-        if (shouldResume) {
-          const target = getResumeTargetForVideo(resolvedId);
-          resumeStartSeconds = target.startSeconds || 0;
-          resumeMessage = target.message || '';
-          if (hasLoadedRemoteWatchProgress) {
-            resumeAppliedVideoId = resolvedId;
-          }
-          pendingResumeSeconds = resumeStartSeconds;
-        }
+        const target = getResumeTargetForVideo(resolvedId);
+        resumeStartSeconds = target.startSeconds || 0;
+        resumeMessage = target.message || '';
+        pendingResumeSeconds = resumeStartSeconds;
+      }
+      if (!continuePlayback && (hasExplicitStart || resetPlayback || videoChanged || applyResume)) {
+        clearTimeout(seekSaveTimer);
+        positionTouched = false;
+        // A position the user picked is as new as now; a resumed one is as old as its record
+        const latest = hasExplicitStart ? null : getLatestWatchedPart(getGroupOfVideo(resolvedId));
+        openPositionAt = hasExplicitStart ? serverNow() : (latest ? latest.at : 0);
       }
 
       if (resetPlayback || videoChanged || hasExplicitStart) {
@@ -9853,7 +10018,7 @@
         renderPinnedCard();
         renderActiveVocabCard();
       }
-      if (resumeMessage && (videoChanged || applyResume)) {
+      if (resumeMessage && !quietResume && (videoChanged || applyResume)) {
         setTimeout(() => showToast(resumeMessage), 150);
       }
     }
@@ -9977,7 +10142,7 @@
         // Saving repaints the lists, so keep it out of the frame that swaps the subtitles
         setTimeout(() => {
           saveWatchProgressForVideo(prevId, completed ? cur.end : prevRaw, { force: true, markComplete: completed });
-          recordLastWatchedMeta(currentVideoId, { lastTime: lastKnownRawTime });
+          saveWatchProgressForVideo(currentVideoId, lastKnownRawTime, { force: true, allowResetZero: true });
         }, 400);
         return true;
       }
@@ -10008,6 +10173,8 @@
         skipSavePrevious: prevCompleted,
         explicitStartSeconds: bounds.isPart ? bounds.startSec : 0
       });
+      positionTouched = true;
+      saveWatchProgressForVideo(part.videoId, bounds.isPart ? bounds.startSec : 0, { force: true, allowResetZero: true });
       finishPartChange();
     }
 
@@ -10146,6 +10313,7 @@
     // ==================== Moving while paused must stay paused ====================
     let pauseHold = null; // { at, restingSince, repausedAt } after a move made while paused
     let pauseHoldTimer = null;
+    let seekSaveTimer = null;
     let playWanted = false; // what the user last chose; buffering alone does not tell
     let playRequestedAt = 0;
 
@@ -10238,6 +10406,9 @@
     // Keeps the current state by default: playing goes on playing, paused stays paused. { play: true } always plays.
     function seekToTime(sec, { play = false } = {}) {
       const shouldPlay = play || isPlaybackActive();
+      positionTouched = true;
+      clearTimeout(seekSaveTimer);
+      seekSaveTimer = setTimeout(() => saveCurrentWatchProgress({ force: true }), 1500);
       const s = Math.max(0, Number(sec) || 0);
       fallbackTime = s;
       selectedVocabOverride = null;
@@ -10276,6 +10447,7 @@
     function toggleFallbackTimer() {
       if (isFallbackPlaying) { stopFallbackTimer(); return; }
       isFallbackPlaying = true;
+      positionTouched = true;
       fallbackLastTick = performance.now();
       document.getElementById('fallbackPlayBtn').textContent = '⏸ 정지';
       updateSyncStatus('가상 싱크 타이머 작동 중', true);
@@ -11635,6 +11807,7 @@ expressions에는 놓치기 쉬운 표현이나 숙어를 1~3개만 넣어.`;
           applyResume: false,
           explicitStartSeconds: target.jumpTime
         });
+        positionTouched = true;
       } else {
         if (isPlayerReady && ytPlayer) {
           seekToTime(target.jumpTime);
@@ -12105,11 +12278,11 @@ expressions에는 놓치기 쉬운 표현이나 숙어를 1~3개만 넣어.`;
       // Immediate watch progress save on tab switch / close / backgrounding
       document.addEventListener('visibilitychange', () => {
         if (document.visibilityState === 'hidden') {
-          saveCurrentWatchProgress({ force: true });
+          flushProgressOnLeave();
         }
       });
-      window.addEventListener('pagehide', () => saveCurrentWatchProgress({ force: true }));
-      window.addEventListener('beforeunload', () => saveCurrentWatchProgress({ force: true }));
+      window.addEventListener('pagehide', flushProgressOnLeave);
+      window.addEventListener('beforeunload', flushProgressOnLeave);
       document.addEventListener('keydown', (e) => {
         if (e.key === 'Escape') closeVideoLibraryModal();
       });
@@ -13924,14 +14097,16 @@ expressions에는 놓치기 쉬운 표현이나 숙어를 1~3개만 넣어.`;
           videos: videos,
           savedVocab: savedVocab,
           bookmarkedSentences: bookmarkedSentences,
-          watchProgress: watchProgress,
           wordDictCache: wordDictCache,
           syncOffsets: syncOffsets,
           pendingLinks: pendingLinks,
           activeVideoId: currentVideoId,
           updatedAt: Date.now()
         });
-        await cloudDb.ref('studyRoom').set(payload);
+        // update, not set: records this page does not know (books, newer watch positions) must survive
+        await cloudDb.ref('studyRoom').update(payload);
+        Object.keys(watchProgress).forEach((id) => dirtyProgress.add(id));
+        pushDirtyProgress();
         cloudSyncAllowed = true;
         cloudPermissionDenied = false;
         lastCloudSyncError = '';
@@ -13959,35 +14134,16 @@ expressions에는 놓치기 쉬운 표현이나 숙어를 1~3개만 넣어.`;
       const progressRef = cloudDb.ref('studyRoom/watchProgress');
       const onProgress = (snapshot) => {
         const val = snapshot.val();
-        hasLoadedRemoteWatchProgress = true;
         if (!val || typeof val !== 'object') return;
         const updatedIds = mergeRemoteWatchProgressMap(val);
         if (updatedIds.length === 0) return;
-        // Real-time onValue ONLY updates list progress bars & status badges — NEVER touches the active player
+        // Live updates only repaint lists and badges, except right after coming back to the app
         refreshWatchProgressUIOnly();
+        if (Date.now() < lateRecheckUntil && !isPlaybackActive() && moveToLatestPosition()) lateRecheckUntil = 0;
       };
       activeWatchProgressRef = progressRef;
       activeWatchProgressHandler = onProgress;
       progressRef.on('value', onProgress, () => {});
-    }
-
-    function pullLatestWatchProgressNow(videoId) {
-      if (!cloudDb || cloudPermissionDenied) return Promise.resolve(false);
-      const targetVid = videoId || currentVideoId;
-      const refPath = targetVid ? `studyRoom/watchProgress/${targetVid}` : 'studyRoom/watchProgress';
-      return cloudDb.ref(refPath).once('value').then((snap) => {
-        const val = snap.val();
-        hasLoadedRemoteWatchProgress = true;
-        if (!val || typeof val !== 'object') return false;
-        const rawMap = targetVid ? { [targetVid]: val } : val;
-        const updatedIds = mergeRemoteWatchProgressMap(rawMap);
-        if (updatedIds.length > 0) {
-          // UI-only update — never seek/play/pause the open player
-          refreshWatchProgressUIOnly();
-          return true;
-        }
-        return false;
-      }).catch(() => false);
     }
 
     let bundledVideoPatchesInFlight = null;
@@ -14120,6 +14276,7 @@ expressions에는 놓치기 쉬운 표현이나 숙어를 1~3개만 넣어.`;
       detachRoomListener();
       detachWatchProgressListener();
       cloudPermissionDenied = false;
+      setWatchSyncPending();
 
       const roomRef = cloudDb.ref('studyRoom');
       const handler = (snapshot) => {
@@ -14128,7 +14285,8 @@ expressions에는 놓치기 쉬운 표현이나 숙어를 1~3개만 넣어.`;
         lastCloudSyncError = '';
         const data = snapshot.val();
         if (!data) {
-          hasLoadedRemoteWatchProgress = true;
+          hasCompletedInitialRemoteSync = true;
+          if (!recheckingPosition) setWatchSyncReady();
           // Cloud is empty -> apply bundled patches first, then upload local data as initial source
           applyBundledVideoPatches({ allowCloudPush: false }).finally(() => {
             if (videos && videos.length > 0) {
@@ -14190,6 +14348,24 @@ expressions에는 놓치기 쉬운 표현이나 숙어를 1~3개만 넣어.`;
           if (data.watchProgress && typeof data.watchProgress === 'object') {
             mergeRemoteWatchProgressMap(data.watchProgress);
           }
+          if (!hasCompletedInitialRemoteSync) {
+            const remoteProgress = data.watchProgress || {};
+            // Records of older app versions that never reached the cloud cannot outrank what the cloud knows about the video
+            buildGroupedVideoList(videos).forEach((group) => {
+              const newestInCloud = Math.max(0, ...group.parts.map(p => Number((remoteProgress[p.videoId] || {}).updatedAt) || 0));
+              group.parts.forEach((p) => {
+                const entry = watchProgress[p.videoId];
+                if (newestInCloud && entry && !entry.groupId && !remoteProgress[p.videoId] && entry.updatedAt >= newestInCloud) {
+                  entry.updatedAt = newestInCloud - 1;
+                }
+              });
+            });
+            // Watched here while offline and never uploaded
+            Object.keys(watchProgress).forEach((id) => {
+              const entry = watchProgress[id];
+              if (entry.groupId && entry.updatedAt > (Number((remoteProgress[id] || {}).updatedAt) || 0)) dirtyProgress.add(id);
+            });
+          }
           if (data.wordDictCache && typeof data.wordDictCache === 'object') {
             let cacheChanged = false;
             Object.keys(data.wordDictCache).forEach((k) => {
@@ -14232,8 +14408,6 @@ expressions에는 놓치기 쉬운 표현이나 숙어를 1~3개만 넣어.`;
               renderCategoryManagerModal();
             }
           }
-          hasLoadedRemoteWatchProgress = true;
-
           const isFirstRemoteSync = !hasCompletedInitialRemoteSync;
           hasCompletedInitialRemoteSync = true;
           lastRemoteActiveVideoId = data.activeVideoId || null;
@@ -14241,7 +14415,13 @@ expressions에는 놓치기 쉬운 표현이나 숙어를 1~3개만 넣어.`;
           if (isFirstRemoteSync) {
             // Deep-link from vocab.html (?videoId=...&t=...) takes priority ONCE on initial load
             const deepTarget = consumeDeepLinkTargetIfReady(true);
-            if (deepTarget && restoredWatchReturn) {
+            const alreadyWatching = positionTouched || pendingPlayerAutoplay || isPlaybackActive();
+            if ((!deepTarget || deepTarget.isWatchQuery) && alreadyWatching) {
+              // Started before the cloud answered: move only if another device has a newer position
+              if (!moveToLatestPosition()) applyCurrentVideo(currentVideoId, { persistLocal: true, persistCloud: false, skipSavePrevious: true });
+            } else if (deepTarget && restoredWatchReturn && moveToLatestPosition()) {
+              restoredWatchReturn.userMoved = true;
+            } else if (deepTarget && restoredWatchReturn) {
               // Already back at the saved position: refresh the data without touching the player or the view
               if (videos.some(v => v.videoId === currentVideoId)) {
                 applyCurrentVideo(currentVideoId, { persistLocal: true, persistCloud: false, skipSavePrevious: true });
@@ -14267,7 +14447,7 @@ expressions에는 놓치기 쉬운 표현이나 숙어를 1~3개만 넣어.`;
             } else {
               // Initial load ONLY: select preferred video and cue saved latest lastTime ONCE (no autoplay)
               const savedLocalId = readSavedLocalVideoId() || initialSavedLocalVideoId;
-              const resolvedTargetId = resolvePreferredVideoId(savedLocalId, data.activeVideoId);
+              const resolvedTargetId = getResumePartId(resolvePreferredVideoId(savedLocalId, data.activeVideoId));
               applyCurrentVideo(resolvedTargetId, {
                 persistLocal: true,
                 persistCloud: false,
@@ -14308,6 +14488,8 @@ expressions에는 놓치기 쉬운 표현이나 숙어를 1~3개만 넣어.`;
             }
           }
 
+          if (!recheckingPosition) setWatchSyncReady();
+
           updateBookmarkFilterUI();
           updateSavedVocabBadge();
           renderSavedVocabList();
@@ -14339,6 +14521,7 @@ expressions에는 놓치기 쉬운 표현이나 숙어를 1~3개만 넣어.`;
       activeRoomValueHandler = handler;
 
       roomRef.on('value', handler, (err) => {
+        setWatchSyncOffline();
         cloudSyncAllowed = false;
         lastCloudSyncError = formatFirebaseSyncError(err);
         if (isPermissionDeniedError(err)) {
@@ -14471,6 +14654,7 @@ expressions에는 놓치기 쉬운 표현이나 숙어를 1~3개만 넣어.`;
 
     function initFirebaseSync() {
       if (typeof firebase === 'undefined') {
+        setWatchSyncOffline();
         updateCloudBadge('☁️ 오프라인 모드', 'error');
         renderAuthModalState();
         applyBundledVideoPatches({ allowCloudPush: false });
@@ -14479,6 +14663,7 @@ expressions에는 놓치기 쉬운 표현이나 숙어를 1~3개만 넣어.`;
       try {
         if (!firebase.apps.length) firebase.initializeApp(FIREBASE_CONFIG);
         cloudDb = firebase.database();
+        cloudDb.ref('.info/serverTimeOffset').on('value', (snap) => { serverTimeOffsetMs = Number(snap.val()) || 0; });
         cloudAuth = (typeof firebase.auth === 'function') ? firebase.auth() : null;
 
         if (cloudAuth) {
@@ -14487,6 +14672,7 @@ expressions에는 놓치기 쉬운 표현이나 숙어를 1~3개만 넣어.`;
           });
           cloudAuth.onAuthStateChanged((user) => {
             currentUser = user || null;
+            refreshCloudIdToken();
             renderAuthModalState();
             attachRoomListener();
           });
@@ -14494,6 +14680,7 @@ expressions에는 놓치기 쉬운 표현이나 숙어를 1~3개만 넣어.`;
           attachRoomListener();
         }
       } catch (e) {
+        setWatchSyncOffline();
         updateCloudBadge('☁️ 연결 오류', 'error');
         renderAuthModalState();
         applyBundledVideoPatches({ allowCloudPush: false });
@@ -14589,6 +14776,7 @@ expressions에는 놓치기 쉬운 표현이나 숙어를 1~3개만 넣어.`;
         }
         return null;
       }
+      if (isWatchQuery) found = videos.find(v => v.videoId === getResumePartId(found.videoId)) || found; // the URL can name an older part
       const resolved = {
         videoId: found.videoId,
         videoTitle: found.title || `YouTube (${found.videoId})`,
@@ -14606,7 +14794,7 @@ expressions에는 놓치기 쉬운 표현이나 숙어를 1~3개만 넣어.`;
     }
 
     // ==================== PWA Auto-Update & Cache-Bypass Refresh ====================
-    const APP_VERSION = '2026.12.23.62';
+    const APP_VERSION = '2026.12.23.63';
     const STORAGE_APP_VERSION_KEY = 'dual_sub_room_app_version_v1';
     const STORAGE_SESSION_RELOADED_VER_KEY = 'dual_sub_room_session_reloaded_ver_v1';
     let pwaSwRegistration = null;
@@ -14794,12 +14982,12 @@ expressions에는 놓치기 쉬운 표현이나 숙어를 1~3개만 넣어.`;
       document.addEventListener('visibilitychange', () => {
         if (document.visibilityState === 'visible') {
           checkAppUpdate({ silent: true });
-          pullLatestWatchProgressNow(currentVideoId);
+          recheckLatestPosition();
         }
       });
       window.addEventListener('online', () => {
         checkAppUpdate({ silent: true });
-        pullLatestWatchProgressNow(currentVideoId);
+        recheckLatestPosition();
         applyBundledVideoPatches({ allowCloudPush: cloudSyncAllowed });
         if (cloudDb && cloudSyncAllowed && readPendingLocalVideoIds().length > 0) {
           syncVideosToCloud({ notifyOnError: false }).then((r) => {
@@ -14828,8 +15016,10 @@ expressions에는 놓치기 쉬운 표현이나 숙어를 1~3개만 넣어.`;
           skipSavePrevious: true,
           explicitStartSeconds: initialDeepTarget.isWatchQuery ? null : initialDeepTarget.jumpTime
         });
+        const returnedAt = (initialDeepTarget.returnState || {}).at;
+        if (Number.isFinite(returnedAt)) openPositionAt = returnedAt; // coming back does not make the position newer
       } else {
-        applyCurrentVideo(currentVideoId, {
+        applyCurrentVideo(getResumePartId(currentVideoId), {
           persistLocal: false,
           persistCloud: false,
           resetPlayback: false,
