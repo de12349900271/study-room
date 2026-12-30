@@ -2,7 +2,7 @@
 <html lang="ko" class="dark">
 <head>
   <!-- PWA App Manifest & Icons -->
-  <link rel="manifest" href="./manifest.json?v=2026.12.23.61" />
+  <link rel="manifest" href="./manifest.json?v=2026.12.23.62" />
   <meta name="theme-color" content="#0B0D11" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black" />
@@ -5459,7 +5459,7 @@
       if (isPlayerReady && ytPlayer && typeof ytPlayer.getCurrentTime === 'function' && !isFallbackPlaying) {
         try {
           const t = Number(ytPlayer.getCurrentTime());
-          if (Number.isFinite(t) && t >= 0) curTime = t;
+          if (Number.isFinite(t) && t >= 0 && !isStalePlayerTime(t)) curTime = t;
         } catch (e) {}
       } else if (isFallbackPlaying) {
         curTime = fallbackTime;
@@ -5651,7 +5651,7 @@
           } else {
             const target = getResumeTargetForVideo(targetPart.videoId);
             if (target.startSeconds > 0) {
-              seekToTime(target.startSeconds);
+              seekToTime(target.startSeconds, { play: true });
               showToast(target.message);
             }
           }
@@ -8189,12 +8189,12 @@
       }
       if (isPlayerReady && ytPlayer && typeof ytPlayer.getPlayerState === 'function') {
         try {
-          const state = ytPlayer.getPlayerState();
-          if (state === YT.PlayerState.PLAYING) {
+          if (isPlaybackActive()) {
+            playWanted = false;
             ytPlayer.pauseVideo();
             updateMobilePlayPauseUI(false);
           } else {
-            ytPlayer.playVideo();
+            requestPlay();
             updateMobilePlayPauseUI(true);
           }
           return;
@@ -8222,7 +8222,7 @@
       const seg = subs[activeIndex];
       if (!seg) return;
       lastLoopSeekAt = performance.now();
-      seekToCaptionTime(seg.time);
+      seekToCaptionTime(seg.time, { play: true }); // "listen again" is a request to play
     }
 
     function getCurrentVideo() {
@@ -9570,7 +9570,7 @@
     }
 
     function syncPlayerToCurrentVideo(options = {}) {
-      const { autoplay = false, force = false, startSeconds = null } = options;
+      const { autoplay = false, force = false, startSeconds = null, keepPaused = false } = options;
       const vid = currentVideoId;
       if (!vid) return;
       const vidObj = getCurrentVideo();
@@ -9611,12 +9611,16 @@
         if (bounds.isPart) payload.endSeconds = getPartRunEndSec(vid);
         const wantsPlay = autoplay || pendingPlayerAutoplay;
         if (wantsPlay) guardPlayerTime(seekStart);
+        releasePauseHold();
 
-        if (wantsPlay && actualPlayerId === ytId && isPlayerStarted()) {
+        if (keepPaused && actualPlayerId === ytId) {
+          seekKeepingPaused(seekStart);
+        } else if (wantsPlay && actualPlayerId === ytId && isPlayerStarted()) {
           // Same YouTube video already open: move inside it instead of loading it again
           ytPlayer.seekTo(seekStart, true);
-          ytPlayer.playVideo();
+          requestPlay();
         } else if ((autoplay || pendingPlayerAutoplay) && typeof ytPlayer.loadVideoById === 'function') {
+          notePlayRequested();
           ytPlayer.loadVideoById(payload);
         } else if (typeof ytPlayer.cueVideoById === 'function') {
           ytPlayer.cueVideoById(payload);
@@ -9697,6 +9701,9 @@
               startYtSyncLoop();
             },
             onStateChange: (e) => {
+              if (e.data === YT.PlayerState.PLAYING && stopUnwantedPlay()) return;
+              if (e.data === YT.PlayerState.PLAYING) playWanted = true;
+              else if (e.data !== YT.PlayerState.BUFFERING && e.data !== -1) playWanted = false;
               if (e.data === YT.PlayerState.PLAYING) {
                 hidePartVeil();
                 stopFallbackTimer();
@@ -9741,6 +9748,7 @@
         applyResume = false,
         skipSavePrevious = false,
         explicitStartSeconds = null,
+        keepPaused = false, // same YouTube video, paused: move there without starting it
         continuePlayback = false // the player is already at explicitStartSeconds: swap everything around it, leave it alone
       } = options;
 
@@ -9831,6 +9839,7 @@
       } else {
         syncPlayerToCurrentVideo({
           autoplay,
+          keepPaused,
           force: forcePlayer || videoChanged || hasExplicitStart,
           startSeconds: (hasExplicitStart || resetPlayback || videoChanged || applyResume) ? resumeStartSeconds : null
         });
@@ -9877,7 +9886,11 @@
       const { target, from, at } = playerTimeGuard;
       const elapsed = performance.now() - at;
       const offOld = Math.min(Math.abs(sec - from), Math.abs(sec - (from + (elapsed / 1000) * currentPlaybackRate)));
-      if (elapsed > 4000 || Math.abs(sec - target) <= offOld) {
+      let playing = false;
+      try { playing = ytPlayer.getPlayerState() === YT.PlayerState.PLAYING; } catch (e) {}
+      // While paused, YouTube keeps reporting the old time for a spot it has not loaded yet, for as long as the pause lasts
+      const expired = elapsed > 4000 && (playing || Math.abs(sec - from) > 0.5);
+      if (expired || Math.abs(sec - target) <= offOld) {
         playerTimeGuard = null;
         return false;
       }
@@ -10130,7 +10143,101 @@
       ytRafId = requestAnimationFrame(tick);
     }
 
-    function seekToTime(sec) {
+    // ==================== Moving while paused must stay paused ====================
+    let pauseHold = null; // { at, restingSince, repausedAt } after a move made while paused
+    let pauseHoldTimer = null;
+    let playWanted = false; // what the user last chose; buffering alone does not tell
+    let playRequestedAt = 0;
+
+    function isPlaybackActive() {
+      if (isFallbackPlaying) return true;
+      if (pauseHold || !isPlayerReady || !ytPlayer) return false;
+      try {
+        const state = ytPlayer.getPlayerState();
+        if (state === YT.PlayerState.PLAYING) return true;
+        if (state === YT.PlayerState.BUFFERING) return playWanted;
+        return state === -1 && playWanted && performance.now() - playRequestedAt < 8000; // asked to play, still loading
+      } catch (e) {
+        return false;
+      }
+    }
+
+    function notePlayRequested() {
+      playWanted = true;
+      playRequestedAt = performance.now();
+    }
+
+    function releasePauseHold() {
+      pauseHold = null;
+      clearInterval(pauseHoldTimer);
+    }
+
+    // The only place that starts the open video on purpose
+    function requestPlay() {
+      releasePauseHold();
+      notePlayRequested();
+      ytPlayer.playVideo();
+    }
+
+    function seekKeepingPaused(sec) {
+      playWanted = false;
+      const state = ytPlayer.getPlayerState();
+      if (state === YT.PlayerState.CUED || state === -1) {
+        // Not started yet: seekTo would start it, so move the starting point instead
+        const bounds = getVideoBounds(currentVideoId);
+        const payload = { videoId: getYoutubeId(currentVideoId), startSeconds: sec };
+        if (bounds.isPart) payload.endSeconds = getPartRunEndSec(currentVideoId);
+        releasePauseHold();
+        ytPlayer.cueVideoById(payload);
+        return;
+      }
+      releasePauseHold();
+      // Focus left in the YouTube frame would hide the next tap on it (see the blur listener below)
+      if (document.activeElement && document.activeElement.tagName === 'IFRAME') document.activeElement.blur();
+      pauseHold = { at: performance.now(), restingSince: 0, repausedAt: 0 };
+      guardPlayerTime(sec);
+      ytPlayer.seekTo(sec, true);
+      ytPlayer.pauseVideo();
+      // seekTo can start playback a little later (after buffering), so watch until it has rested for a while
+      pauseHoldTimer = setInterval(() => {
+        const now = performance.now();
+        try {
+          const st = ytPlayer.getPlayerState();
+          if (st === YT.PlayerState.PLAYING) stopUnwantedPlay();
+          if (!pauseHold) return;
+          if (st !== YT.PlayerState.PAUSED) pauseHold.restingSince = 0;
+          else if (!pauseHold.restingSince) pauseHold.restingSince = now;
+          if ((pauseHold.restingSince && now - pauseHold.restingSince > 1500) || now - pauseHold.at > 8000) releasePauseHold();
+        } catch (e) {
+          releasePauseHold();
+        }
+      }, 100);
+    }
+
+    // Playback started during the hold. Returns true when it was stopped again.
+    function stopUnwantedPlay() {
+      if (!pauseHold) return false;
+      const now = performance.now();
+      // Starting again after being stopped is a person pressing play, not the seek
+      if (pauseHold.repausedAt && now - pauseHold.repausedAt > 400) {
+        releasePauseHold();
+        return false;
+      }
+      if (!pauseHold.repausedAt) pauseHold.repausedAt = now;
+      try { ytPlayer.pauseVideo(); } catch (e) {}
+      return true;
+    }
+
+    // A tap inside the YouTube frame (its own play button) is the user's choice and ends the hold
+    window.addEventListener('blur', () => {
+      setTimeout(() => {
+        if (pauseHold && document.activeElement && document.activeElement.tagName === 'IFRAME') releasePauseHold();
+      }, 0);
+    });
+
+    // Keeps the current state by default: playing goes on playing, paused stays paused. { play: true } always plays.
+    function seekToTime(sec, { play = false } = {}) {
+      const shouldPlay = play || isPlaybackActive();
       const s = Math.max(0, Number(sec) || 0);
       fallbackTime = s;
       selectedVocabOverride = null;
@@ -10141,14 +10248,21 @@
         updateLoopButtonsUI();
       }
       if (isPlayerReady && ytPlayer && typeof ytPlayer.seekTo === 'function') {
-        guardPlayerTime(s);
-        try { ytPlayer.seekTo(s, true); if (typeof ytPlayer.playVideo === 'function') ytPlayer.playVideo(); } catch (e) {}
+        try {
+          if (shouldPlay && !isFallbackPlaying) {
+            guardPlayerTime(s);
+            ytPlayer.seekTo(s, true);
+            requestPlay();
+          } else {
+            seekKeepingPaused(s);
+          }
+        } catch (e) {}
       }
     }
 
-    function seekToCaptionTime(captionSec) {
+    function seekToCaptionTime(captionSec, options) {
       const targetRaw = Math.max(0, (Number(captionSec) || 0) - syncOffset);
-      seekToTime(targetRaw);
+      seekToTime(targetRaw, options);
     }
 
     function updateSyncStatus(label, isActive) {
@@ -11516,6 +11630,7 @@ expressions에는 놓치기 쉬운 표현이나 숙어를 1~3개만 넣어.`;
           persistCloud: true,
           resetPlayback: true,
           autoplay: true,
+          keepPaused: isPlayerReady && !isPlaybackActive(),
           forcePlayer: true,
           applyResume: false,
           explicitStartSeconds: target.jumpTime
@@ -14491,7 +14606,7 @@ expressions에는 놓치기 쉬운 표현이나 숙어를 1~3개만 넣어.`;
     }
 
     // ==================== PWA Auto-Update & Cache-Bypass Refresh ====================
-    const APP_VERSION = '2026.12.23.61';
+    const APP_VERSION = '2026.12.23.62';
     const STORAGE_APP_VERSION_KEY = 'dual_sub_room_app_version_v1';
     const STORAGE_SESSION_RELOADED_VER_KEY = 'dual_sub_room_session_reloaded_ver_v1';
     let pwaSwRegistration = null;
