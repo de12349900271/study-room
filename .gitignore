@@ -16,3 +16,19 @@ tools/_backup_*.json
 tools/api_usage.json
 .venv/
 tools/.venv/
+
+# Temporary STT audio downloads & broadcast media files (NEVER commit to GitHub)
+tools/tmp/
+*.mp3
+*.m4a
+*.wav
+*.webm
+*.opus
+*.ogg
+*.aac
+*.flac
+*.mp4
+*.mkv
+*.part
+*.ytdl
+

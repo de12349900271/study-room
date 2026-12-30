@@ -2,21 +2,27 @@
 """YouTube 영어 자막 추출 어댑터 계층 (PC CLI & 향후 Cloudflare Worker 확장 공용 설계).
 
 추출 폴백 순서 (기본):
-  1. YouTubeTranscriptApiAdapter — 쿠키 없음, 단일 요청, 가정용 PC에서 빠르고 안정적
-  2. YtDlpCookieFreeAdapter      — 쿠키 없음(--cookies-from-browser 미사용), en 단일 트랙 .json3 (단어별 정밀 타임스탬프)
+  1. YtDlpCookieFreeAdapter      — 쿠키 없음(--cookies-from-browser 미사용), en 단일 트랙 .json3 (단어별 정밀 타임스탬프)
+  2. YouTubeTranscriptApiAdapter — 쿠키 없음, 단일 요청, 가정용 PC에서 빠르고 안정적
   3. SupadataTranscriptAdapter   — 외부 자막 API (SUPADATA_API_KEY 설정 시 활성화; 향후 서버리스 Worker 동일 규격)
+  4. FasterWhisperSttAdapter     — 자막 비활성화/자동생성 없음(CNN 등) 시 오디오 다운로드(tools/tmp/) → faster-whisper STT 자동 폴백
 """
 
 from __future__ import annotations
 
 import html
+import importlib.util
+import json
 import os
 import re
+import shutil
+import subprocess
 import sys
 import tempfile
+import uuid
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any
+from typing import Any, Iterable
 
 import requests
 
@@ -28,10 +34,19 @@ if str(REPO_ROOT) not in sys.path:
 from extract_words import (  # noqa: E402
     ABBREVIATIONS,
     CLAUSE_STARTERS,
+    CONTRACTION_SUFFIX_RE,
+    TRAILING_PUNCT_RE,
     build_subtitles,
     download_subtitle_json3,
     parse_json3_words,
 )
+
+TOOLS_DIR = Path(__file__).resolve().parent
+DEFAULT_STT_TMP_ROOT = TOOLS_DIR / "tmp"
+DEFAULT_WHISPER_MODEL = "base.en"
+DEFAULT_WHISPER_DEVICE = "auto"
+DEFAULT_WHISPER_COMPUTE_TYPE = "auto"
+AUDIO_EXTENSIONS = (".m4a", ".webm", ".opus", ".ogg", ".mp3", ".wav", ".aac", ".flac", ".mp4", ".mkv")
 
 YOUTUBE_ID_RE = re.compile(
     r"(?:v=|youtu\.be/|youtube\.com/(?:embed|shorts|live)/)([A-Za-z0-9_-]{11})"
@@ -439,42 +454,441 @@ class SupadataTranscriptAdapter(BaseTranscriptAdapter):
         )
 
 
+def _get_field(obj: Any, key: str, default: Any = None) -> Any:
+    if isinstance(obj, dict):
+        return obj.get(key, default)
+    return getattr(obj, key, default)
+
+
+def _clean_whisper_token(raw_tok: str) -> str:
+    text = html.unescape(str(raw_tok or "")).replace("\n", " ")
+    text = text.replace("\u2018", "'").replace("\u2019", "'")
+    text = text.replace("\u201c", '"').replace("\u201d", '"')
+    return WHITESPACE_RE.sub(" ", text).strip()
+
+
+def build_subtitles_from_whisper_segments(
+    segments: Iterable[Any],
+    *,
+    min_words: int = 7,
+    max_words: int = 13,
+    max_duration: float = 6.0,
+) -> tuple[list[dict[str, Any]], bool]:
+    """faster-whisper 세그먼트(start, end, text, words)를 study-room 자막 스키마로 변환합니다.
+
+    - 단어별 타임스탬프(words)가 있으면 뉴스 호흡에 맞는 짧은 문장(7~13단어, 마침표 우선)으로
+      분할하며 실제 단어별 밀리초 타이밍을 보존합니다.
+    - 단어 타임스탬프가 없는 세그먼트만 있으면 (start, end, text) 기반으로 보간 변환합니다.
+    """
+    seg_list = list(segments)
+    if not seg_list:
+        return [], False
+
+    word_items: list[dict[str, Any]] = []
+    raw_segments: list[dict[str, Any]] = []
+    last_wt = 0.0
+
+    for seg in seg_list:
+        seg_text = _clean_whisper_token(_get_field(seg, "text", ""))
+        if not seg_text or SOUND_TAG_RE.match(seg_text):
+            continue
+
+        seg_start = round(max(0.0, float(_get_field(seg, "start", 0.0) or 0.0)), 2)
+        seg_end = round(max(seg_start, float(_get_field(seg, "end", seg_start) or seg_start)), 2)
+        raw_segments.append(
+            {
+                "time": seg_start,
+                "text": seg_text,
+                "duration": round(max(0.0, seg_end - seg_start), 2),
+            }
+        )
+
+        seg_words = _get_field(seg, "words", None)
+        if not seg_words:
+            continue
+
+        for w in seg_words:
+            raw_w = str(_get_field(w, "word", "") or "")
+            has_leading_space = bool(raw_w) and raw_w[0].isspace()
+            cleaned = _clean_whisper_token(raw_w)
+            if not cleaned or SOUND_TAG_RE.match(cleaned):
+                continue
+
+            w_start_raw = _get_field(w, "start", seg_start)
+            w_start = round(max(0.0, float(w_start_raw if w_start_raw is not None else seg_start)), 2)
+            if word_items and w_start < last_wt:
+                w_start = last_wt
+
+            tokens = cleaned.split()
+            for tok_idx, tok in enumerate(tokens):
+                if word_items and tok_idx == 0 and (
+                    TRAILING_PUNCT_RE.match(tok)
+                    or (not has_leading_space and CONTRACTION_SUFFIX_RE.match(tok))
+                ):
+                    word_items[-1]["word"] += tok
+                    continue
+                word_items.append({"word": tok, "time": w_start})
+                last_wt = w_start
+
+    if word_items:
+        subtitles = build_subtitles(word_items, min_words=min_words, max_words=max_words)
+        if subtitles:
+            return subtitles, True
+
+    if raw_segments:
+        subtitles = group_segments_into_subtitles(
+            raw_segments,
+            min_words=min_words,
+            max_words=max_words,
+            max_duration=max_duration,
+        )
+        if subtitles:
+            return subtitles, False
+
+    return [], False
+
+
+def _resolve_whisper_runtime(device: str, compute_type: str) -> tuple[str, str]:
+    """실행 환경(CUDA 유무)에 맞춰 가장 안정적이고 빠른 faster-whisper device/compute_type을 결정합니다."""
+    dev = (device or DEFAULT_WHISPER_DEVICE).strip().lower() or "auto"
+    ctype = (compute_type or DEFAULT_WHISPER_COMPUTE_TYPE).strip().lower() or "auto"
+
+    if dev == "auto":
+        has_cuda = False
+        try:
+            import ctranslate2
+
+            has_cuda = int(ctranslate2.get_cuda_device_count()) > 0
+        except Exception:
+            has_cuda = False
+        dev = "cuda" if has_cuda else "cpu"
+
+    if ctype == "auto":
+        ctype = "float16" if dev == "cuda" else "int8"
+
+    return dev, ctype
+
+
+class FasterWhisperSttAdapter(BaseTranscriptAdapter):
+    """Tier 4: 유튜브 자막 비활성화/자동생성 없음(CNN 등) 시 오디오 다운로드 → faster-whisper STT 자동 폴백.
+
+    - 임시 오디오는 항상 tools/tmp/stt_<videoId>_<uuid>/ 에만 저장하며,
+      성공/실패/중단 여부와 무관하게 finally 블록에서 즉시 삭제합니다.
+    - yt-dlp가 원본 오디오 스트림(.m4a/.webm)만 직접 받고 faster-whisper(PyAV 내장)가 디코딩하므로
+      시스템 ffmpeg가 없어도 Windows/Linux에서 바로 동작합니다.
+    """
+
+    name = "faster-whisper-stt"
+
+    def __init__(
+        self,
+        *,
+        model_size: str | None = None,
+        device: str | None = None,
+        compute_type: str | None = None,
+        language: str = "en",
+        tmp_root: Path | str | None = None,
+        beam_size: int = 5,
+        vad_filter: bool = True,
+    ) -> None:
+        self.model_size = (model_size or os.getenv("WHISPER_MODEL") or DEFAULT_WHISPER_MODEL).strip() or DEFAULT_WHISPER_MODEL
+        self.device = (device or os.getenv("WHISPER_DEVICE") or DEFAULT_WHISPER_DEVICE).strip() or DEFAULT_WHISPER_DEVICE
+        self.compute_type = (compute_type or os.getenv("WHISPER_COMPUTE_TYPE") or DEFAULT_WHISPER_COMPUTE_TYPE).strip() or DEFAULT_WHISPER_COMPUTE_TYPE
+        self.language = (language or "en").strip()
+        self.tmp_root = Path(tmp_root) if tmp_root else DEFAULT_STT_TMP_ROOT
+        self.beam_size = max(1, int(beam_size))
+        self.vad_filter = bool(vad_filter)
+
+    def _resolve_yt_dlp_cmd(self) -> list[str]:
+        if shutil.which("yt-dlp"):
+            return ["yt-dlp"]
+        if importlib.util.find_spec("yt_dlp") is not None:
+            return [sys.executable, "-m", "yt_dlp"]
+        raise AdapterUnavailableError(
+            "yt-dlp 미설치 — 오디오 추출을 위해 'pip install yt-dlp'를 먼저 실행해 주세요."
+        )
+
+    def _check_dependencies(self) -> list[str]:
+        if importlib.util.find_spec("faster_whisper") is None:
+            raise AdapterUnavailableError(
+                "faster-whisper 미설치 — 자막 없는 영상(CNN 등)의 음성 인식(STT) fallback을 사용하려면 "
+                "'pip install faster-whisper'를 실행해 주세요."
+            )
+        return self._resolve_yt_dlp_cmd()
+
+    def _detect_js_runtimes(self) -> list[str]:
+        found: list[str] = []
+        for rt in ("deno", "node", "bun"):
+            if shutil.which(rt):
+                found.append(rt)
+        return found
+
+    def _download_audio_stream(self, video_id: str, run_dir: Path, yt_dlp_cmd: list[str]) -> tuple[Path, str]:
+        url = f"https://www.youtube.com/watch?v={video_id}"
+        output_template = str(run_dir / "%(id)s.%(ext)s")
+        cmd = [
+            *yt_dlp_cmd,
+            "-f",
+            "bestaudio[ext=m4a]/bestaudio[ext=webm]/bestaudio",
+            "--no-playlist",
+            "--write-info-json",
+            "--no-part",
+            "--no-warnings",
+        ]
+        for rt in self._detect_js_runtimes():
+            cmd.extend(["--js-runtimes", rt])
+        cmd.extend(["-o", output_template, url])
+        print(f"  [STT 1/2] yt-dlp로 오디오 스트림 임시 다운로드 중... ({run_dir.name})")
+        result = subprocess.run(
+            cmd,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+        )
+
+        audio_candidates = [
+            p
+            for p in sorted(run_dir.iterdir())
+            if p.is_file()
+            and not p.name.endswith(".info.json")
+            and p.suffix.lower() in AUDIO_EXTENSIONS
+        ]
+        if not audio_candidates:
+            # 알 수 없는 확장자라도 .json/.part 외 파일이 있으면 사용
+            audio_candidates = [
+                p
+                for p in sorted(run_dir.iterdir())
+                if p.is_file() and not p.name.endswith((".json", ".part", ".ytdl"))
+            ]
+
+        if result.returncode != 0 and not audio_candidates:
+            err_msg = (result.stderr or result.stdout or "").strip()
+            raise TranscriptAdapterError(f"STT 오디오 다운로드 실패: {err_msg[:260]}")
+
+        if not audio_candidates:
+            raise TranscriptAdapterError("STT 임시 오디오 파일을 찾지 못했습니다.")
+
+        title = ""
+        info_files = sorted(run_dir.glob("*.info.json"))
+        if info_files:
+            try:
+                info = json.loads(info_files[0].read_text(encoding="utf-8"))
+                raw_title = str(info.get("title") or "").strip()
+                uploader = str(info.get("uploader") or info.get("channel") or "").strip()
+                if raw_title:
+                    if uploader and uploader.lower() not in raw_title.lower():
+                        title = f"{uploader} - {raw_title}"
+                    else:
+                        title = raw_title
+            except Exception:
+                pass
+
+        return audio_candidates[0], title
+
+    def _decode_audio_to_16k_mono(self, audio_path: Path) -> Any:
+        """PyAV 버전(11~19+)에 무관하게 m4a/webm/opus/wav 오디오를 16kHz mono float32 배열로 디코딩합니다.
+        (faster-whisper 1.2.x가 PyAV 19+에서 metadata_errors 인자 오류를 내는 문제를 원천 방지)
+        """
+        try:
+            import av
+            import numpy as np
+
+            resampler = av.audio.resampler.AudioResampler(
+                format="s16",
+                layout="mono",
+                rate=16000,
+            )
+            chunks: list[np.ndarray] = []
+            with av.open(str(audio_path), mode="r") as container:
+                audio_stream = next((s for s in container.streams if s.type == "audio"), None)
+                if audio_stream is None:
+                    raise TranscriptAdapterError("오디오 스트림을 찾을 수 없습니다.")
+                for frame in container.decode(audio_stream):
+                    frame.pts = None
+                    out_frames = resampler.resample(frame)
+                    if not isinstance(out_frames, list):
+                        out_frames = [out_frames]
+                    for rf in out_frames:
+                        arr = rf.to_ndarray().reshape(-1)
+                        if arr.size:
+                            chunks.append(arr)
+                flushed = resampler.resample(None)
+                if flushed:
+                    if not isinstance(flushed, list):
+                        flushed = [flushed]
+                    for rf in flushed:
+                        arr = rf.to_ndarray().reshape(-1)
+                        if arr.size:
+                            chunks.append(arr)
+
+            if not chunks:
+                raise TranscriptAdapterError("디코딩된 오디오 샘플이 비어 있습니다.")
+            pcm16 = np.concatenate(chunks)
+            return pcm16.astype(np.float32) / 32768.0
+        except TranscriptAdapterError:
+            raise
+        except Exception:
+            # PyAV 직접 디코딩이 실패하면 경로 문자열을 faster-whisper 기본 로더로 전달
+            return str(audio_path)
+
+    def _transcribe_audio_file(self, audio_path: Path) -> tuple[list[dict[str, Any]], bool]:
+        from faster_whisper import WhisperModel
+
+        dev, ctype = _resolve_whisper_runtime(self.device, self.compute_type)
+        print(
+            f"  [STT 2/2] faster-whisper 음성 인식 시작 "
+            f"(model={self.model_size}, device={dev}, compute={ctype}, 첫 실행 시 모델 자동 다운로드)..."
+        )
+        try:
+            model = WhisperModel(self.model_size, device=dev, compute_type=ctype)
+        except Exception:
+            if dev != "cpu" or ctype != "int8":
+                print("  [STT 안내] GPU/지정 compute_type 초기화 실패 → CPU int8 모드로 자동 전환합니다.")
+                model = WhisperModel(self.model_size, device="cpu", compute_type="int8")
+            else:
+                raise
+
+        audio_input = self._decode_audio_to_16k_mono(audio_path)
+
+        try:
+            segments_iter, _info = model.transcribe(
+                audio_input,
+                language=self.language,
+                beam_size=self.beam_size,
+                vad_filter=self.vad_filter,
+                vad_parameters={"min_silence_duration_ms": 450},
+                word_timestamps=True,
+                condition_on_previous_text=True,
+            )
+            segments = list(segments_iter)
+        except Exception as exc:
+            # onnxruntime/VAD 이슈 발생 시 vad_filter=False로 1회 안전 재시도
+            if self.vad_filter and ("vad" in str(exc).lower() or "onnx" in str(exc).lower()):
+                print("  [STT 안내] VAD 필터 초기화 실패 → VAD 없이 음성 인식을 재시도합니다.")
+                segments_iter, _info = model.transcribe(
+                    audio_input,
+                    language=self.language,
+                    beam_size=self.beam_size,
+                    vad_filter=False,
+                    word_timestamps=True,
+                    condition_on_previous_text=True,
+                )
+                segments = list(segments_iter)
+            else:
+                raise
+
+        subtitles, has_word_timing = build_subtitles_from_whisper_segments(
+            segments,
+            min_words=7,
+            max_words=13,
+            max_duration=6.0,
+        )
+        if not subtitles:
+            raise TranscriptAdapterError("faster-whisper가 유효한 영어 음성을 인식하지 못했습니다.")
+        return subtitles, has_word_timing
+
+    def fetch(self, video_id: str) -> TranscriptResult:
+        yt_dlp_cmd = self._check_dependencies()
+        self.tmp_root.mkdir(parents=True, exist_ok=True)
+        run_dir = self.tmp_root / f"stt_{video_id}_{uuid.uuid4().hex[:8]}"
+        run_dir.mkdir(parents=True, exist_ok=True)
+
+        try:
+            audio_path, yt_title = self._download_audio_stream(video_id, run_dir, yt_dlp_cmd)
+            subtitles, has_word_timing = self._transcribe_audio_file(audio_path)
+            final_title = yt_title or fetch_youtube_title(video_id)
+            return TranscriptResult(
+                video_id=video_id,
+                title=final_title,
+                source=self.name,
+                has_word_timing=has_word_timing,
+                subtitles=subtitles,
+            )
+        except (AdapterUnavailableError, TranscriptAdapterError):
+            raise
+        except Exception as exc:
+            raise TranscriptAdapterError(f"faster-whisper STT 실패: {exc}") from exc
+        finally:
+            if run_dir.exists():
+                shutil.rmtree(run_dir, ignore_errors=True)
+                print(f"  [임시 파일 정리] {run_dir.name} 임시 오디오 삭제 완료")
+
+
+def _is_env_truthy(name: str, default: bool = True) -> bool:
+    raw = os.getenv(name)
+    if raw is None or not raw.strip():
+        return default
+    return raw.strip().lower() not in ("0", "false", "no", "off")
+
+
 def extract_transcript_with_fallback(
     url_or_id: str,
     *,
     prefer_word_timing: bool = True,
     supadata_api_key: str | None = None,
     time_offset_sec: float = 0.0,
+    enable_stt_fallback: bool | None = None,
+    force_stt: bool = False,
+    whisper_model: str | None = None,
+    whisper_device: str | None = None,
+    whisper_compute_type: str | None = None,
 ) -> TranscriptResult:
-    """3단계 어댑터 체인으로 유튜브 영어 자막을 자동 추출합니다.
+    """4단계 어댑터 체인으로 유튜브 영어 자막을 자동 추출합니다.
 
     기본 순서 (prefer_word_timing=True):
       1. yt-dlp(무쿠키 단일트랙 .json3) — 실제 단어별 밀리초(tOffsetMs) 정밀 코노 타이밍
       2. youtube-transcript-api         — 세그먼트 경계 기반 단어 타이밍 정밀 보간
       3. Supadata API                   — 외부 자막 API 폴백 (SUPADATA_API_KEY 설정 시)
+      4. faster-whisper STT             — 자막 비활성화/자동생성 없음(CNN 등) 시 오디오 임시 다운로드 → 음성 인식 자동 폴백
     """
     video_id = extract_youtube_id(url_or_id)
+    stt_enabled = (
+        _is_env_truthy("STT_FALLBACK_ENABLED", True)
+        if enable_stt_fallback is None
+        else bool(enable_stt_fallback)
+    )
 
     yt_dlp = YtDlpCookieFreeAdapter(sub_lang="en", sleep_subtitles=3.0)
     yt_api = YouTubeTranscriptApiAdapter()
     supadata = SupadataTranscriptAdapter(api_key=supadata_api_key)
-
-    adapters: list[BaseTranscriptAdapter] = (
-        [yt_dlp, yt_api, supadata] if prefer_word_timing else [yt_api, yt_dlp, supadata]
+    stt = FasterWhisperSttAdapter(
+        model_size=whisper_model,
+        device=whisper_device,
+        compute_type=whisper_compute_type,
     )
+
+    if force_stt:
+        adapters: list[BaseTranscriptAdapter] = [stt]
+    else:
+        adapters = [yt_dlp, yt_api, supadata] if prefer_word_timing else [yt_api, yt_dlp, supadata]
+        if stt_enabled:
+            adapters.append(stt)
 
     errors: list[str] = []
     for adapter in adapters:
+        if adapter.name == FasterWhisperSttAdapter.name and not force_stt:
+            print(
+                "  🎙️ [STT 자동 Fallback] 유튜브 자막 비활성화/미제공으로 확인되어 "
+                "오디오 음성 인식(faster-whisper) 단계로 자동 전환합니다..."
+            )
         print(f"  [자막 추출] {adapter.name} 시도 중...")
         try:
             result = adapter.fetch(video_id)
             if time_offset_sec and abs(time_offset_sec) >= 1e-6:
                 apply_time_offset_to_subtitles(result.subtitles, time_offset_sec)
-            timing_label = (
-                "실제 단어별 밀리초 타이밍 (.json3)"
-                if result.has_word_timing
-                else "세그먼트 경계 기반 정밀 보간 타이밍"
-            )
+            if result.source == FasterWhisperSttAdapter.name:
+                timing_label = (
+                    "음성 인식(STT) 단어별 밀리초 타이밍 (faster-whisper)"
+                    if result.has_word_timing
+                    else "음성 인식(STT) 세그먼트 타이밍 (faster-whisper)"
+                )
+            else:
+                timing_label = (
+                    "실제 단어별 밀리초 타이밍 (.json3)"
+                    if result.has_word_timing
+                    else "세그먼트 경계 기반 정밀 보간 타이밍"
+                )
             offset_note = f", 전체 오프셋 {time_offset_sec:+.1f}s 적용" if abs(time_offset_sec) >= 1e-6 else ""
             print(
                 f"  [자막 추출 성공] {adapter.name} — {len(result.subtitles)}문장 ({timing_label}{offset_note})"

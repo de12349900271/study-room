@@ -1,5 +1,8 @@
 youtube-transcript-api>=0.6.2
 yt-dlp>=2025.1.15
+yt-dlp-ejs>=0.3.0
 google-genai>=1.0.0
 requests>=2.31.0
 python-dotenv>=1.0.1
+faster-whisper>=1.1.0
+
