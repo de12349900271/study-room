@@ -1,5 +1,5 @@
 // Study Room Service Worker — URL-string Network-First (supports index.html, vocab.html, writing.html & reader.html)
-const SW_CACHE_NAME = 'study-room-shell-v2026-12-23-65';
+const SW_CACHE_NAME = 'study-room-shell-v2026-12-23-66';
 const SHELL_PAGES = ['./index.html', './vocab.html', './writing.html', './reader.html'];
 
 function buildFreshUrl(relativePath) {

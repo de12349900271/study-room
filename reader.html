@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ko" class="dark">
 <head>
-  <link rel="manifest" href="./manifest.json?v=2026.12.23.65" />
+  <link rel="manifest" href="./manifest.json?v=2026.12.23.66" />
   <meta name="theme-color" content="#0B0D11" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black" />
@@ -773,6 +773,88 @@
       opacity: 1;
       transform: translateX(-50%) translateY(0);
     }
+
+    /* Continuous Chapter Reading Mode: Page Dividers & Inline Split-Sentence Join Marker */
+    .ebook-page-divider {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin: 2px 0 4px;
+      color: #7D889E;
+      font-family: 'JetBrains Mono', ui-monospace, monospace;
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 0.04em;
+      user-select: none;
+      -webkit-user-select: none;
+      scroll-margin-top: 86px;
+    }
+    .ebook-page-divider::before,
+    .ebook-page-divider::after {
+      content: '';
+      flex: 1;
+      height: 1px;
+      background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.12), transparent);
+    }
+    .ebook-page-divider-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 2px 10px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.035);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      color: #9AA6BC;
+      white-space: nowrap;
+      transition: border-color 0.25s ease, color 0.25s ease, background-color 0.25s ease;
+    }
+    .ebook-page-divider.is-chapter-break {
+      margin-top: 14px;
+      padding-top: 6px;
+    }
+    .ebook-page-divider.is-chapter-break .ebook-page-divider-pill {
+      background: rgba(245, 196, 81, 0.1);
+      border-color: rgba(245, 196, 81, 0.32);
+      color: #F8D97B;
+      font-family: 'Lora', Georgia, serif;
+      font-size: 12.5px;
+      font-weight: 700;
+      padding: 4px 14px;
+    }
+    .ebook-chapter-submeta {
+      text-align: center;
+      margin: -2px 0 6px;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    .inline-page-marker {
+      display: inline-flex;
+      align-items: center;
+      vertical-align: middle;
+      margin: 0 5px;
+      padding: 0 6px;
+      height: 18px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.055);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      font-family: 'JetBrains Mono', ui-monospace, monospace;
+      font-size: 10px;
+      font-weight: 600;
+      line-height: 1;
+      color: #8E9BB2;
+      letter-spacing: 0.02em;
+      user-select: none;
+      -webkit-user-select: none;
+      pointer-events: none;
+      scroll-margin-top: 104px;
+      transition: border-color 0.25s ease, color 0.25s ease, background-color 0.25s ease;
+    }
+    .ebook-page-divider.is-jump-flash .ebook-page-divider-pill,
+    .inline-page-marker.is-jump-flash {
+      background: rgba(245, 196, 81, 0.22);
+      border-color: rgba(245, 196, 81, 0.72);
+      color: #FFF2C2;
+    }
   </style>
 </head>
 <body class="font-sans text-inkPrimary layout-side">
@@ -894,6 +976,17 @@
             영어만
           </button>
         </div>
+
+        <!-- Continuous / Paged Reading Mode Toggle -->
+        <button
+          id="toggleReadingModeBtn"
+          type="button"
+          aria-pressed="true"
+          title="같은 책 페이지를 이어서 연속 읽기 / 페이지별 보기 전환"
+          class="fold-tight px-2.5 py-1.5 rounded-xl bg-skyStudio/14 border border-skyStudio/35 text-skyStudio text-[11px] sm:text-xs font-bold active:scale-95 transition whitespace-nowrap"
+        >
+          연속 읽기
+        </button>
 
         <!-- Highlight Toggle -->
         <button
@@ -1522,7 +1615,7 @@
   <div id="toastRoot" class="fixed bottom-6 left-1/2 -translate-x-1/2 z-[9999] pointer-events-none"></div>
 
   <script>
-    const APP_VERSION = '2026.12.23.65';
+    const APP_VERSION = '2026.12.23.66';
     const STORAGE_VOCAB_KEY = 'dual_sub_room_saved_vocab_v2';
     const STORAGE_GEMINI_KEY = 'dual_sub_room_gemini_api_key_v1';
     const STORAGE_BOOK_PAGES_KEY = 'dual_sub_room_book_pages_v2';
@@ -1649,6 +1742,10 @@
     let prefs = loadPrefs();
     let paragraphKoOpenMap = {};
     let sliderScrubbing = false;
+    let renderedBlocks = []; // Virtual paragraph blocks for continuous & paged rendering (never mutates Firebase bookPages)
+    let renderedBookId = '';
+    let renderedReadingMode = '';
+    let programmaticScrollUntil = 0;
 
     // Book-dedicated Vocab Drawer state
     let bookVocabDrawerOpen = false;
@@ -2136,8 +2233,8 @@
       return chunks.filter(c => /[\p{L}\p{N}]/u.test(c));
     }
 
-    function ttsPageSig(page) {
-      return page ? JSON.stringify([page.id, (page.paragraphs || []).map(p => p.en || '')]) : '';
+    function ttsPageSig() {
+      return JSON.stringify(renderedBlocks.map(b => [b.key, b.combinedEn || '']));
     }
 
     function ttsStart(mode, items) {
@@ -2149,14 +2246,15 @@
         showToast('읽을 영어 문장이 없어요.');
         return;
       }
-      ttsSession = { mode, queue, pos: 0, offset: 0, paused: false, retried: false, sig: ttsPageSig(getActivePage()), paraTotal: items.length };
+      ttsSession = { mode, queue, pos: 0, offset: 0, paused: false, retried: false, sig: ttsPageSig(), paraTotal: items.length };
       renderTtsVoiceOptions();
       ttsSpeakCurrent();
     }
 
     function ttsPlayPage() {
-      const page = getActivePage();
-      if (page) ttsStart('page', page.paragraphs.map((p, paraIdx) => ({ text: p.en, paraIdx })));
+      if (renderedBlocks.length > 0) {
+        ttsStart('page', renderedBlocks.map((b, paraIdx) => ({ text: b.combinedEn, paraIdx })));
+      }
     }
 
     // Silences the engine without touching the session. Returns true if something was actually playing or queued.
@@ -2280,8 +2378,8 @@
       if (wasWatching && n.bottom > window.innerHeight - 90) next.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }
 
-    function ttsStopIfContentChanged(page) {
-      if (ttsSession && ttsSession.sig !== ttsPageSig(page)) ttsStop();
+    function ttsStopIfContentChanged() {
+      if (ttsSession && ttsSession.sig !== ttsPageSig()) ttsStop();
     }
 
     function ttsSyncUI() {
@@ -2311,7 +2409,13 @@
         : '선택 구절';
     }
 
-    // Only the English part of the selection (a drag across paragraphs also covers translations and buttons)
+    // Only the English part of the selection (skips translations, buttons, and inline page markers)
+    function extractRangeEnglishText(range) {
+      const frag = range.cloneContents();
+      frag.querySelectorAll('.inline-page-marker').forEach(el => el.remove());
+      return String(frag.textContent || '').replace(/\s+/g, ' ').trim();
+    }
+
     function extractEnglishSelectionText() {
       const sel = window.getSelection();
       if (!sel || sel.isCollapsed || sel.rangeCount === 0) return '';
@@ -2323,7 +2427,7 @@
           part.selectNodeContents(p);
           if (range.compareBoundaryPoints(Range.START_TO_START, part) > 0) part.setStart(range.startContainer, range.startOffset);
           if (range.compareBoundaryPoints(Range.END_TO_END, part) < 0) part.setEnd(range.endContainer, range.endOffset);
-          return part.toString().trim();
+          return extractRangeEnglishText(part);
         })
         .filter(Boolean)
         .join(' ');
@@ -2380,9 +2484,8 @@
           ttsStop();
           return;
         }
-        const page = getActivePage();
-        const para = page && page.paragraphs[paraIdx];
-        if (para) ttsStart('para', [{ text: para.en, paraIdx }]);
+        const block = renderedBlocks[paraIdx];
+        if (block && block.combinedEn) ttsStart('para', [{ text: block.combinedEn, paraIdx }]);
       });
       const listenBtn = document.getElementById('selListenBtn');
       listenBtn.addEventListener('mousedown', (e) => e.preventDefault()); // Keep the text selected
@@ -2449,14 +2552,15 @@
 
     function loadPrefs() {
       const isNarrow = window.innerWidth < 1024;
-      const defaults = { viewMode: isNarrow ? 'stack' : 'side', showHighlights: true, fontStep: 0 };
+      const defaults = { viewMode: isNarrow ? 'stack' : 'side', showHighlights: true, fontStep: 0, readingMode: 'continuous' };
       try {
         const saved = JSON.parse(localStorage.getItem(STORAGE_READER_PREFS_KEY) || 'null');
         if (saved && typeof saved === 'object') {
           return {
             viewMode: ['side', 'stack', 'en-only'].includes(saved.viewMode) ? saved.viewMode : defaults.viewMode,
             showHighlights: saved.showHighlights !== false,
-            fontStep: Math.max(-2, Math.min(4, Number(saved.fontStep) || 0))
+            fontStep: Math.max(-2, Math.min(4, Number(saved.fontStep) || 0)),
+            readingMode: saved.readingMode === 'paged' ? 'paged' : 'continuous'
           };
         }
       } catch (e) {}
@@ -2549,6 +2653,15 @@
       document.querySelectorAll('[data-view-mode]').forEach((btn) => {
         btn.setAttribute('aria-pressed', String(btn.dataset.viewMode === prefs.viewMode));
       });
+      const rmBtn = document.getElementById('toggleReadingModeBtn');
+      if (rmBtn) {
+        const isCont = prefs.readingMode === 'continuous';
+        rmBtn.setAttribute('aria-pressed', String(isCont));
+        rmBtn.textContent = isCont ? '연속 읽기' : '페이지별';
+        rmBtn.className = isCont
+          ? 'fold-tight px-2.5 py-1.5 rounded-xl bg-skyStudio/14 border border-skyStudio/35 text-skyStudio text-[11px] sm:text-xs font-bold active:scale-95 transition whitespace-nowrap'
+          : 'fold-tight px-2.5 py-1.5 rounded-xl bg-white/[0.05] border border-white/[0.1] text-inkSecondary text-[11px] sm:text-xs font-bold active:scale-95 transition whitespace-nowrap';
+      }
       const hlBtn = document.getElementById('toggleHighlightsBtn');
       if (hlBtn) {
         hlBtn.setAttribute('aria-pressed', String(prefs.showHighlights));
@@ -2706,21 +2819,176 @@
       return true;
     }
 
-    function highlightParagraphHtml(enText, highlights) {
+    function normalizeChapterKey(chapterEn) {
+      const s = String(chapterEn || '').trim().toLowerCase().replace(/\s+/g, ' ');
+      return (s && s !== 'untitled') ? s : '';
+    }
+
+    function endsWithoutTerminalPunctuation(text) {
+      const s = String(text || '').trim();
+      if (!s) return false;
+      return !/[.!?…"”’]["'”’)\]]*$/.test(s);
+    }
+
+    function buildRenderedBlocksForActiveBook(activePage) {
+      if (!activePage) return { blocks: [], pages: [] };
+      const ctx = getActiveBookContext(activePage);
+      const isContinuous = prefs.readingMode === 'continuous' && ctx.pages.length > 0;
+      const sourcePages = isContinuous ? ctx.pages : [activePage];
+      const blocks = [];
+
+      sourcePages.forEach((page, pagePos) => {
+        const paras = Array.isArray(page.paragraphs) ? page.paragraphs : [];
+        if (paras.length === 0) return;
+
+        const prevPage = pagePos > 0 ? sourcePages[pagePos - 1] : null;
+        const prevBlock = blocks.length > 0 ? blocks[blocks.length - 1] : null;
+        const prevCh = prevPage ? normalizeChapterKey(prevPage.chapterEn) : '';
+        const curCh = normalizeChapterKey(page.chapterEn);
+        const sameChapter = !prevPage || !prevCh || !curCh || prevCh === curCh;
+        const shouldMergeFirst = isContinuous
+          && Boolean(prevBlock)
+          && sameChapter
+          && endsWithoutTerminalPunctuation(prevBlock.combinedEn);
+
+        paras.forEach((para, pIdx) => {
+          const rawEn = String(para.en || '').trim();
+          const rawKo = String(para.ko || '').trim();
+          if (!rawEn) return;
+
+          if (pIdx === 0 && shouldMergeFirst && prevBlock) {
+            const prevTrim = prevBlock.combinedEn.trimEnd();
+            const isHyphenBreak = /[a-zA-Z]-$/.test(prevTrim) && /^[a-z]/.test(rawEn);
+            const leftBase = isHyphenBreak ? prevTrim.slice(0, -1) : prevTrim;
+            const sep = isHyphenBreak ? '' : ' ';
+            const joinOffset = leftBase.length;
+            const segStart = leftBase.length + sep.length;
+            prevBlock.combinedEn = leftBase + sep + rawEn;
+            prevBlock.combinedKo = [prevBlock.combinedKo, rawKo].filter(Boolean).join(' ');
+            prevBlock.segments.push({
+              page,
+              paraIdx: pIdx,
+              en: rawEn,
+              ko: rawKo,
+              start: segStart,
+              end: prevBlock.combinedEn.length
+            });
+            prevBlock.joinMarkers.push({
+              offset: joinOffset,
+              pageId: page.id,
+              pageLabel: formatShortPageLabel(page, pagePos)
+            });
+            return;
+          }
+
+          let dividerBefore = null;
+          if (isContinuous && pIdx === 0) {
+            if (pagePos === 0) {
+              dividerBefore = {
+                pageId: page.id,
+                pageLabel: formatShortPageLabel(page, pagePos),
+                chapterEn: page.chapterEn || '',
+                metaEn: page.metaEn || '',
+                metaKo: page.metaKo || '',
+                isChapterBreak: false,
+                isFirstPage: true
+              };
+            } else {
+              dividerBefore = {
+                pageId: page.id,
+                pageLabel: formatShortPageLabel(page, pagePos),
+                chapterEn: page.chapterEn || '',
+                metaEn: page.metaEn || '',
+                metaKo: page.metaKo || '',
+                isChapterBreak: !sameChapter,
+                isFirstPage: false
+              };
+            }
+          }
+
+          blocks.push({
+            key: `${page.id}:${pIdx}`,
+            primaryPageId: page.id,
+            combinedEn: rawEn,
+            combinedKo: rawKo,
+            segments: [{ page, paraIdx: pIdx, en: rawEn, ko: rawKo, start: 0, end: rawEn.length }],
+            joinMarkers: [],
+            dividerBefore
+          });
+        });
+      });
+
+      return { blocks, pages: sourcePages };
+    }
+
+    function getBlockPageAtOffset(block, offset) {
+      if (!block || !Array.isArray(block.segments) || block.segments.length === 0) return getActivePage();
+      const pos = Number(offset) || 0;
+      for (let i = block.segments.length - 1; i >= 0; i--) {
+        if (pos >= block.segments[i].start) return block.segments[i].page;
+      }
+      return block.segments[0].page;
+    }
+
+    function renderInlinePageMarkerHtml(marker) {
+      const label = escapeHtml(marker.pageLabel || 'Page');
+      return `<span class="inline-page-marker" data-page-anchor="${escapeHtml(marker.pageId)}" title="${label} 시작 위치" aria-label="${label} 시작">${label}</span>`;
+    }
+
+    function wrapWordTokensWithMarkers(enText, from, to, tokens, markers) {
+      const relevant = (markers || []).filter(m => m.offset > from && m.offset <= to);
+      if (relevant.length === 0) return wrapWordTokens(enText, from, to, tokens);
+      let out = '';
+      let cursor = from;
+      relevant.forEach((m) => {
+        if (m.offset > cursor) out += wrapWordTokens(enText, cursor, m.offset, tokens);
+        out += renderInlinePageMarkerHtml(m);
+        cursor = m.offset;
+      });
+      if (cursor < to) out += wrapWordTokens(enText, cursor, to, tokens);
+      return out;
+    }
+
+    function renderBlockEnglishHtml(block) {
+      const enText = block.combinedEn || '';
+      const markers = Array.isArray(block.joinMarkers) ? block.joinMarkers : [];
+      const seenPageIds = new Set();
+      const combinedHighlights = [];
+      (block.segments || []).forEach((seg) => {
+        if (!seg.page || seenPageIds.has(seg.page.id)) return;
+        seenPageIds.add(seg.page.id);
+        (seg.page.highlights || []).forEach((hl, hIdx) => {
+          combinedHighlights.push({ ...hl, _pageId: seg.page.id, _hlIdx: hIdx });
+        });
+      });
+      return highlightParagraphHtml(enText, combinedHighlights, { markers, defaultPageId: block.primaryPageId });
+    }
+
+    function highlightParagraphHtml(enText, highlights, options = {}) {
+      const markers = Array.isArray(options.markers) ? options.markers : [];
+      const defaultPageId = options.defaultPageId || '';
       const tokens = tokenizeWords(enText);
-      if (!Array.isArray(highlights) || highlights.length === 0) return wrapWordTokens(enText, 0, enText.length, tokens);
+      if (!Array.isArray(highlights) || highlights.length === 0) {
+        return wrapWordTokensWithMarkers(enText, 0, enText.length, tokens, markers);
+      }
 
       // Sort longer phrases before shorter words so phrases always take precedence
       const candidates = highlights
-        .map((hl, hIdx) => {
+        .map((hl, idx) => {
           const needle = cleanHighlightNeedle(hl && (hl.match || hl.word || ''));
-          return { hl, hIdx, needle, wordCount: needle ? needle.split(/\s+/).length : 0 };
+          return {
+            hl,
+            hIdx: typeof hl._hlIdx === 'number' ? hl._hlIdx : idx,
+            pageId: hl._pageId || defaultPageId,
+            needle,
+            wordCount: needle ? needle.split(/\s+/).length : 0
+          };
         })
         .filter(c => c.needle.length > 0)
         .sort((a, b) => (b.needle.length - a.needle.length) || (b.wordCount - a.wordCount) || (a.hIdx - b.hIdx));
 
       const ranges = [];
-      candidates.forEach(({ hl, hIdx, needle }) => {
+      candidates.forEach(({ hl, hIdx, pageId, needle }) => {
         const re = buildHighlightMatchRegex(needle);
         if (!re) return;
         const startsWord = isWordChar(needle[0]);
@@ -2738,7 +3006,7 @@
           if (endsWord && end < enText.length && isWordChar(enText[end])) continue;
           const overlaps = ranges.some(r => !(end <= r.start || pos >= r.end));
           if (!overlaps) {
-            ranges.push({ start: pos, end, hl, hIdx });
+            ranges.push({ start: pos, end, hl, hIdx, pageId });
           }
         }
       });
@@ -2747,7 +3015,7 @@
       let out = '';
       let cursor = 0;
       ranges.forEach((r) => {
-        if (r.start > cursor) out += wrapWordTokens(enText, cursor, r.start, tokens);
+        if (r.start > cursor) out += wrapWordTokensWithMarkers(enText, cursor, r.start, tokens, markers);
         const isSaved = Boolean(findSavedVocabEntry(r.hl.word));
         const cls = [
           'book-mark',
@@ -2755,10 +3023,26 @@
           r.hl.source === 'user' ? 'is-user-mark' : '',
           isSaved ? 'is-saved' : ''
         ].filter(Boolean).join(' ');
-        out += `<span class="${cls}" data-hl-idx="${r.hIdx}" role="button" tabindex="0">${escapeHtml(enText.slice(r.start, r.end))}</span>`;
+        const pageAttr = r.pageId ? ` data-hl-page-id="${escapeHtml(r.pageId)}"` : '';
+        const innerMarkers = markers.filter(mk => mk.offset > r.start && mk.offset < r.end);
+        if (innerMarkers.length === 0) {
+          out += `<span class="${cls}"${pageAttr} data-hl-idx="${r.hIdx}" role="button" tabindex="0">${escapeHtml(enText.slice(r.start, r.end))}</span>`;
+        } else {
+          let segCursor = r.start;
+          innerMarkers.forEach((mk) => {
+            if (mk.offset > segCursor) {
+              out += `<span class="${cls}"${pageAttr} data-hl-idx="${r.hIdx}" role="button" tabindex="0">${escapeHtml(enText.slice(segCursor, mk.offset))}</span>`;
+            }
+            out += renderInlinePageMarkerHtml(mk);
+            segCursor = mk.offset;
+          });
+          if (segCursor < r.end) {
+            out += `<span class="${cls}"${pageAttr} data-hl-idx="${r.hIdx}" role="button" tabindex="0">${escapeHtml(enText.slice(segCursor, r.end))}</span>`;
+          }
+        }
         cursor = r.end;
       });
-      if (cursor < enText.length) out += wrapWordTokens(enText, cursor, enText.length, tokens);
+      if (cursor < enText.length) out += wrapWordTokensWithMarkers(enText, cursor, enText.length, tokens, markers);
       return out;
     }
 
@@ -2918,18 +3202,85 @@
       }
     }
 
-    function navigateToPage(pageId, { animate = '', scrollTop = false } = {}) {
+    function syncActivePageIndicators(page) {
+      if (!page) return;
+      document.getElementById('bookTitlePill').textContent = page.bookTitle || '원서';
+      document.getElementById('bookPageBadge').textContent = page.pageLabel || 'Page';
+      document.getElementById('chapterHeadingEn').textContent = page.chapterEn || '';
+      document.getElementById('chapterMetaEn').textContent = page.metaEn || '';
+      document.getElementById('chapterMetaKo').textContent = page.metaKo || page.chapterKo || '';
+      const editBtn = document.getElementById('editCurrentPageBtn');
+      const delBtn = document.getElementById('deleteCurrentPageBtn');
+      const pLbl = page.pageLabel || '현재 페이지';
+      if (editBtn) editBtn.title = `현재 페이지(${pLbl}) 내용 수정`;
+      if (delBtn) delBtn.title = `현재 페이지(${pLbl}) 삭제`;
+      renderEbookNavBar(page);
+      updateBookVocabButtonBadge();
+    }
+
+    function scrollToPageAnchor(pageId, { smooth = true, pulse = true } = {}) {
+      if (!pageId) return false;
+      const area = document.getElementById('englishContentArea');
+      if (!area) return false;
+      const anchors = Array.from(area.querySelectorAll('[data-page-anchor]'));
+      const targetEl = anchors.find(el => el.dataset.pageAnchor === pageId);
+      if (!targetEl) return false;
+
+      const isFirst = anchors[0] === targetEl;
+      programmaticScrollUntil = Date.now() + (smooth ? 780 : 120);
+      if (isFirst) {
+        const articleEl = document.getElementById('bookReadingArticle');
+        const rect = articleEl ? articleEl.getBoundingClientRect() : targetEl.getBoundingClientRect();
+        const top = Math.max(0, window.scrollY + rect.top - 72);
+        window.scrollTo({ top, behavior: smooth ? 'smooth' : 'auto' });
+      } else {
+        const rect = targetEl.getBoundingClientRect();
+        const top = Math.max(0, window.scrollY + rect.top - 86);
+        window.scrollTo({ top, behavior: smooth ? 'smooth' : 'auto' });
+      }
+      if (pulse) {
+        targetEl.classList.remove('is-jump-flash');
+        void targetEl.offsetWidth;
+        targetEl.classList.add('is-jump-flash');
+        setTimeout(() => targetEl.classList.remove('is-jump-flash'), 900);
+      }
+      return true;
+    }
+
+    function navigateToPage(pageId, { animate = '', scrollTop = false, forceRender = false } = {}) {
       if (!pageId) return;
       const target = bookPages.find(p => p.id === pageId);
       if (!target) return;
+      const targetBookId = getPageBookId(target);
       const changed = activePageId !== target.id;
+      const sameContinuousBook = !forceRender
+        && prefs.readingMode === 'continuous'
+        && renderedReadingMode === 'continuous'
+        && renderedBookId === targetBookId;
+
       activePageId = target.id;
       rememberLastReadPage(target);
       closeWordPopover();
       hideSelectionActionBar();
       closeAiTipCard();
+
+      if (sameContinuousBook) {
+        syncActivePageIndicators(target);
+        if (bookVocabDrawerOpen) renderBookVocabDrawer();
+        scrollToPageAnchor(target.id, { smooth: true, pulse: true });
+        return;
+      }
+
       renderActivePage();
       if (bookVocabDrawerOpen) renderBookVocabDrawer();
+
+      if (prefs.readingMode === 'continuous') {
+        const ctx = getActiveBookContext(target);
+        if (ctx.index > 0) {
+          requestAnimationFrame(() => scrollToPageAnchor(target.id, { smooth: false, pulse: false }));
+          return;
+        }
+      }
 
       if (changed && (animate === 'next' || animate === 'prev')) {
         const articleEl = document.getElementById('bookReadingArticle');
@@ -2972,7 +3323,6 @@
 
     function renderActivePage() {
       const page = getActivePage();
-      ttsStopIfContentChanged(page);
       const emptyEl = document.getElementById('emptyReaderState');
       const articleEl = document.getElementById('bookReadingArticle');
       const indexSec = document.getElementById('expressionIndexSection');
@@ -2980,6 +3330,10 @@
       updateHeaderVocabCount();
 
       if (!page) {
+        renderedBlocks = [];
+        renderedBookId = '';
+        renderedReadingMode = prefs.readingMode;
+        ttsStopIfContentChanged();
         emptyEl.classList.remove('hidden');
         articleEl.classList.add('hidden');
         indexSec.classList.add('hidden');
@@ -2992,58 +3346,93 @@
       articleEl.classList.remove('hidden');
       indexSec.classList.remove('hidden');
 
-      document.getElementById('bookTitlePill').textContent = page.bookTitle || '원서';
-      document.getElementById('bookPageBadge').textContent = page.pageLabel || 'Page';
-      document.getElementById('chapterHeadingEn').textContent = page.chapterEn || '';
-      document.getElementById('chapterMetaEn').textContent = page.metaEn || '';
-      document.getElementById('chapterMetaKo').textContent = page.metaKo || page.chapterKo || '';
-      renderEbookNavBar(page);
+      const { blocks, pages: sourcePages } = buildRenderedBlocksForActiveBook(page);
+      renderedBlocks = blocks;
+      renderedBookId = getPageBookId(page);
+      renderedReadingMode = prefs.readingMode;
+      ttsStopIfContentChanged();
 
-      const highlights = Array.isArray(page.highlights) ? page.highlights : [];
-      document.getElementById('markedCountHint').textContent = `핵심 표현 ${highlights.length}개`;
-      document.getElementById('exprIndexCount').textContent = String(highlights.length);
+      syncActivePageIndicators(page);
+
+      const isMultiContinuous = prefs.readingMode === 'continuous' && sourcePages.length > 1;
+      const totalHighlights = sourcePages.reduce((acc, p) => acc + (Array.isArray(p.highlights) ? p.highlights.length : 0), 0);
+      document.getElementById('markedCountHint').textContent = isMultiContinuous
+        ? `연속 ${sourcePages.length}쪽 · 핵심 표현 ${totalHighlights}개`
+        : `핵심 표현 ${totalHighlights}개`;
+      document.getElementById('exprIndexCount').textContent = String(totalHighlights);
 
       const area = document.getElementById('englishContentArea');
-      area.innerHTML = (page.paragraphs || []).map((para, pIdx) => {
-        const koKey = `${page.id}:${pIdx}`;
-        const isStackHidden = prefs.viewMode === 'stack' && paragraphKoOpenMap[koKey] !== true;
-        const hasKo = Boolean(para.ko && para.ko.trim());
+      area.innerHTML = renderedBlocks.map((block, bIdx) => {
+        const isStackHidden = prefs.viewMode === 'stack' && paragraphKoOpenMap[block.key] !== true;
+        const hasKo = Boolean(block.combinedKo && block.combinedKo.trim());
+        let dividerHtml = '';
+        if (block.dividerBefore) {
+          const d = block.dividerBefore;
+          if (d.isChapterBreak) {
+            const label = d.chapterEn ? `${d.pageLabel} · ${d.chapterEn}` : d.pageLabel;
+            dividerHtml = `
+              <div class="ebook-page-divider is-chapter-break" data-page-anchor="${escapeHtml(d.pageId)}">
+                <span class="ebook-page-divider-pill">${escapeHtml(label)}</span>
+              </div>
+              ${(d.metaEn || d.metaKo) ? `
+                <div class="ebook-chapter-submeta">
+                  ${d.metaEn ? `<p class="font-serif text-[11px] tracking-[0.14em] uppercase text-inkSecondary">${escapeHtml(d.metaEn)}</p>` : ''}
+                  ${d.metaKo ? `<p class="font-ko text-[11.5px] text-inkMuted">${escapeHtml(d.metaKo)}</p>` : ''}
+                </div>` : ''}`;
+          } else if (!d.isFirstPage || isMultiContinuous) {
+            dividerHtml = `
+              <div class="ebook-page-divider" data-page-anchor="${escapeHtml(d.pageId)}">
+                <span class="ebook-page-divider-pill">${escapeHtml(d.pageLabel)}</span>
+              </div>`;
+          } else {
+            dividerHtml = `<div data-page-anchor="${escapeHtml(d.pageId)}" class="h-0"></div>`;
+          }
+        }
         return `
-          <div class="reader-para-row" data-para-idx="${pIdx}">
+          ${dividerHtml}
+          <div class="reader-para-row" data-para-idx="${bIdx}">
             <div class="reader-en-col space-y-2.5">
-              <p class="reader-en-text indent-5 sm:indent-7" data-en-para="${pIdx}">${highlightParagraphHtml(para.en || '', highlights)}</p>
+              <p class="reader-en-text indent-5 sm:indent-7" data-en-para="${bIdx}">${renderBlockEnglishHtml(block)}</p>
               <div class="flex items-center gap-2">
-                <button type="button" class="para-tts-btn" data-tts-para="${pIdx}" aria-label="${pIdx + 1}번째 문단 듣기" title="이 문단 듣기">🔊</button>
+                <button type="button" class="para-tts-btn" data-tts-para="${bIdx}" aria-label="${bIdx + 1}번째 문단 듣기" title="이 문단 듣기">🔊</button>
               ${hasKo ? `
                 <button
                   type="button"
-                  data-toggle-para-ko="${pIdx}"
+                  data-toggle-para-ko="${bIdx}"
                   class="para-ko-toggle-btn inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white/[0.04] hover:bg-white/[0.09] border border-white/[0.08] text-[11px] font-semibold text-inkSecondary hover:text-gold transition"
                 >
                   <span>${isStackHidden ? '🇰🇷 한국어 번역 보기 ▾' : '🇰🇷 번역 접기 ▴'}</span>
                 </button>` : ''}
               </div>
             </div>
-            <div class="reader-ko-col ${isStackHidden ? 'is-hidden-ko' : ''}" data-ko-para="${pIdx}">
-              ${hasKo ? `<p class="reader-ko-text">${escapeHtml(para.ko)}</p>` : '<p class="text-xs text-inkMuted italic">등록된 번역이 없습니다. 영어 문장을 드래그해 ✨ AI 팁으로 해석을 확인해 보세요.</p>'}
+            <div class="reader-ko-col ${isStackHidden ? 'is-hidden-ko' : ''}" data-ko-para="${bIdx}">
+              ${hasKo ? `<p class="reader-ko-text">${escapeHtml(block.combinedKo)}</p>` : '<p class="text-xs text-inkMuted italic">등록된 번역이 없습니다. 영어 문장을 드래그해 ✨ AI 팁으로 해석을 확인해 보세요.</p>'}
             </div>
           </div>`;
       }).join('');
 
       ttsSyncUI();
       syncActiveWordTokens();
-      renderExpressionIndex(page);
+      renderExpressionIndex(sourcePages);
     }
 
-    function renderExpressionIndex(page) {
+    function renderExpressionIndex(sourcePagesInput) {
       const grid = document.getElementById('expressionIndexGrid');
-      const list = Array.isArray(page.highlights) ? page.highlights : [];
-      if (list.length === 0) {
-        grid.innerHTML = `<div class="col-span-full text-center py-6 expr-hint">등록된 밑줄 표현이 없습니다. 본문에서 단어나 문장을 드래그해 ✨ AI 팁을 사용해 보세요.</div>`;
+      const pages = Array.isArray(sourcePagesInput) ? sourcePagesInput : (sourcePagesInput ? [sourcePagesInput] : []);
+      const showPageTag = pages.length > 1;
+      const entries = [];
+      pages.forEach((p, pPos) => {
+        const pLabel = formatShortPageLabel(p, pPos);
+        (Array.isArray(p.highlights) ? p.highlights : []).forEach((hl, idx) => {
+          entries.push({ page: p, pageLabel: pLabel, hl, idx });
+        });
+      });
+      if (entries.length === 0) {
+        grid.innerHTML = `<div class="col-span-full text-center py-6 expr-hint">등록된 밑줄 표현이 없습니다. 본문에서 단어나 문장을 드래그해 🖍️ 표시 또는 ✨ AI 팁을 사용해 보세요.</div>`;
         return;
       }
-      grid.innerHTML = list.map((hl, idx) => {
-        const saved = findSavedVocabEntry(hl.word);
+      grid.innerHTML = entries.map(({ page, pageLabel, hl, idx }) => {
+        const saved = findSavedVocabEntry(hl.word, page);
         const diff = saved ? normalizeDifficulty(saved.difficulty) : '';
         const diffPill = diff
           ? `<span class="expr-tag is-diff ${diff === 'advanced' ? 'bg-roseStudio/15 text-roseStudio' : diff === 'intermediate' ? 'bg-skyStudio/15 text-skyStudio' : 'bg-emeraldStudio/15 text-emeraldStudio'}">${DIFF_LABELS[diff]}</span>`
@@ -3052,11 +3441,13 @@
           <button
             type="button"
             data-index-hl="${idx}"
+            data-index-hl-page-id="${escapeHtml(page.id)}"
             class="expr-card"
           >
             <span class="expr-head">
               <span class="expr-word font-en ${hl.kind === 'bracket' ? 'is-bracket' : (hl.source === 'user' ? 'is-user-mark' : '')}">${escapeHtml(hl.word)}</span>
               <span class="expr-tags">
+                ${showPageTag ? `<span class="expr-tag is-diff bg-white/[0.06] text-inkSecondary font-mono">${escapeHtml(pageLabel)}</span>` : ''}
                 ${hl.source === 'user' ? '<span class="expr-tag is-diff bg-emeraldStudio/15 text-emeraldStudio">직접 추가</span>' : ''}
                 ${diffPill}
                 ${saved ? '<span class="expr-tag text-emeraldStudio">✓ 저장됨</span>' : ''}
@@ -3137,12 +3528,20 @@
       });
     }
 
+    function getPageByIdOrActive(pageId) {
+      if (pageId) {
+        const found = bookPages.find(p => p.id === pageId);
+        if (found) return found;
+      }
+      return getActivePage();
+    }
+
     function renderPopoverSaveButton() {
       const btn = document.getElementById('popSaveVocabBtn');
       const removeBtn = document.getElementById('popRemoveHlBtn');
       if (!btn || !currentPopoverItem) return;
-      const page = getActivePage();
-      const existingVocab = findSavedVocabEntry(currentPopoverItem.word);
+      const page = getPageByIdOrActive(currentPopoverItem.targetPageId);
+      const existingVocab = findSavedVocabEntry(currentPopoverItem.word, page);
       const hasHighlight = currentPopoverItem.hlIdx >= 0
         || (page && findPageHighlightIndex(page, currentPopoverItem.match || currentPopoverItem.word) >= 0);
 
@@ -3162,17 +3561,18 @@
       }
     }
 
-    function openWordPopover(hl, anchorRect, contextEn = '', hlIdx = -1) {
+    function openWordPopover(hl, anchorRect, contextEn = '', hlIdx = -1, targetPageId = '') {
       const popup = document.getElementById('selectionPopup');
       if (!popup || !hl) return;
       hideSelectionActionBar();
       resetWordLookupUI(hl.word);
 
-      const page = getActivePage();
+      const page = getPageByIdOrActive(targetPageId);
+      const resolvedPageId = page ? page.id : '';
       const resolvedHlIdx = (typeof hlIdx === 'number' && hlIdx >= 0)
         ? hlIdx
         : (hl.match ? findPageHighlightIndex(page, hl.match) : -1);
-      const existing = findSavedVocabEntry(hl.word);
+      const existing = findSavedVocabEntry(hl.word, page);
       currentPopoverItem = {
         word: hl.word,
         match: hl.match || hl.word,
@@ -3181,6 +3581,7 @@
         kind: hl.kind || (String(hl.word || '').includes(' ') ? 'phrase' : 'word'),
         source: hl.source || '',
         hlIdx: resolvedHlIdx,
+        targetPageId: resolvedPageId,
         contextEn: contextEn || '',
         anchorRect: anchorRect || null,
         difficulty: existing ? normalizeDifficulty(existing.difficulty) : ''
@@ -3268,7 +3669,7 @@
         showToast('뜻을 입력한 뒤 저장해 주세요.');
         return;
       }
-      const page = getActivePage();
+      const page = getPageByIdOrActive(currentPopoverItem.targetPageId);
       const curBookTitle = (page && page.bookTitle) ? page.bookTitle : '내 원서';
       const curBookId = page ? getPageBookId(page) : deriveBookId(curBookTitle);
       const curPageId = page ? page.id : '';
@@ -3472,8 +3873,8 @@
       const cached = loadWordDictCache()[key];
       const extras = cached ? { phonetic: cached.phonetic, lemma: cached.lemma, example: cached.example } : {};
 
-      // 1) This page's curated expressions, then the user's own vocab (this book first)
-      const page = getActivePage();
+      // 1) This page's (or active book's) curated expressions, then the user's own vocab (this book first)
+      const page = getPageByIdOrActive(currentPopoverItem && currentPopoverItem.targetPageId);
       const hl = ((page && page.highlights) || []).find(h => h.meaning && h.word.toLowerCase() === target);
       if (hl) return { ...extras, meaning: hl.meaning, note: hl.note || '', source: 'context' };
       const inThisBook = findSavedVocabEntry(clean, page);
@@ -3546,7 +3947,9 @@
 
     function syncActiveWordTokens() {
       document.querySelectorAll('.word-token.is-active').forEach(el => el.classList.remove('is-active'));
-      if (!wordPick || wordPick.pageId !== activePageId) return;
+      if (!wordPick) return;
+      if (prefs.readingMode === 'paged' && wordPick.pageId !== activePageId) return;
+      if (prefs.readingMode === 'continuous' && wordPick.bookId && wordPick.bookId !== renderedBookId) return;
       document.querySelectorAll(`[data-en-para="${wordPick.paraIdx}"] .word-token`).forEach((el) => {
         const idx = Number(el.dataset.wordIdx);
         el.classList.toggle('is-active', idx >= wordPick.from && idx <= wordPick.to);
@@ -3554,8 +3957,8 @@
     }
 
     function getParagraphText(paraIdx) {
-      const page = getActivePage();
-      return (page && page.paragraphs[paraIdx] && page.paragraphs[paraIdx].en) || '';
+      const block = renderedBlocks[paraIdx];
+      return (block && block.combinedEn) || '';
     }
 
     function getSentenceBounds(text, pos) {
@@ -3575,10 +3978,14 @@
       const text = getParagraphText(paraIdx);
       const tokens = tokenizeWords(text);
       if (!tokens[wordIdx]) return;
+      const block = renderedBlocks[paraIdx];
+      const ownerPage = getBlockPageAtOffset(block, tokens[wordIdx].start);
       const sentence = getSentenceBounds(text, tokens[wordIdx].start);
       const inSentence = tokens.map((t, i) => (t.start >= sentence.start && t.end <= sentence.end ? i : -1)).filter(i => i >= 0);
       openWordPick({
-        pageId: activePageId, paraIdx, from: wordIdx, to: wordIdx, origin: wordIdx,
+        pageId: ownerPage ? ownerPage.id : activePageId,
+        bookId: renderedBookId,
+        paraIdx, from: wordIdx, to: wordIdx, origin: wordIdx,
         minIdx: inSentence[0], maxIdx: inSentence[inSentence.length - 1], anchorRect
       });
     }
@@ -3587,6 +3994,8 @@
       const text = getParagraphText(pick.paraIdx);
       const tokens = tokenizeWords(text);
       if (!tokens[pick.to]) return;
+      const block = renderedBlocks[pick.paraIdx];
+      const ownerPage = getBlockPageAtOffset(block, tokens[pick.from].start);
       const phraseOf = (from, to) => text.slice(tokens[from].start, tokens[to].end).replace(/[‘’]/g, "'").replace(/[“”]/g, '"').replace(/\s+/g, ' ');
       const word = phraseOf(pick.from, pick.to);
       const bounds = getSentenceBounds(text, tokens[pick.from].start);
@@ -3597,7 +4006,13 @@
         activeMarkEl.classList.remove('is-active');
         activeMarkEl = null;
       }
-      openWordPopover({ word, match: word, meaning: '', note: '', kind: word.includes(' ') ? 'phrase' : 'word' }, pick.anchorRect, text.slice(bounds.start, bounds.end).trim());
+      openWordPopover(
+        { word, match: word, meaning: '', note: '', kind: word.includes(' ') ? 'phrase' : 'word' },
+        pick.anchorRect,
+        text.slice(bounds.start, bounds.end).trim(),
+        -1,
+        ownerPage ? ownerPage.id : pick.pageId
+      );
       const seq = wordLookupSeq;
       wordPick = pick;
       syncActiveWordTokens();
@@ -3661,12 +4076,12 @@
       hideSelectionActionBar();
       try { window.getSelection().removeAllRanges(); } catch (e) {}
 
-      const page = getActivePage();
+      const page = getPageByIdOrActive(ctx && ctx.targetPageId);
       const existingIdx = findPageHighlightIndex(page, cleaned);
       const anchorRect = (ctx && ctx.rect) || null;
       const contextEn = (ctx && ctx.currentPara) || '';
       if (existingIdx >= 0) {
-        openWordPopover(page.highlights[existingIdx], anchorRect, contextEn, existingIdx);
+        openWordPopover(page.highlights[existingIdx], anchorRect, contextEn, existingIdx, page.id);
         return;
       }
 
@@ -3675,7 +4090,7 @@
         activeMarkEl = null;
       }
       const kind = cleaned.includes(' ') ? 'phrase' : 'word';
-      openWordPopover({ word: cleaned, match: cleaned, meaning: '', note: '', kind }, anchorRect, contextEn, -1);
+      openWordPopover({ word: cleaned, match: cleaned, meaning: '', note: '', kind }, anchorRect, contextEn, -1, page ? page.id : '');
       currentPopoverItem.isManualSelection = true;
       currentPopoverItem.anchorRect = anchorRect;
       const seq = wordLookupSeq;
@@ -3823,7 +4238,7 @@
         if (editing) {
           renderWordTexts();
           // Immediately sync edits on an existing highlight to Firebase & page DOM
-          const page = getActivePage();
+          const page = getPageByIdOrActive(currentPopoverItem.targetPageId);
           if (page && currentPopoverItem.hlIdx >= 0 && page.highlights[currentPopoverItem.hlIdx]) {
             upsertPageHighlight(page, {
               match: currentPopoverItem.match || currentPopoverItem.word,
@@ -3852,7 +4267,7 @@
       });
       document.getElementById('popRemoveHlBtn').addEventListener('click', () => {
         if (!currentPopoverItem || currentPopoverItem.hlIdx < 0) return;
-        const page = getActivePage();
+        const page = getPageByIdOrActive(currentPopoverItem.targetPageId);
         if (!page) return;
         const label = currentPopoverItem.word || currentPopoverItem.match;
         if (!confirm(`'${label}' 본문 하이라이트를 삭제할까요?\n(단어장에 저장한 기록은 유지됩니다.)`)) return;
@@ -4080,17 +4495,16 @@
     function extractSelectionContext() {
       const sel = window.getSelection();
       if (!sel || sel.isCollapsed || sel.rangeCount === 0) return null;
-      const text = String(sel.toString() || '').replace(/\s+/g, ' ').trim();
-      if (text.length < 2) return null;
       const area = document.getElementById('englishContentArea');
       const range = sel.getRangeAt(0);
       const common = range.commonAncestorContainer;
       const hostEl = common.nodeType === Node.ELEMENT_NODE ? common : common.parentElement;
       if (!area || !hostEl || !area.contains(hostEl)) return null;
 
+      const text = extractEnglishSelectionText() || String(sel.toString() || '').replace(/\s+/g, ' ').trim();
+      if (text.length < 2) return null;
+
       const enPara = hostEl.closest('[data-en-para]');
-      const page = getActivePage();
-      const paras = (page && page.paragraphs) || [];
       let paraIdx = enPara ? Number(enPara.dataset.enPara) : -1;
       if (paraIdx < 0) {
         const anyEn = Array.from(area.querySelectorAll('[data-en-para]')).find(p => sel.containsNode(p, true));
@@ -4098,13 +4512,30 @@
         paraIdx = Number(anyEn.dataset.enPara);
       }
 
-      const fullPara = (paras[paraIdx] && paras[paraIdx].en) || '';
-      const prevPara = paraIdx > 0 ? (paras[paraIdx - 1].en || '') : '';
-      const nextPara = paraIdx + 1 < paras.length ? (paras[paraIdx + 1].en || '') : '';
+      const block = renderedBlocks[paraIdx];
+      const fullPara = (block && block.combinedEn) || '';
+      const prevPara = paraIdx > 0 ? ((renderedBlocks[paraIdx - 1] && renderedBlocks[paraIdx - 1].combinedEn) || '') : '';
+      const nextPara = paraIdx + 1 < renderedBlocks.length ? ((renderedBlocks[paraIdx + 1] && renderedBlocks[paraIdx + 1].combinedEn) || '') : '';
       const rect = range.getBoundingClientRect();
       if (!rect || (rect.width === 0 && rect.height === 0)) return null;
 
-      return { text, paraIdx, before: prevPara || fullPara, currentPara: fullPara, after: nextPara, rect };
+      // Resolve which underlying page owns the start of the dragged selection
+      let targetPageId = (block && block.primaryPageId) || activePageId;
+      if (block && block.segments && block.segments.length > 1) {
+        const enEl = area.querySelector(`[data-en-para="${paraIdx}"]`);
+        if (enEl) {
+          try {
+            const prefixRange = document.createRange();
+            prefixRange.selectNodeContents(enEl);
+            prefixRange.setEnd(range.startContainer, range.startOffset);
+            const prefixLen = extractRangeEnglishText(prefixRange).length;
+            const ownerPage = getBlockPageAtOffset(block, prefixLen);
+            if (ownerPage) targetPageId = ownerPage.id;
+          } catch (e) {}
+        }
+      }
+
+      return { text, paraIdx, targetPageId, before: prevPara || fullPara, currentPara: fullPara, after: nextPara, rect };
     }
 
     let selDebounceTimer = null;
@@ -4339,7 +4770,13 @@
         btn.addEventListener('click', () => {
           const ex = d.expressions[Number(btn.dataset.saveAiExpr)];
           if (!ex) return;
-          openWordPopover({ word: ex.phrase, meaning: ex.meaning, note: d.gist || '', kind: 'phrase' }, btn.getBoundingClientRect(), ctx.text);
+          openWordPopover(
+            { word: ex.phrase, match: ex.phrase, meaning: ex.meaning, note: d.gist || '', kind: 'phrase' },
+            btn.getBoundingClientRect(),
+            ctx.text,
+            -1,
+            ctx.targetPageId || ''
+          );
         });
       });
     }
@@ -4845,7 +5282,8 @@
       document.getElementById('deleteCurrentPageBtn').addEventListener('click', async () => {
         const page = getActivePage();
         if (!page) return;
-        if (!confirm(`'${page.bookTitle} · ${page.chapterEn}' 페이지를 삭제할까요?`)) return;
+        const pageTag = page.pageLabel ? ` (${page.pageLabel})` : '';
+        if (!confirm(`'${page.bookTitle} · ${page.chapterEn}${pageTag}' 페이지를 삭제할까요?`)) return;
         const prevCtx = getActiveBookContext(page);
         bookPages = bookPages.filter(p => p.id !== page.id);
         let nextActiveId = '';
@@ -5008,6 +5446,21 @@
           renderActivePage();
         });
       });
+      document.getElementById('toggleReadingModeBtn').addEventListener('click', () => {
+        prefs.readingMode = prefs.readingMode === 'continuous' ? 'paged' : 'continuous';
+        savePrefs();
+        applyReaderPrefsUI();
+        closeWordPopover();
+        hideSelectionActionBar();
+        renderActivePage();
+        if (prefs.readingMode === 'continuous') {
+          const cur = getActivePage();
+          if (cur) requestAnimationFrame(() => scrollToPageAnchor(cur.id, { smooth: false, pulse: true }));
+          showToast('📖 챕터 연속 읽기 모드로 전환했어요.');
+        } else {
+          showToast('📄 페이지별 보기 모드로 전환했어요.');
+        }
+      });
       document.getElementById('toggleHighlightsBtn').addEventListener('click', () => {
         prefs.showHighlights = !prefs.showHighlights;
         savePrefs();
@@ -5029,10 +5482,10 @@
       area.addEventListener('click', (e) => {
         const toggleBtn = e.target.closest('[data-toggle-para-ko]');
         if (toggleBtn) {
-          const pIdx = Number(toggleBtn.dataset.toggleParaKo);
-          const page = getActivePage();
-          const key = `${page.id}:${pIdx}`;
-          paragraphKoOpenMap[key] = !(paragraphKoOpenMap[key] === true);
+          const bIdx = Number(toggleBtn.dataset.toggleParaKo);
+          const block = renderedBlocks[bIdx];
+          if (!block) return;
+          paragraphKoOpenMap[block.key] = !(paragraphKoOpenMap[block.key] === true);
           renderActivePage();
           return;
         }
@@ -5040,26 +5493,30 @@
         if (sel && !sel.isCollapsed && String(sel.toString() || '').trim().length >= 2) return;
         const mark = e.target.closest('.book-mark[data-hl-idx]');
         if (!mark) return;
-        const page = getActivePage();
+        const hlPage = getPageByIdOrActive(mark.dataset.hlPageId);
         const hlIdx = Number(mark.dataset.hlIdx);
-        const hl = page && page.highlights && page.highlights[hlIdx];
+        const hl = hlPage && hlPage.highlights && hlPage.highlights[hlIdx];
         if (!hl) return;
         if (activeMarkEl) activeMarkEl.classList.remove('is-active');
         activeMarkEl = mark;
         activeMarkEl.classList.add('is-active');
         const paraEl = mark.closest('[data-en-para]');
-        const paraText = paraEl ? (page.paragraphs[Number(paraEl.dataset.enPara)]?.en || '') : '';
-        openWordPopover(hl, mark.getBoundingClientRect(), paraText, hlIdx);
+        const bIdx = paraEl ? Number(paraEl.dataset.enPara) : -1;
+        const paraText = (bIdx >= 0 && renderedBlocks[bIdx]) ? renderedBlocks[bIdx].combinedEn : '';
+        openWordPopover(hl, mark.getBoundingClientRect(), paraText, hlIdx, hlPage.id);
       });
 
       document.getElementById('expressionIndexGrid').addEventListener('click', (e) => {
         const card = e.target.closest('[data-index-hl]');
         if (!card) return;
         const idx = Number(card.dataset.indexHl);
-        const page = getActivePage();
-        const hl = page && page.highlights && page.highlights[idx];
+        const hlPage = getPageByIdOrActive(card.dataset.indexHlPageId);
+        const hl = hlPage && hlPage.highlights && hlPage.highlights[idx];
         if (!hl) return;
-        const markInText = area.querySelector(`.book-mark[data-hl-idx="${idx}"]`);
+        const markSelector = hlPage
+          ? `.book-mark[data-hl-page-id="${hlPage.id}"][data-hl-idx="${idx}"], .book-mark[data-hl-idx="${idx}"]`
+          : `.book-mark[data-hl-idx="${idx}"]`;
+        const markInText = area.querySelector(markSelector);
         if (activeMarkEl) activeMarkEl.classList.remove('is-active');
         if (markInText) {
           activeMarkEl = markInText;
@@ -5067,8 +5524,9 @@
           markInText.scrollIntoView({ behavior: 'smooth', block: 'center' });
         }
         const paraEl = markInText ? markInText.closest('[data-en-para]') : null;
-        const paraText = paraEl ? (page.paragraphs[Number(paraEl.dataset.enPara)]?.en || '') : '';
-        openWordPopover(hl, card.getBoundingClientRect(), paraText, idx);
+        const bIdx = paraEl ? Number(paraEl.dataset.enPara) : -1;
+        const paraText = (bIdx >= 0 && renderedBlocks[bIdx]) ? renderedBlocks[bIdx].combinedEn : '';
+        openWordPopover(hl, card.getBoundingClientRect(), paraText, idx, hlPage ? hlPage.id : '');
       });
 
       // Popover controls
@@ -5435,6 +5893,46 @@
         article.addEventListener('touchcancel', () => finishTouchSwipe(true), { passive: true });
       }
 
+      // Live scroll-spy for Continuous Chapter Reading mode
+      let scrollSpyRaf = 0;
+      const runScrollSpy = () => {
+        scrollSpyRaf = 0;
+        if (prefs.readingMode !== 'continuous' || sliderScrubbing) return;
+        if (Date.now() < programmaticScrollUntil) return;
+        const area = document.getElementById('englishContentArea');
+        if (!area) return;
+        const anchors = Array.from(area.querySelectorAll('[data-page-anchor]'));
+        if (anchors.length <= 1) return;
+
+        const thresholdY = 150;
+        let currentPageId = anchors[0].dataset.pageAnchor || '';
+        for (let i = 0; i < anchors.length; i++) {
+          const top = anchors[i].getBoundingClientRect().top;
+          if (top <= thresholdY) {
+            currentPageId = anchors[i].dataset.pageAnchor || currentPageId;
+          } else {
+            break;
+          }
+        }
+        // If scrolled all the way to the bottom, reflect the last page
+        if (window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 24) {
+          currentPageId = anchors[anchors.length - 1].dataset.pageAnchor || currentPageId;
+        }
+        if (currentPageId && currentPageId !== activePageId) {
+          const visiblePage = bookPages.find(p => p.id === currentPageId);
+          if (visiblePage) {
+            activePageId = visiblePage.id;
+            rememberLastReadPage(visiblePage);
+            syncActivePageIndicators(visiblePage);
+            if (bookVocabDrawerOpen && bookVocabScope === 'page') renderBookVocabDrawer();
+          }
+        }
+      };
+      window.addEventListener('scroll', () => {
+        if (prefs.readingMode !== 'continuous' || scrollSpyRaf) return;
+        scrollSpyRaf = requestAnimationFrame(runScrollSpy);
+      }, { passive: true });
+
       // PC keyboard ArrowLeft / ArrowRight navigation (ignored when typing or inside controls/modals)
       document.addEventListener('keydown', (e) => {
         if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
@@ -5458,6 +5956,13 @@
       initTts();
       initEbookNavigation();
       initFirebase();
+      if (prefs.readingMode === 'continuous') {
+        const initialPage = getActivePage();
+        const initialCtx = getActiveBookContext(initialPage);
+        if (initialPage && initialCtx.index > 0) {
+          requestAnimationFrame(() => scrollToPageAnchor(initialPage.id, { smooth: false, pulse: false }));
+        }
+      }
 
       if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
         navigator.serviceWorker.register(`./sw.js?v=${APP_VERSION}`, { updateViaCache: 'none' }).catch(() => {});
