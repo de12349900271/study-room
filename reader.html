@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ko" class="dark">
 <head>
-  <link rel="manifest" href="./manifest.json?v=2026.12.23.63" />
+  <link rel="manifest" href="./manifest.json?v=2026.12.23.64" />
   <meta name="theme-color" content="#0B0D11" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black" />
@@ -590,6 +590,178 @@
       color: #FDA4AF;
       font-weight: 700;
     }
+
+    /* E-book Page Turn, Swipe Feedback & Bottom Scrubber Bar */
+    #bookReadingArticle {
+      touch-action: pan-y pinch-zoom;
+    }
+    @keyframes pageTurnNext {
+      from { opacity: 0.45; transform: translateX(18px); }
+      to { opacity: 1; transform: translateX(0); }
+    }
+    @keyframes pageTurnPrev {
+      from { opacity: 0.45; transform: translateX(-18px); }
+      to { opacity: 1; transform: translateX(0); }
+    }
+    #bookReadingArticle.page-turn-next {
+      animation: pageTurnNext 0.19s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    #bookReadingArticle.page-turn-prev {
+      animation: pageTurnPrev 0.19s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    #ebookSwipeHint {
+      position: fixed;
+      top: 50%;
+      z-index: 60;
+      pointer-events: none;
+      opacity: 0;
+      transform: translateY(-50%) scale(0.92);
+      transition: opacity 0.14s ease, transform 0.14s ease;
+      padding: 8px 14px;
+      border-radius: 999px;
+      background: rgba(22, 27, 38, 0.94);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      box-shadow: 0 12px 28px rgba(0, 0, 0, 0.65);
+      color: #E2E8F0;
+      font-size: 12px;
+      font-weight: 700;
+      white-space: nowrap;
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+    }
+    #ebookSwipeHint.is-left { left: 14px; right: auto; }
+    #ebookSwipeHint.is-right { right: 14px; left: auto; }
+    #ebookSwipeHint.is-visible {
+      opacity: 1;
+      transform: translateY(-50%) scale(1);
+    }
+    #ebookSwipeHint.is-ready {
+      border-color: rgba(245, 196, 81, 0.55);
+      color: #F8D97B;
+    }
+    #ebookNavBar {
+      position: fixed;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      z-index: 35;
+      display: none;
+      background: rgba(11, 13, 17, 0.93);
+      backdrop-filter: blur(18px) saturate(140%);
+      -webkit-backdrop-filter: blur(18px) saturate(140%);
+      border-top: 1px solid rgba(255, 255, 255, 0.085);
+      box-shadow: 0 -10px 30px rgba(0, 0, 0, 0.45);
+      padding-bottom: max(8px, env(safe-area-inset-bottom, 0px));
+    }
+    body.ebook-nav-visible #ebookNavBar {
+      display: block;
+    }
+    body.ebook-nav-visible {
+      padding-bottom: max(144px, calc(130px + env(safe-area-inset-bottom, 0px)));
+    }
+    body.ebook-nav-visible #ttsMiniBar {
+      bottom: max(88px, calc(80px + env(safe-area-inset-bottom, 0px)));
+    }
+    body.ebook-nav-visible #selectionActionBar.is-mobile-dock {
+      bottom: max(90px, calc(82px + env(safe-area-inset-bottom, 0px))) !important;
+    }
+    body.ebook-nav-visible.tts-active #selectionActionBar.is-mobile-dock {
+      bottom: max(156px, calc(148px + env(safe-area-inset-bottom, 0px))) !important;
+    }
+    body.ebook-nav-visible #toastRoot {
+      bottom: calc(92px + env(safe-area-inset-bottom, 0px));
+    }
+    body.ebook-nav-visible.tts-active #toastRoot {
+      bottom: calc(160px + env(safe-area-inset-bottom, 0px));
+    }
+    .ebook-slider-wrap {
+      position: relative;
+      display: flex;
+      align-items: center;
+      height: 26px;
+    }
+    #ebookPageSlider {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 26px;
+      margin: 0;
+      background: transparent;
+      cursor: pointer;
+      touch-action: none;
+    }
+    #ebookPageSlider:disabled {
+      cursor: default;
+      opacity: 0.42;
+    }
+    #ebookPageSlider::-webkit-slider-runnable-track {
+      height: 5px;
+      border-radius: 999px;
+      background: linear-gradient(
+        to right,
+        #F5C451 0%,
+        #F5C451 var(--slider-pct, 0%),
+        rgba(255, 255, 255, 0.14) var(--slider-pct, 0%),
+        rgba(255, 255, 255, 0.14) 100%
+      );
+    }
+    #ebookPageSlider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 18px;
+      height: 18px;
+      margin-top: -6.5px;
+      border-radius: 50%;
+      background: #F5C451;
+      border: 2.5px solid #12151C;
+      box-shadow: 0 2px 10px rgba(0, 0, 0, 0.65), 0 0 0 1px rgba(245, 196, 81, 0.4);
+      transition: transform 0.12s ease, box-shadow 0.12s ease;
+    }
+    #ebookPageSlider:not(:disabled):active::-webkit-slider-thumb,
+    #ebookPageSlider:not(:disabled):focus-visible::-webkit-slider-thumb {
+      transform: scale(1.18);
+      box-shadow: 0 0 0 5px rgba(245, 196, 81, 0.2), 0 2px 10px rgba(0, 0, 0, 0.7);
+    }
+    #ebookPageSlider::-moz-range-track {
+      height: 5px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.14);
+    }
+    #ebookPageSlider::-moz-range-progress {
+      height: 5px;
+      border-radius: 999px;
+      background: #F5C451;
+    }
+    #ebookPageSlider::-moz-range-thumb {
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: #F5C451;
+      border: 2.5px solid #12151C;
+      box-shadow: 0 2px 10px rgba(0, 0, 0, 0.65);
+    }
+    #ebookSliderPreview {
+      position: absolute;
+      bottom: calc(100% + 12px);
+      left: 50%;
+      transform: translateX(-50%) translateY(4px);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.12s ease, transform 0.12s ease;
+      padding: 6px 12px;
+      border-radius: 12px;
+      background: #1B202C;
+      border: 1px solid rgba(245, 196, 81, 0.48);
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.75);
+      text-align: center;
+      white-space: nowrap;
+      max-width: min(260px, calc(100vw - 24px));
+      z-index: 40;
+    }
+    #ebookSliderPreview.is-visible {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
   </style>
 </head>
 <body class="font-sans text-inkPrimary layout-side">
@@ -658,8 +830,8 @@
       <div class="w-full lg:w-auto lg:flex-1 flex flex-wrap items-center gap-2 min-w-0">
         <select
           id="pageSelector"
-          aria-label="원서 페이지 선택"
-          class="w-full sm:w-auto sm:min-w-[200px] sm:max-w-[340px] min-w-0 px-3 py-1.5 sm:py-2 rounded-xl bg-[#0B0D11] border border-white/[0.1] text-xs sm:text-[13px] font-semibold text-inkPrimary focus:outline-none focus:ring-2 focus:ring-gold/30"
+          aria-label="원서 책 선택"
+          class="w-full sm:w-auto sm:min-w-[220px] sm:max-w-[380px] min-w-0 px-3 py-1.5 sm:py-2 rounded-xl bg-[#0B0D11] border border-white/[0.1] text-xs sm:text-[13px] font-semibold text-inkPrimary focus:outline-none focus:ring-2 focus:ring-gold/30"
         ></select>
         <div class="flex flex-wrap items-center gap-1.5 sm:gap-2">
           <button
@@ -761,6 +933,7 @@
         <div class="inline-flex flex-wrap items-center justify-center gap-2">
           <span id="bookTitlePill" class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-gold/14 text-[#F8D97B] border border-gold/30"></span>
           <span id="bookPageBadge" class="px-2.5 py-0.5 rounded-full text-[11px] font-mono font-semibold bg-white/[0.05] text-inkSecondary border border-white/[0.08]"></span>
+          <span id="bookPositionBadge" class="hidden px-2.5 py-0.5 rounded-full text-[11px] font-mono font-semibold bg-skyStudio/12 text-skyStudio border border-skyStudio/25"></span>
         </div>
         <h2 id="chapterHeadingEn" class="font-serif text-2xl sm:text-3xl font-bold tracking-tight text-inkPrimary pt-1"></h2>
         <p id="chapterMetaEn" class="font-serif text-xs sm:text-sm tracking-[0.14em] uppercase text-inkSecondary"></p>
@@ -792,6 +965,27 @@
 
       <!-- Paragraph Rows (English + Korean) -->
       <div id="englishContentArea" class="space-y-6 sm:space-y-7"></div>
+
+      <!-- Inline Article Prev/Next Page Footer (shown when current book has 2+ pages) -->
+      <div id="articlePageFooter" class="hidden pt-4 border-t border-white/[0.08] flex items-center justify-between gap-2">
+        <button
+          id="articlePrevPageBtn"
+          type="button"
+          class="min-h-[40px] max-w-[46%] px-3 py-2 rounded-xl bg-white/[0.05] hover:bg-white/[0.11] border border-white/[0.1] text-xs font-bold text-inkPrimary disabled:opacity-35 disabled:pointer-events-none active:scale-95 transition flex items-center gap-1.5 min-w-0"
+        >
+          <span aria-hidden="true">‹</span>
+          <span id="articlePrevPageLabel" class="truncate">이전 페이지</span>
+        </button>
+        <span id="articlePageFooterCenter" class="hidden sm:inline font-mono text-[11px] text-inkMuted tabular-nums shrink-0"></span>
+        <button
+          id="articleNextPageBtn"
+          type="button"
+          class="min-h-[40px] max-w-[46%] px-3 py-2 rounded-xl bg-white/[0.05] hover:bg-white/[0.11] border border-white/[0.1] text-xs font-bold text-inkPrimary disabled:opacity-35 disabled:pointer-events-none active:scale-95 transition flex items-center gap-1.5 min-w-0"
+        >
+          <span id="articleNextPageLabel" class="truncate">다음 페이지</span>
+          <span aria-hidden="true">›</span>
+        </button>
+      </div>
     </article>
 
     <!-- Marked Key Expressions Index -->
@@ -807,6 +1001,56 @@
     </section>
 
   </main>
+
+  <!-- Touch Swipe Edge Hint Pill -->
+  <div id="ebookSwipeHint" aria-hidden="true"></div>
+
+  <!-- E-book Bottom Page Navigation & Jump Slider -->
+  <nav id="ebookNavBar" aria-label="전자책 페이지 이동">
+    <div class="max-w-[1320px] mx-auto px-3 sm:px-5 lg:px-7 pt-2 pb-1 flex items-center gap-2 sm:gap-3">
+      <button
+        id="ebookPrevBtn"
+        type="button"
+        aria-label="이전 페이지"
+        class="shrink-0 h-10 px-2.5 sm:px-3.5 rounded-xl bg-[#161B26] hover:bg-[#1F2636] border border-white/[0.11] text-xs font-bold text-inkPrimary disabled:opacity-35 disabled:pointer-events-none active:scale-95 transition flex items-center gap-1 whitespace-nowrap"
+      >
+        <span class="text-sm leading-none" aria-hidden="true">‹</span>
+        <span class="hidden sm:inline">이전</span>
+      </button>
+
+      <div class="flex-1 min-w-0">
+        <div class="flex items-center justify-between gap-2 text-[11px] leading-tight mb-0.5 px-0.5">
+          <span id="ebookNavPageInfo" class="font-semibold text-inkPrimary truncate"></span>
+          <span id="ebookNavRangeInfo" class="font-mono text-[10.5px] text-inkSecondary tabular-nums shrink-0"></span>
+        </div>
+        <div class="ebook-slider-wrap">
+          <div id="ebookSliderPreview" role="status" aria-live="polite">
+            <div id="ebookSliderPreviewMain" class="font-mono text-xs font-extrabold text-[#F8D97B]"></div>
+            <div id="ebookSliderPreviewSub" class="text-[10.5px] text-inkSecondary truncate mt-0.5"></div>
+          </div>
+          <input
+            id="ebookPageSlider"
+            type="range"
+            min="0"
+            max="0"
+            step="1"
+            value="0"
+            aria-label="원서 페이지 점프 슬라이더"
+          />
+        </div>
+      </div>
+
+      <button
+        id="ebookNextBtn"
+        type="button"
+        aria-label="다음 페이지"
+        class="shrink-0 h-10 px-2.5 sm:px-3.5 rounded-xl bg-[#161B26] hover:bg-[#1F2636] border border-white/[0.11] text-xs font-bold text-inkPrimary disabled:opacity-35 disabled:pointer-events-none active:scale-95 transition flex items-center gap-1 whitespace-nowrap"
+      >
+        <span class="hidden sm:inline">다음</span>
+        <span class="text-sm leading-none" aria-hidden="true">›</span>
+      </button>
+    </div>
+  </nav>
 
   <!-- Book-Dedicated Vocabulary Slide-Over Drawer -->
   <div id="bookVocabDrawerBackdrop" aria-hidden="true"></div>
@@ -1262,11 +1506,12 @@
   <div id="toastRoot" class="fixed bottom-6 left-1/2 -translate-x-1/2 z-[9999] pointer-events-none"></div>
 
   <script>
-    const APP_VERSION = '2026.12.23.63';
+    const APP_VERSION = '2026.12.23.64';
     const STORAGE_VOCAB_KEY = 'dual_sub_room_saved_vocab_v2';
     const STORAGE_GEMINI_KEY = 'dual_sub_room_gemini_api_key_v1';
     const STORAGE_BOOK_PAGES_KEY = 'dual_sub_room_book_pages_v2';
     const STORAGE_READER_PREFS_KEY = 'dual_sub_room_reader_prefs_v1';
+    const STORAGE_READER_LAST_PAGES_KEY = 'dual_sub_room_reader_last_pages_v1';
 
     // Sentence AI Tip model order (fast-first, exact parity with index.html)
     const AI_EXPLAIN_MODELS = ['gemini-3.5-flash-lite', 'gemini-3.8-flash'];
@@ -1382,10 +1627,12 @@
     let pendingInitialBookId = (initialUrlParams.get('bookId') || '').trim();
 
     let bookPages = loadBookPages();
+    let lastReadState = loadLastReadState();
     let activePageId = resolveInitialActivePageId(bookPages);
     let savedVocab = loadSavedVocab();
     let prefs = loadPrefs();
     let paragraphKoOpenMap = {};
+    let sliderScrubbing = false;
 
     // Book-dedicated Vocab Drawer state
     let bookVocabDrawerOpen = false;
@@ -1480,6 +1727,148 @@
       return /^book_/i.test(vid) ? vid : '';
     }
 
+    function loadLastReadState() {
+      try {
+        const raw = JSON.parse(localStorage.getItem(STORAGE_READER_LAST_PAGES_KEY) || 'null');
+        if (raw && typeof raw === 'object') {
+          return {
+            lastBookId: typeof raw.lastBookId === 'string' ? raw.lastBookId : '',
+            byBook: raw.byBook && typeof raw.byBook === 'object' ? { ...raw.byBook } : {}
+          };
+        }
+      } catch (e) {}
+      return { lastBookId: '', byBook: {} };
+    }
+
+    function saveLastReadState() {
+      try {
+        localStorage.setItem(STORAGE_READER_LAST_PAGES_KEY, JSON.stringify(lastReadState));
+      } catch (e) {}
+    }
+
+    function rememberLastReadPage(page) {
+      if (!page || !page.id) return;
+      const bookId = getPageBookId(page);
+      if (!lastReadState || typeof lastReadState !== 'object') {
+        lastReadState = { lastBookId: '', byBook: {} };
+      }
+      if (!lastReadState.byBook || typeof lastReadState.byBook !== 'object') {
+        lastReadState.byBook = {};
+      }
+      if (lastReadState.lastBookId === bookId && lastReadState.byBook[bookId] === page.id) return;
+      lastReadState.lastBookId = bookId;
+      lastReadState.byBook[bookId] = page.id;
+      saveLastReadState();
+    }
+
+    function parsePageNumberRange(pageLabel) {
+      const str = String(pageLabel || '').trim();
+      if (!str) return { start: Infinity, end: Infinity, hasNum: false };
+      const rangeMatch = str.match(/(\d+)\s*[-~–—]\s*(\d+)/);
+      if (rangeMatch) {
+        const a = Number(rangeMatch[1]);
+        const b = Number(rangeMatch[2]);
+        if (Number.isFinite(a) && Number.isFinite(b)) {
+          return { start: Math.min(a, b), end: Math.max(a, b), hasNum: true };
+        }
+      }
+      const singleMatch = str.match(/(\d+)/);
+      if (singleMatch) {
+        const n = Number(singleMatch[1]);
+        if (Number.isFinite(n)) return { start: n, end: n, hasNum: true };
+      }
+      return { start: Infinity, end: Infinity, hasNum: false };
+    }
+
+    function formatBookRangeInfo(sortedPages) {
+      let minP = Infinity;
+      let maxP = -Infinity;
+      sortedPages.forEach((p) => {
+        const r = parsePageNumberRange(p.pageLabel);
+        if (r.hasNum) {
+          if (r.start < minP) minP = r.start;
+          if (r.end > maxP) maxP = r.end;
+        }
+      });
+      if (Number.isFinite(minP) && Number.isFinite(maxP)) {
+        const shortRange = minP === maxP ? String(minP) : `${minP}~${maxP}`;
+        return { shortRange, displayRange: `p.${shortRange}`, hasNum: true };
+      }
+      const fallbackLabel = sortedPages.length === 1 ? String(sortedPages[0].pageLabel || '').trim() : '';
+      return { shortRange: fallbackLabel, displayRange: fallbackLabel, hasNum: false };
+    }
+
+    function getGroupedBooks(pages = bookPages) {
+      if (!Array.isArray(pages) || pages.length === 0) return [];
+      const originalIndex = new Map();
+      pages.forEach((p, idx) => originalIndex.set(p, idx));
+      const map = new Map();
+      pages.forEach((p) => {
+        const bookId = getPageBookId(p);
+        let group = map.get(bookId);
+        if (!group) {
+          group = {
+            bookId,
+            bookTitle: p.bookTitle || '내 원서',
+            pages: []
+          };
+          map.set(bookId, group);
+        }
+        group.pages.push(p);
+      });
+      return Array.from(map.values()).map((group) => {
+        group.pages.sort((a, b) => {
+          const ra = parsePageNumberRange(a.pageLabel);
+          const rb = parsePageNumberRange(b.pageLabel);
+          if (ra.start !== rb.start) return ra.start - rb.start;
+          if (ra.end !== rb.end) return ra.end - rb.end;
+          const ua = Number(a.updatedAt) || 0;
+          const ub = Number(b.updatedAt) || 0;
+          if (ua !== ub) return ua - ub;
+          return (originalIndex.get(a) || 0) - (originalIndex.get(b) || 0);
+        });
+        const count = group.pages.length;
+        const rangeInfo = formatBookRangeInfo(group.pages);
+        const metaParts = [];
+        if (rangeInfo.displayRange) metaParts.push(rangeInfo.displayRange);
+        metaParts.push(`${count}쪽`);
+        return {
+          ...group,
+          rangeDisplay: rangeInfo.displayRange,
+          shortRange: rangeInfo.shortRange,
+          dropdownLabel: `${group.bookTitle} (${metaParts.join(' · ')})`
+        };
+      });
+    }
+
+    function pickBookLandingPage(book) {
+      if (!book || !Array.isArray(book.pages) || book.pages.length === 0) return null;
+      const savedId = lastReadState && lastReadState.byBook ? lastReadState.byBook[book.bookId] : '';
+      if (savedId) {
+        const remembered = book.pages.find(p => p.id === savedId);
+        if (remembered) return remembered;
+      }
+      return book.pages[0];
+    }
+
+    function getActiveBookContext(page = getActivePage()) {
+      if (!page) return { book: null, pages: [], index: -1, total: 0, prevPage: null, nextPage: null };
+      const books = getGroupedBooks(bookPages);
+      const bookId = getPageBookId(page);
+      const book = books.find(b => b.bookId === bookId) || null;
+      const pages = book ? book.pages : [page];
+      const index = Math.max(0, pages.findIndex(p => p.id === page.id));
+      const total = pages.length;
+      return {
+        book,
+        pages,
+        index,
+        total,
+        prevPage: index > 0 ? pages[index - 1] : null,
+        nextPage: index + 1 < total ? pages[index + 1] : null
+      };
+    }
+
     function resolveInitialActivePageId(pages) {
       if (!Array.isArray(pages) || pages.length === 0) return '';
       if (pendingInitialPageId) {
@@ -1490,12 +1879,25 @@
           return exact.id;
         }
       }
+      const books = getGroupedBooks(pages);
       if (pendingInitialBookId) {
-        const byBook = pages.find(p => getPageBookId(p) === pendingInitialBookId);
+        const byBook = books.find(b => b.bookId === pendingInitialBookId);
         if (byBook) {
           pendingInitialBookId = '';
-          return byBook.id;
+          const landing = pickBookLandingPage(byBook);
+          if (landing) return landing.id;
         }
+      }
+      if (lastReadState && lastReadState.lastBookId) {
+        const lastBook = books.find(b => b.bookId === lastReadState.lastBookId);
+        if (lastBook) {
+          const landing = pickBookLandingPage(lastBook);
+          if (landing) return landing.id;
+        }
+      }
+      if (books.length > 0) {
+        const landing = pickBookLandingPage(books[0]);
+        if (landing) return landing.id;
       }
       return pages[0].id;
     }
@@ -2200,8 +2602,9 @@
       const delBtn = document.getElementById('deleteCurrentPageBtn');
       const drawerBtn = document.getElementById('openBookVocabDrawerBtn');
       if (!sel) return;
-      if (bookPages.length === 0) {
-        sel.innerHTML = '<option value="">저장된 원서 페이지 없음</option>';
+      const books = getGroupedBooks(bookPages);
+      if (books.length === 0) {
+        sel.innerHTML = '<option value="">저장된 원서 없음</option>';
         sel.disabled = true;
         if (editBtn) editBtn.classList.add('hidden');
         if (delBtn) delBtn.classList.add('hidden');
@@ -2212,9 +2615,193 @@
       if (editBtn) editBtn.classList.remove('hidden');
       if (delBtn) delBtn.classList.remove('hidden');
       if (drawerBtn) drawerBtn.classList.remove('hidden');
-      sel.innerHTML = bookPages.map(p =>
-        `<option value="${escapeHtml(p.id)}" ${p.id === activePageId ? 'selected' : ''}>${escapeHtml(p.bookTitle)} · ${escapeHtml(p.chapterEn)} (${escapeHtml(p.pageLabel || 'Page')})</option>`
+      const curPage = getActivePage();
+      const activeBookId = curPage ? getPageBookId(curPage) : books[0].bookId;
+      sel.innerHTML = books.map(book =>
+        `<option value="${escapeHtml(book.bookId)}" ${book.bookId === activeBookId ? 'selected' : ''}>${escapeHtml(book.dropdownLabel)}</option>`
       ).join('');
+    }
+
+    function getSliderPct(index, total) {
+      if (total <= 1) return 100;
+      return Math.max(0, Math.min(100, (index / (total - 1)) * 100));
+    }
+
+    function formatShortPageLabel(page, fallbackIdx) {
+      const lbl = String((page && page.pageLabel) || '').trim();
+      return lbl || `p.${fallbackIdx + 1}`;
+    }
+
+    function updateSliderScrubPreview(previewIdx, showBubble) {
+      const page = getActivePage();
+      const ctx = getActiveBookContext(page);
+      const slider = document.getElementById('ebookPageSlider');
+      const preview = document.getElementById('ebookSliderPreview');
+      const previewMain = document.getElementById('ebookSliderPreviewMain');
+      const previewSub = document.getElementById('ebookSliderPreviewSub');
+      const pageInfoEl = document.getElementById('ebookNavPageInfo');
+      const rangeInfoEl = document.getElementById('ebookNavRangeInfo');
+      if (!ctx.book || !slider || !preview) return;
+
+      const idx = Math.max(0, Math.min(ctx.total - 1, Number(previewIdx) || 0));
+      const target = ctx.pages[idx];
+      const pct = getSliderPct(idx, ctx.total);
+      slider.style.setProperty('--slider-pct', `${pct}%`);
+
+      const pLabel = formatShortPageLabel(target, idx);
+      const rangeStr = ctx.book.shortRange || '';
+      const rangeSuffix = rangeStr && ctx.total > 1 ? ` / ${rangeStr}` : '';
+      const mainText = `${pLabel}${rangeSuffix}`;
+      const subText = target && target.chapterEn
+        ? `${target.chapterEn} · ${idx + 1}/${ctx.total}쪽`
+        : `${idx + 1} / ${ctx.total}쪽`;
+
+      if (pageInfoEl) {
+        pageInfoEl.textContent = target && target.chapterEn
+          ? `${pLabel} · ${target.chapterEn}`
+          : pLabel;
+      }
+      if (rangeInfoEl) {
+        rangeInfoEl.textContent = rangeStr && ctx.total > 1
+          ? `${idx + 1}/${ctx.total} · ${rangeStr}`
+          : `${idx + 1}/${ctx.total}쪽`;
+      }
+
+      if (showBubble && ctx.total > 1) {
+        previewMain.textContent = mainText;
+        previewSub.textContent = subText;
+        const wrap = slider.parentElement;
+        const wrapW = wrap ? wrap.clientWidth : 0;
+        if (wrapW > 0) {
+          const thumbRadius = 9;
+          const rawX = thumbRadius + ((wrapW - thumbRadius * 2) * pct) / 100;
+          const halfPreview = Math.min((preview.offsetWidth || 150) / 2, wrapW / 2);
+          const clampedX = Math.max(halfPreview, Math.min(wrapW - halfPreview, rawX));
+          preview.style.left = `${clampedX}px`;
+        } else {
+          preview.style.left = `${pct}%`;
+        }
+        preview.classList.add('is-visible');
+      } else {
+        preview.classList.remove('is-visible');
+      }
+    }
+
+    function renderEbookNavBar(page) {
+      const hasPage = Boolean(page);
+      document.body.classList.toggle('ebook-nav-visible', hasPage);
+      const posBadge = document.getElementById('bookPositionBadge');
+      const footer = document.getElementById('articlePageFooter');
+      if (!hasPage) {
+        if (posBadge) posBadge.classList.add('hidden');
+        if (footer) footer.classList.add('hidden');
+        return;
+      }
+
+      const ctx = getActiveBookContext(page);
+      const prevBtn = document.getElementById('ebookPrevBtn');
+      const nextBtn = document.getElementById('ebookNextBtn');
+      const slider = document.getElementById('ebookPageSlider');
+
+      if (posBadge) {
+        if (ctx.total > 1) {
+          posBadge.textContent = `${ctx.index + 1} / ${ctx.total}쪽`;
+          posBadge.classList.remove('hidden');
+        } else {
+          posBadge.classList.add('hidden');
+        }
+      }
+
+      if (prevBtn) {
+        prevBtn.disabled = !ctx.prevPage;
+        prevBtn.title = ctx.prevPage ? `이전 페이지 (${formatShortPageLabel(ctx.prevPage, ctx.index - 1)})` : '첫 페이지';
+      }
+      if (nextBtn) {
+        nextBtn.disabled = !ctx.nextPage;
+        nextBtn.title = ctx.nextPage ? `다음 페이지 (${formatShortPageLabel(ctx.nextPage, ctx.index + 1)})` : '마지막 페이지';
+      }
+
+      if (slider) {
+        slider.min = '0';
+        slider.max = String(Math.max(0, ctx.total - 1));
+        slider.value = String(ctx.index);
+        slider.disabled = ctx.total <= 1;
+        slider.setAttribute('aria-valuetext', `${formatShortPageLabel(page, ctx.index)} (${ctx.index + 1}/${ctx.total}쪽)`);
+      }
+
+      if (!sliderScrubbing) {
+        updateSliderScrubPreview(ctx.index, false);
+      }
+
+      if (footer) {
+        if (ctx.total > 1) {
+          footer.classList.remove('hidden');
+          const artPrev = document.getElementById('articlePrevPageBtn');
+          const artNext = document.getElementById('articleNextPageBtn');
+          const artPrevLbl = document.getElementById('articlePrevPageLabel');
+          const artNextLbl = document.getElementById('articleNextPageLabel');
+          const artCenter = document.getElementById('articlePageFooterCenter');
+          if (artPrev) artPrev.disabled = !ctx.prevPage;
+          if (artNext) artNext.disabled = !ctx.nextPage;
+          if (artPrevLbl) artPrevLbl.textContent = ctx.prevPage ? `이전 (${formatShortPageLabel(ctx.prevPage, ctx.index - 1)})` : '첫 페이지';
+          if (artNextLbl) artNextLbl.textContent = ctx.nextPage ? `다음 (${formatShortPageLabel(ctx.nextPage, ctx.index + 1)})` : '마지막 페이지';
+          if (artCenter) artCenter.textContent = `${formatShortPageLabel(page, ctx.index)} · ${ctx.index + 1} / ${ctx.total}`;
+        } else {
+          footer.classList.add('hidden');
+        }
+      }
+    }
+
+    function navigateToPage(pageId, { animate = '', scrollTop = false } = {}) {
+      if (!pageId) return;
+      const target = bookPages.find(p => p.id === pageId);
+      if (!target) return;
+      const changed = activePageId !== target.id;
+      activePageId = target.id;
+      rememberLastReadPage(target);
+      closeWordPopover();
+      hideSelectionActionBar();
+      closeAiTipCard();
+      renderActivePage();
+      if (bookVocabDrawerOpen) renderBookVocabDrawer();
+
+      if (changed && (animate === 'next' || animate === 'prev')) {
+        const articleEl = document.getElementById('bookReadingArticle');
+        if (articleEl) {
+          articleEl.classList.remove('page-turn-next', 'page-turn-prev');
+          void articleEl.offsetWidth;
+          articleEl.classList.add(animate === 'next' ? 'page-turn-next' : 'page-turn-prev');
+        }
+      }
+      if (changed && scrollTop) {
+        const articleEl = document.getElementById('bookReadingArticle');
+        if (articleEl) {
+          const rect = articleEl.getBoundingClientRect();
+          const targetTop = Math.max(0, window.scrollY + rect.top - 72);
+          window.scrollTo({ top: targetTop, behavior: 'smooth' });
+        } else {
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+      }
+    }
+
+    function goToAdjacentPage(delta) {
+      const ctx = getActiveBookContext();
+      if (!ctx.book) return false;
+      const targetIdx = ctx.index + delta;
+      if (targetIdx < 0) {
+        showToast('📖 첫 페이지예요.', 1600);
+        return false;
+      }
+      if (targetIdx >= ctx.total) {
+        showToast('📖 마지막 페이지예요.', 1600);
+        return false;
+      }
+      navigateToPage(ctx.pages[targetIdx].id, {
+        animate: delta > 0 ? 'next' : 'prev',
+        scrollTop: true
+      });
+      return true;
     }
 
     function renderActivePage() {
@@ -2230,9 +2817,11 @@
         emptyEl.classList.remove('hidden');
         articleEl.classList.add('hidden');
         indexSec.classList.add('hidden');
+        renderEbookNavBar(null);
         return;
       }
       activePageId = page.id;
+      rememberLastReadPage(page);
       emptyEl.classList.add('hidden');
       articleEl.classList.remove('hidden');
       indexSec.classList.remove('hidden');
@@ -2242,6 +2831,7 @@
       document.getElementById('chapterHeadingEn').textContent = page.chapterEn || '';
       document.getElementById('chapterMetaEn').textContent = page.metaEn || '';
       document.getElementById('chapterMetaKo').textContent = page.metaKo || page.chapterKo || '';
+      renderEbookNavBar(page);
 
       const highlights = Array.isArray(page.highlights) ? page.highlights : [];
       document.getElementById('markedCountHint').textContent = `핵심 표현 ${highlights.length}개`;
@@ -2426,6 +3016,12 @@
       placeWordPopover(anchorRect);
     }
 
+    function getBottomNavReservePx() {
+      const nav = document.getElementById('ebookNavBar');
+      if (!nav || !document.body.classList.contains('ebook-nav-visible')) return 12;
+      return Math.max(12, Math.ceil(nav.getBoundingClientRect().height) + 10);
+    }
+
     function placeWordPopover(anchorRect) {
       const popup = document.getElementById('selectionPopup');
       const body = document.getElementById('popBody');
@@ -2434,7 +3030,8 @@
       const popW = popup.offsetWidth || 340;
       let popH = popup.offsetHeight || 280;
       const left = rect.left + (rect.width || 0) / 2 - popW / 2;
-      const spaceBelow = window.innerHeight - 12 - (rect.bottom + 10);
+      const bottomReserve = getBottomNavReservePx();
+      const spaceBelow = window.innerHeight - bottomReserve - (rect.bottom + 10);
       const spaceAbove = rect.top - 10 - POPOVER_VIEWPORT_MARGIN;
       const showBelow = popH <= spaceBelow || (popH > spaceAbove && spaceBelow >= spaceAbove);
       // Fits on neither side: shorten the scrollable body so the tapped word stays visible
@@ -3118,9 +3715,8 @@
         const jumpBtn = card.querySelector('.bv-page-jump');
         if (jumpBtn && canJumpPage) {
           jumpBtn.addEventListener('click', () => {
-            activePageId = matchedPage.id;
-            renderActivePage();
             closeBookVocabDrawer();
+            navigateToPage(matchedPage.id, { scrollTop: true });
             showToast(`📖 ${matchedPage.pageLabel || matchedPage.chapterEn} 페이지로 이동했어요.`);
           });
         }
@@ -3754,6 +4350,7 @@
         bookPages.unshift(normalized);
       }
       activePageId = normalized.id;
+      rememberLastReadPage(normalized);
 
       const res = await persistBookPagesToFirebase();
       saveBtn.disabled = false;
@@ -3834,7 +4431,7 @@
             if (pendingInitialPageId || pendingInitialBookId) {
               activePageId = resolveInitialActivePageId(bookPages);
             } else if (!bookPages.some(p => p.id === activePageId)) {
-              activePageId = bookPages[0] ? bookPages[0].id : '';
+              activePageId = resolveInitialActivePageId(bookPages);
             }
           }
           renderActivePage();
@@ -3880,14 +4477,15 @@
       attachPointerDrag(document.getElementById('selectionPopup'), document.getElementById('wordPopoverDragHeader'));
       attachPointerDrag(document.getElementById('aiTipModalCard'), document.getElementById('aiTipDragHeader'));
 
-      // Page switcher & actions
+      // Book switcher (grouped by bookTitle/bookId -> opens most recently read or first page)
       document.getElementById('pageSelector').addEventListener('change', (e) => {
-        activePageId = e.target.value;
-        closeWordPopover();
-        hideSelectionActionBar();
-        closeAiTipCard();
-        renderActivePage();
-        if (bookVocabDrawerOpen) renderBookVocabDrawer();
+        const selectedBookId = e.target.value;
+        const books = getGroupedBooks(bookPages);
+        const book = books.find(b => b.bookId === selectedBookId);
+        const landing = pickBookLandingPage(book);
+        if (landing) {
+          navigateToPage(landing.id, { scrollTop: true });
+        }
       });
       document.getElementById('openAddPageBtn').addEventListener('click', () => openAddPageModal('photo'));
       document.getElementById('openBookVocabDrawerBtn').addEventListener('click', () => openBookVocabDrawer());
@@ -3921,8 +4519,19 @@
         const page = getActivePage();
         if (!page) return;
         if (!confirm(`'${page.bookTitle} · ${page.chapterEn}' 페이지를 삭제할까요?`)) return;
+        const prevCtx = getActiveBookContext(page);
         bookPages = bookPages.filter(p => p.id !== page.id);
-        activePageId = bookPages[0] ? bookPages[0].id : '';
+        let nextActiveId = '';
+        if (prevCtx.pages.length > 1) {
+          const fallbackNeighbor = prevCtx.pages[prevCtx.index + 1] || prevCtx.pages[prevCtx.index - 1];
+          if (fallbackNeighbor) nextActiveId = fallbackNeighbor.id;
+        }
+        if (!nextActiveId) {
+          nextActiveId = resolveInitialActivePageId(bookPages);
+        }
+        activePageId = nextActiveId;
+        const nextPage = getActivePage();
+        if (nextPage) rememberLastReadPage(nextPage);
         await persistBookPagesToFirebase();
         closeWordPopover();
         hideSelectionActionBar();
@@ -4289,6 +4898,220 @@
       });
     }
 
+    // ==================== E-book Navigation (Buttons, Slider Scrubber & Safe Touch Swipe) ====================
+    function isAnyOverlayOpenForSwipe() {
+      if (bookVocabDrawerOpen) return true;
+      const openIds = ['selectionPopup', 'aiTipModalCard', 'selectionActionBar'];
+      if (openIds.some(id => document.getElementById(id)?.classList.contains('is-open'))) return true;
+      const modalIds = ['addPageModal', 'aiKeyModal', 'authModal'];
+      if (modalIds.some(id => {
+        const el = document.getElementById(id);
+        return el && !el.classList.contains('hidden');
+      })) return true;
+      return false;
+    }
+
+    function initEbookNavigation() {
+      // Prev / Next buttons (bottom dock & inline article footer)
+      ['ebookPrevBtn', 'articlePrevPageBtn'].forEach((id) => {
+        document.getElementById(id)?.addEventListener('click', () => goToAdjacentPage(-1));
+      });
+      ['ebookNextBtn', 'articleNextPageBtn'].forEach((id) => {
+        document.getElementById(id)?.addEventListener('click', () => goToAdjacentPage(1));
+      });
+
+      // E-book Page Jump Slider (live preview while dragging, immediate jump on release/click)
+      const slider = document.getElementById('ebookPageSlider');
+      if (slider) {
+        const finishScrub = (shouldCommit) => {
+          const wasScrubbing = sliderScrubbing;
+          sliderScrubbing = false;
+          const preview = document.getElementById('ebookSliderPreview');
+          if (preview) preview.classList.remove('is-visible');
+          const ctx = getActiveBookContext();
+          if (!ctx.book || ctx.total <= 1) return;
+          const targetIdx = Math.max(0, Math.min(ctx.total - 1, Number(slider.value) || 0));
+          if (shouldCommit && targetIdx !== ctx.index) {
+            const target = ctx.pages[targetIdx];
+            if (target) {
+              navigateToPage(target.id, {
+                animate: targetIdx > ctx.index ? 'next' : 'prev',
+                scrollTop: true
+              });
+              return;
+            }
+          }
+          if (wasScrubbing) {
+            updateSliderScrubPreview(ctx.index, false);
+          }
+        };
+
+        slider.addEventListener('pointerdown', () => {
+          if (slider.disabled) return;
+          sliderScrubbing = true;
+          updateSliderScrubPreview(Number(slider.value), true);
+        });
+        slider.addEventListener('input', () => {
+          if (slider.disabled) return;
+          sliderScrubbing = true;
+          updateSliderScrubPreview(Number(slider.value), true);
+        });
+        slider.addEventListener('change', () => finishScrub(true));
+        slider.addEventListener('pointerup', () => finishScrub(true));
+        slider.addEventListener('touchend', () => finishScrub(true), { passive: true });
+        slider.addEventListener('pointercancel', () => finishScrub(false));
+        slider.addEventListener('blur', () => finishScrub(false));
+        window.addEventListener('pointerup', () => { if (sliderScrubbing) finishScrub(true); });
+        window.addEventListener('pointercancel', () => { if (sliderScrubbing) finishScrub(false); });
+      }
+
+      // Safe horizontal touch swipe on the reading surface
+      const article = document.getElementById('bookReadingArticle');
+      const swipeHint = document.getElementById('ebookSwipeHint');
+      let swipe = null;
+
+      const clearSwipeVisuals = () => {
+        if (article) {
+          article.style.transition = '';
+          article.style.transform = '';
+        }
+        if (swipeHint) {
+          swipeHint.classList.remove('is-visible', 'is-ready', 'is-left', 'is-right');
+        }
+      };
+
+      const cancelSwipe = () => {
+        if (!swipe) return;
+        swipe.canceled = true;
+        clearSwipeVisuals();
+      };
+
+      // If text selection begins (e.g. long-press drag), abort swipe immediately
+      document.addEventListener('selectionchange', () => {
+        if (swipe && hasTextSelection()) cancelSwipe();
+      });
+
+      if (article) {
+        article.addEventListener('touchstart', (e) => {
+          swipe = null;
+          if (!e.touches || e.touches.length !== 1) return;
+          if (isAnyOverlayOpenForSwipe() || hasTextSelection()) return;
+          if (e.target.closest('button, a, input, select, textarea, #ttsControlBar, #articlePageFooter')) return;
+          const ctx = getActiveBookContext();
+          if (!ctx.book || ctx.total <= 1) return;
+
+          const touch = e.touches[0];
+          const edgeGuard = 18;
+          if (touch.clientX < edgeGuard || touch.clientX > window.innerWidth - edgeGuard) return;
+
+          swipe = {
+            startX: touch.clientX,
+            startY: touch.clientY,
+            lastX: touch.clientX,
+            lastY: touch.clientY,
+            startTime: Date.now(),
+            locked: null, // null | 'h' | 'v'
+            canceled: false,
+            ctx
+          };
+        }, { passive: true });
+
+        article.addEventListener('touchmove', (e) => {
+          if (!swipe || swipe.canceled) return;
+          if (!e.touches || e.touches.length !== 1 || hasTextSelection() || isAnyOverlayOpenForSwipe()) {
+            cancelSwipe();
+            return;
+          }
+          const touch = e.touches[0];
+          swipe.lastX = touch.clientX;
+          swipe.lastY = touch.clientY;
+          const dx = touch.clientX - swipe.startX;
+          const dy = touch.clientY - swipe.startY;
+          const absX = Math.abs(dx);
+          const absY = Math.abs(dy);
+
+          if (!swipe.locked) {
+            if (absY >= 14 && absY > absX * 0.85) {
+              swipe.locked = 'v';
+              return;
+            }
+            if (absX >= 24 && absX > absY * 1.6) {
+              swipe.locked = 'h';
+              wordTap = null; // Prevent word-tap popup after a swipe
+            } else {
+              return;
+            }
+          }
+          if (swipe.locked !== 'h') return;
+
+          // Abort if vertical drift grows large after lock
+          if (absY > 75 && absY > absX * 0.7) {
+            cancelSwipe();
+            return;
+          }
+
+          const goingNext = dx < 0;
+          const targetPage = goingNext ? swipe.ctx.nextPage : swipe.ctx.prevPage;
+          const triggerDist = Math.max(72, Math.min(115, window.innerWidth * 0.2));
+          const damped = Math.sign(dx) * Math.min(targetPage ? 34 : 14, absX * (targetPage ? 0.26 : 0.12));
+          article.style.transition = 'none';
+          article.style.transform = `translateX(${damped}px)`;
+
+          if (swipeHint && absX >= 36) {
+            const isReady = Boolean(targetPage) && absX >= triggerDist;
+            swipeHint.classList.remove('is-left', 'is-right', 'is-ready');
+            swipeHint.classList.add('is-visible', goingNext ? 'is-right' : 'is-left');
+            if (isReady) swipeHint.classList.add('is-ready');
+            if (goingNext) {
+              swipeHint.textContent = targetPage
+                ? `다음 ${formatShortPageLabel(targetPage, swipe.ctx.index + 1)} ›`
+                : '마지막 페이지';
+            } else {
+              swipeHint.textContent = targetPage
+                ? `‹ 이전 ${formatShortPageLabel(targetPage, swipe.ctx.index - 1)}`
+                : '첫 페이지';
+            }
+          }
+        }, { passive: true });
+
+        const finishTouchSwipe = (isCancel) => {
+          if (!swipe) return;
+          const s = swipe;
+          swipe = null;
+          clearSwipeVisuals();
+          if (isCancel || s.canceled || s.locked !== 'h') return;
+          if (hasTextSelection() || isAnyOverlayOpenForSwipe()) return;
+
+          const dx = s.lastX - s.startX;
+          const dy = s.lastY - s.startY;
+          const absX = Math.abs(dx);
+          const absY = Math.abs(dy);
+          const elapsed = Date.now() - s.startTime;
+          const triggerDist = Math.max(72, Math.min(115, window.innerWidth * 0.2));
+
+          if (elapsed <= 950 && absX >= triggerDist && absX > absY * 1.6) {
+            goToAdjacentPage(dx < 0 ? 1 : -1);
+          }
+        };
+
+        article.addEventListener('touchend', () => finishTouchSwipe(false), { passive: true });
+        article.addEventListener('touchcancel', () => finishTouchSwipe(true), { passive: true });
+      }
+
+      // PC keyboard ArrowLeft / ArrowRight navigation (ignored when typing or inside controls/modals)
+      document.addEventListener('keydown', (e) => {
+        if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+        if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+        const active = document.activeElement;
+        if (active && (active.matches('input, textarea, select') || active.isContentEditable)) return;
+        if (isAnyOverlayOpenForSwipe()) return;
+        const ctx = getActiveBookContext();
+        if (!ctx.book || ctx.total <= 1) return;
+        e.preventDefault();
+        goToAdjacentPage(e.key === 'ArrowRight' ? 1 : -1);
+      });
+    }
+
     document.addEventListener('DOMContentLoaded', () => {
       applyReaderPrefsUI();
       updateAiKeyButtonUI();
@@ -4296,6 +5119,7 @@
       initEvents();
       initWordLookup();
       initTts();
+      initEbookNavigation();
       initFirebase();
 
       if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
