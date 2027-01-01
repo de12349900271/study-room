@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ko" class="dark">
 <head>
-  <link rel="manifest" href="./manifest.json?v=2026.12.23.69" />
+  <link rel="manifest" href="./manifest.json?v=2026.12.23.70" />
   <meta name="theme-color" content="#0B0D11" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black" />
@@ -908,6 +908,124 @@
       border-color: rgba(245, 196, 81, 0.72);
       color: #FFF2C2;
     }
+
+    /* E-book Horizontal Multi-Column Paginated View ('책장 넘김' mode) */
+    .ebook-page-viewport {
+      position: relative;
+      width: 100%;
+    }
+    .ebook-side-tap-btn {
+      display: none;
+    }
+    body.book-paged-mode .ebook-page-viewport {
+      overflow: hidden;
+      height: var(--ebook-col-height, 62dvh);
+      touch-action: pan-y pinch-zoom;
+    }
+    body.book-paged-mode #englishContentArea {
+      height: var(--ebook-col-height, 62dvh);
+      width: var(--ebook-col-width, 100%);
+      column-width: var(--ebook-col-width, 100%);
+      column-gap: var(--ebook-col-gap, 28px);
+      column-fill: auto;
+      box-sizing: border-box;
+      will-change: transform;
+      transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    body.book-paged-mode #englishContentArea.is-book-dragging {
+      transition: none !important;
+    }
+    /* Replace Tailwind space-y margin-top with bottom padding so column tops always align flush */
+    body.book-paged-mode #englishContentArea > * {
+      margin-top: 0 !important;
+    }
+    body.book-paged-mode #englishContentArea > .reader-para-row {
+      margin-bottom: 1.15rem;
+      display: block;
+      break-inside: avoid;
+      -webkit-column-break-inside: avoid;
+      page-break-inside: avoid;
+    }
+    body.book-paged-mode #englishContentArea > .reader-para-row.is-tall-para {
+      break-inside: auto;
+      -webkit-column-break-inside: auto;
+      page-break-inside: auto;
+    }
+    @media (min-width: 1024px) {
+      body.book-paged-mode.layout-side #englishContentArea > .reader-para-row {
+        display: grid;
+      }
+      body.book-paged-mode.layout-side #englishContentArea > .reader-para-row.is-tall-para {
+        display: block;
+      }
+      body.book-paged-mode.layout-side #englishContentArea > .reader-para-row.is-tall-para .reader-ko-col {
+        padding-left: 0;
+        border-left: none;
+        margin-top: 0.65rem;
+      }
+    }
+    body.book-paged-mode #englishContentArea .reader-en-text,
+    body.book-paged-mode #englishContentArea .reader-ko-text {
+      orphans: 2;
+      widows: 2;
+    }
+    body.book-paged-mode #englishContentArea .reader-ko-col {
+      margin-top: 0.55rem;
+    }
+    @media (min-width: 1024px) {
+      body.book-paged-mode.layout-side #englishContentArea > .reader-para-row:not(.is-tall-para) .reader-ko-col {
+        margin-top: 0;
+      }
+    }
+    body.book-paged-mode #englishContentArea .ebook-page-divider,
+    body.book-paged-mode #englishContentArea .ebook-chapter-submeta {
+      margin-bottom: 0.85rem;
+      break-after: avoid;
+      -webkit-column-break-after: avoid;
+      page-break-after: avoid;
+      break-inside: avoid;
+      -webkit-column-break-inside: avoid;
+    }
+    body.book-paged-mode #articlePageFooter {
+      display: none !important;
+    }
+    @media (min-width: 1024px) {
+      body.book-paged-mode .ebook-page-viewport {
+        padding-left: 34px;
+        padding-right: 34px;
+      }
+      body.book-paged-mode .ebook-side-tap-btn {
+        position: absolute;
+        top: 50%;
+        transform: translateY(-50%);
+        z-index: 12;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 28px;
+        height: 68px;
+        border-radius: 999px;
+        background: rgba(255, 255, 255, 0.04);
+        border: 1px solid rgba(255, 255, 255, 0.08);
+        color: #9AA6BC;
+        font-size: 18px;
+        cursor: pointer;
+        opacity: 0.55;
+        transition: opacity 0.16s ease, background-color 0.16s ease, color 0.16s ease, border-color 0.16s ease;
+      }
+      body.book-paged-mode .ebook-side-tap-btn:hover:not(:disabled) {
+        opacity: 1;
+        background: rgba(245, 196, 81, 0.14);
+        border-color: rgba(245, 196, 81, 0.42);
+        color: #F8D97B;
+      }
+      body.book-paged-mode .ebook-side-tap-btn:disabled {
+        opacity: 0.12;
+        pointer-events: none;
+      }
+      #ebookSidePrevBtn { left: 0; }
+      #ebookSideNextBtn { right: 0; }
+    }
   </style>
 </head>
 <body class="font-sans text-inkPrimary layout-side">
@@ -1030,15 +1148,15 @@
           </button>
         </div>
 
-        <!-- Continuous / Paged Reading Mode Toggle -->
+        <!-- Book Paged / Vertical Scroll Reading Mode Toggle -->
         <button
           id="toggleReadingModeBtn"
           type="button"
           aria-pressed="true"
-          title="같은 책 페이지를 이어서 연속 읽기 / 페이지별 보기 전환"
+          title="가로 책장 넘김(이북리더) / 세로 스크롤 보기 전환"
           class="fold-tight px-2.5 py-1.5 rounded-xl bg-skyStudio/14 border border-skyStudio/35 text-skyStudio text-[11px] sm:text-xs font-bold active:scale-95 transition whitespace-nowrap"
         >
-          연속 읽기
+          책장 넘김
         </button>
 
         <!-- Highlight Toggle -->
@@ -1124,8 +1242,12 @@
         <div id="sideColHeaderKo" class="pl-6">한국어 전체 번역</div>
       </div>
 
-      <!-- Paragraph Rows (English + Korean) -->
-      <div id="englishContentArea" class="space-y-6 sm:space-y-7"></div>
+      <!-- Paragraph Rows (English + Korean) inside Horizontal Book Viewport -->
+      <div id="ebookPageViewport" class="ebook-page-viewport">
+        <button id="ebookSidePrevBtn" type="button" class="ebook-side-tap-btn" aria-label="이전 화면" title="이전 화면 (←)">‹</button>
+        <div id="englishContentArea" class="space-y-6 sm:space-y-7"></div>
+        <button id="ebookSideNextBtn" type="button" class="ebook-side-tap-btn" aria-label="다음 화면" title="다음 화면 (→)">›</button>
+      </div>
 
       <!-- Inline Article Prev/Next Page Footer (shown when current book has 2+ pages) -->
       <div id="articlePageFooter" class="hidden pt-4 border-t border-white/[0.08] flex items-center justify-between gap-2">
@@ -1691,7 +1813,7 @@
   <div id="toastRoot" class="fixed bottom-6 left-1/2 -translate-x-1/2 z-[9999] pointer-events-none"></div>
 
   <script>
-    const APP_VERSION = '2026.12.23.69';
+    const APP_VERSION = '2026.12.23.70';
     const STORAGE_VOCAB_KEY = 'dual_sub_room_saved_vocab_v2';
     const STORAGE_GEMINI_KEY = 'dual_sub_room_gemini_api_key_v1';
     const STORAGE_BOOK_PAGES_KEY = 'dual_sub_room_book_pages_v2';
@@ -1818,10 +1940,20 @@
     let prefs = loadPrefs();
     let paragraphKoOpenMap = {};
     let sliderScrubbing = false;
-    let renderedBlocks = []; // Virtual paragraph blocks for continuous & paged rendering (never mutates Firebase bookPages)
+    let renderedBlocks = []; // Virtual continuous manuscript blocks (never mutates Firebase bookPages)
     let renderedBookId = '';
     let renderedReadingMode = '';
     let programmaticScrollUntil = 0;
+
+    // Horizontal CSS Multi-column Book Pagination State ('book' mode)
+    let bookCurrentScreen = 0;
+    let bookTotalScreens = 1;
+    let bookPageWidth = 0;
+    let bookPageGap = 28;
+    let bookPageStride = 0;
+    let bookScreenToPaperPage = []; // screenIdx -> page object
+    let bookPaperPageToScreen = new Map(); // pageId -> first screenIdx containing its anchor
+    let bookRelayoutTimer = 0;
 
     // Book-dedicated Vocab Drawer state
     let bookVocabDrawerOpen = false;
@@ -2787,6 +2919,14 @@
       const prev = col(prevIdx);
       const next = col(nextIdx);
       if (!prev || !next) return;
+      if (isBookPagedMode()) {
+        const prevScreen = getElementBookScreen(prev);
+        const nextScreen = getElementBookScreen(next);
+        if (prevScreen === bookCurrentScreen && nextScreen !== bookCurrentScreen) {
+          goToBookScreen(nextScreen, { animate: true });
+        }
+        return;
+      }
       const p = prev.getBoundingClientRect();
       const n = next.getBoundingClientRect();
       const wasWatching = p.bottom > 0 && p.top < window.innerHeight;
@@ -2995,7 +3135,7 @@
 
     function loadPrefs() {
       const isNarrow = window.innerWidth < 1024;
-      const defaults = { viewMode: isNarrow ? 'stack' : 'side', showHighlights: true, fontStep: 0, readingMode: 'continuous' };
+      const defaults = { viewMode: isNarrow ? 'stack' : 'side', showHighlights: true, fontStep: 0, readingMode: 'book' };
       try {
         const saved = JSON.parse(localStorage.getItem(STORAGE_READER_PREFS_KEY) || 'null');
         if (saved && typeof saved === 'object') {
@@ -3003,7 +3143,7 @@
             viewMode: ['side', 'stack', 'en-only'].includes(saved.viewMode) ? saved.viewMode : defaults.viewMode,
             showHighlights: saved.showHighlights !== false,
             fontStep: Math.max(-2, Math.min(4, Number(saved.fontStep) || 0)),
-            readingMode: saved.readingMode === 'paged' ? 'paged' : 'continuous'
+            readingMode: saved.readingMode === 'scroll' ? 'scroll' : 'book'
           };
         }
       } catch (e) {}
@@ -3092,16 +3232,17 @@
       document.body.classList.toggle('layout-stack', prefs.viewMode === 'stack');
       document.body.classList.toggle('layout-en-only', prefs.viewMode === 'en-only');
       document.body.classList.toggle('hide-highlights', !prefs.showHighlights);
+      document.body.classList.toggle('book-paged-mode', prefs.readingMode === 'book');
 
       document.querySelectorAll('[data-view-mode]').forEach((btn) => {
         btn.setAttribute('aria-pressed', String(btn.dataset.viewMode === prefs.viewMode));
       });
       const rmBtn = document.getElementById('toggleReadingModeBtn');
       if (rmBtn) {
-        const isCont = prefs.readingMode === 'continuous';
-        rmBtn.setAttribute('aria-pressed', String(isCont));
-        rmBtn.textContent = isCont ? '연속 읽기' : '페이지별';
-        rmBtn.className = isCont
+        const isBook = prefs.readingMode === 'book';
+        rmBtn.setAttribute('aria-pressed', String(isBook));
+        rmBtn.textContent = isBook ? '책장 넘김' : '세로 스크롤';
+        rmBtn.className = isBook
           ? 'fold-tight px-2.5 py-1.5 rounded-xl bg-skyStudio/14 border border-skyStudio/35 text-skyStudio text-[11px] sm:text-xs font-bold active:scale-95 transition whitespace-nowrap'
           : 'fold-tight px-2.5 py-1.5 rounded-xl bg-white/[0.05] border border-white/[0.1] text-inkSecondary text-[11px] sm:text-xs font-bold active:scale-95 transition whitespace-nowrap';
       }
@@ -3355,7 +3496,8 @@
     function buildRenderedBlocksForActiveBook(activePage) {
       if (!activePage) return { blocks: [], pages: [] };
       const ctx = getActiveBookContext(activePage);
-      const isContinuous = prefs.readingMode === 'continuous' && ctx.pages.length > 0;
+      // Both 'book' (horizontal paged) and 'scroll' (vertical scroll) use the continuous manuscript
+      const isContinuous = ctx.pages.length > 0;
       const sourcePages = isContinuous ? ctx.pages : [activePage];
       const blocks = [];
 
@@ -3633,6 +3775,215 @@
       return lbl || `p.${fallbackIdx + 1}`;
     }
 
+    // ==================== Horizontal CSS Multi-Column Book Pagination Engine ====================
+    function isBookPagedMode() {
+      return prefs.readingMode === 'book' && Boolean(getActivePage());
+    }
+
+    function computeBookViewportHeight() {
+      const headerEl = document.querySelector('header.studio-header');
+      const navEl = document.getElementById('ebookNavBar');
+      const headerH = headerEl ? headerEl.getBoundingClientRect().height : 54;
+      const navH = navEl && document.body.classList.contains('ebook-nav-visible')
+        ? Math.max(66, navEl.getBoundingClientRect().height)
+        : 72;
+      const avail = window.innerHeight - headerH - navH - 54;
+      return Math.max(340, Math.min(760, Math.round(avail)));
+    }
+
+    function getElementBookScreen(el) {
+      const area = document.getElementById('englishContentArea');
+      if (!el || !area || bookPageStride <= 0) return 0;
+      const areaLeft = area.getBoundingClientRect().left;
+      const elLeft = el.getBoundingClientRect().left;
+      const relX = elLeft - areaLeft;
+      return Math.max(0, Math.min(bookTotalScreens - 1, Math.floor((relX + 6) / bookPageStride)));
+    }
+
+    function getFirstVisibleParaIdx() {
+      const area = document.getElementById('englishContentArea');
+      if (!area) return null;
+      const rows = Array.from(area.querySelectorAll('.reader-para-row[data-para-idx]'));
+      if (rows.length === 0) return null;
+      if (isBookPagedMode() && bookPageStride > 0) {
+        for (let i = 0; i < rows.length; i++) {
+          if (getElementBookScreen(rows[i]) >= bookCurrentScreen) {
+            return Number(rows[i].dataset.paraIdx);
+          }
+        }
+        return Number(rows[rows.length - 1].dataset.paraIdx);
+      }
+      for (let i = 0; i < rows.length; i++) {
+        if (rows[i].getBoundingClientRect().bottom > 110) {
+          return Number(rows[i].dataset.paraIdx);
+        }
+      }
+      return 0;
+    }
+
+    function syncBookSideButtons() {
+      const sidePrev = document.getElementById('ebookSidePrevBtn');
+      const sideNext = document.getElementById('ebookSideNextBtn');
+      if (sidePrev) sidePrev.disabled = bookCurrentScreen <= 0;
+      if (sideNext) sideNext.disabled = bookCurrentScreen >= bookTotalScreens - 1;
+    }
+
+    function applyBookScreenTransform(screenIdx, { animate = true } = {}) {
+      const area = document.getElementById('englishContentArea');
+      if (!area || !isBookPagedMode()) return;
+      const clamped = Math.max(0, Math.min(bookTotalScreens - 1, Number(screenIdx) || 0));
+      bookCurrentScreen = clamped;
+      if (!animate) area.classList.add('is-book-dragging');
+      else area.classList.remove('is-book-dragging');
+      const offsetX = -(clamped * bookPageStride);
+      area.style.transform = `translateX(${offsetX}px)`;
+      if (!animate) {
+        void area.offsetWidth;
+        area.classList.remove('is-book-dragging');
+      }
+      syncBookSideButtons();
+    }
+
+    function layoutBookPages({ targetScreen = null, targetPageId = '', anchorParaIdx = null, preserveRatio = false } = {}) {
+      const viewport = document.getElementById('ebookPageViewport');
+      const area = document.getElementById('englishContentArea');
+      if (!viewport || !area) return;
+
+      if (!isBookPagedMode()) {
+        viewport.style.removeProperty('--ebook-col-height');
+        area.style.removeProperty('--ebook-col-width');
+        area.style.removeProperty('--ebook-col-gap');
+        area.style.removeProperty('--ebook-col-height');
+        area.style.transform = '';
+        area.classList.remove('is-book-dragging');
+        area.querySelectorAll('.reader-para-row.is-tall-para').forEach(r => r.classList.remove('is-tall-para'));
+        bookCurrentScreen = 0;
+        bookTotalScreens = 1;
+        bookPageWidth = 0;
+        bookPageStride = 0;
+        bookScreenToPaperPage = [];
+        bookPaperPageToScreen = new Map();
+        const cur = getActivePage();
+        if (cur) syncActivePageIndicators(cur);
+        return;
+      }
+
+      const prevRatio = bookTotalScreens > 1 ? (bookCurrentScreen / (bookTotalScreens - 1)) : 0;
+      const cs = window.getComputedStyle(viewport);
+      const padH = (parseFloat(cs.paddingLeft) || 0) + (parseFloat(cs.paddingRight) || 0);
+      const innerW = Math.max(240, Math.floor(viewport.clientWidth - padH));
+      const pageH = computeBookViewportHeight();
+      const gap = innerW >= 768 ? 40 : 28;
+
+      bookPageWidth = innerW;
+      bookPageGap = gap;
+      bookPageStride = innerW + gap;
+
+      viewport.style.setProperty('--ebook-col-height', `${pageH}px`);
+      area.style.setProperty('--ebook-col-width', `${innerW}px`);
+      area.style.setProperty('--ebook-col-gap', `${gap}px`);
+      area.style.setProperty('--ebook-col-height', `${pageH}px`);
+      area.classList.add('is-book-dragging');
+      area.style.transform = 'translateX(0px)';
+
+      // Allow exceptionally tall paragraphs to flow across columns instead of clipping vertically
+      const rows = Array.from(area.querySelectorAll('.reader-para-row'));
+      rows.forEach(r => r.classList.remove('is-tall-para'));
+      rows.forEach((r) => {
+        if (r.scrollHeight > pageH - 8) r.classList.add('is-tall-para');
+      });
+
+      void area.offsetWidth;
+      bookTotalScreens = Math.max(1, Math.ceil((area.scrollWidth - 4) / bookPageStride));
+
+      // Map each paper-page anchor to its horizontal screen, and every horizontal screen to its active paper page
+      const ctx = getActiveBookContext(getActivePage());
+      const defaultPage = (ctx.pages && ctx.pages[0]) || getActivePage();
+      bookPaperPageToScreen = new Map();
+      const anchorScreens = [];
+      const areaLeft = area.getBoundingClientRect().left;
+      area.querySelectorAll('[data-page-anchor]').forEach((el) => {
+        const pid = el.dataset.pageAnchor || '';
+        if (!pid) return;
+        const relX = el.getBoundingClientRect().left - areaLeft;
+        const sIdx = Math.max(0, Math.min(bookTotalScreens - 1, Math.floor((relX + 6) / bookPageStride)));
+        if (!bookPaperPageToScreen.has(pid)) {
+          bookPaperPageToScreen.set(pid, sIdx);
+          const pageObj = bookPages.find(p => p.id === pid);
+          if (pageObj) anchorScreens.push({ screen: sIdx, page: pageObj });
+        }
+      });
+      anchorScreens.sort((a, b) => a.screen - b.screen);
+
+      bookScreenToPaperPage = new Array(bookTotalScreens);
+      let curMapped = defaultPage;
+      let aPtr = 0;
+      for (let s = 0; s < bookTotalScreens; s++) {
+        while (aPtr < anchorScreens.length && anchorScreens[aPtr].screen <= s) {
+          curMapped = anchorScreens[aPtr].page;
+          aPtr++;
+        }
+        bookScreenToPaperPage[s] = curMapped;
+      }
+
+      // Resolve target screen index after layout
+      let resolvedScreen = bookCurrentScreen;
+      if (anchorParaIdx !== null && anchorParaIdx !== undefined) {
+        const anchorRow = area.querySelector(`.reader-para-row[data-para-idx="${anchorParaIdx}"]`);
+        if (anchorRow) resolvedScreen = getElementBookScreen(anchorRow);
+      } else if (targetPageId && bookPaperPageToScreen.has(targetPageId)) {
+        resolvedScreen = bookPaperPageToScreen.get(targetPageId);
+      } else if (targetScreen !== null && targetScreen !== undefined) {
+        resolvedScreen = Number(targetScreen) || 0;
+      } else if (preserveRatio) {
+        resolvedScreen = Math.round(prevRatio * (bookTotalScreens - 1));
+      }
+      resolvedScreen = Math.max(0, Math.min(bookTotalScreens - 1, resolvedScreen));
+
+      applyBookScreenTransform(resolvedScreen, { animate: false });
+      const visiblePaper = bookScreenToPaperPage[resolvedScreen] || getActivePage();
+      if (visiblePaper) {
+        activePageId = visiblePaper.id;
+        rememberLastReadPage(visiblePaper);
+        syncActivePageIndicators(visiblePaper);
+      }
+    }
+
+    function scheduleBookRelayout(opts = { preserveRatio: false }) {
+      clearTimeout(bookRelayoutTimer);
+      const anchorIdx = opts.anchorParaIdx !== undefined ? opts.anchorParaIdx : getFirstVisibleParaIdx();
+      bookRelayoutTimer = setTimeout(() => {
+        if (isBookPagedMode()) {
+          layoutBookPages({ ...opts, anchorParaIdx: anchorIdx });
+        }
+      }, 90);
+    }
+
+    function goToBookScreen(screenIdx, { animate = true, showBoundaryToast = false } = {}) {
+      if (!isBookPagedMode()) return false;
+      if (screenIdx < 0) {
+        if (showBoundaryToast) showToast('📖 첫 화면이에요.', 1500);
+        return false;
+      }
+      if (screenIdx >= bookTotalScreens) {
+        if (showBoundaryToast) showToast('📖 마지막 화면이에요.', 1500);
+        return false;
+      }
+      closeWordPopover();
+      hideSelectionActionBar();
+      closeAiTipCard();
+      applyBookScreenTransform(screenIdx, { animate });
+
+      const visiblePaper = bookScreenToPaperPage[bookCurrentScreen] || getActivePage();
+      if (visiblePaper) {
+        activePageId = visiblePaper.id;
+        rememberLastReadPage(visiblePaper);
+        syncActivePageIndicators(visiblePaper);
+        if (bookVocabDrawerOpen && bookVocabScope === 'page') renderBookVocabDrawer();
+      }
+      return true;
+    }
+
     function updateSliderScrubPreview(previewIdx, showBubble) {
       const page = getActivePage();
       const ctx = getActiveBookContext(page);
@@ -3643,6 +3994,44 @@
       const pageInfoEl = document.getElementById('ebookNavPageInfo');
       const rangeInfoEl = document.getElementById('ebookNavRangeInfo');
       if (!ctx.book || !slider || !preview) return;
+
+      if (isBookPagedMode()) {
+        const total = Math.max(1, bookTotalScreens);
+        const sIdx = Math.max(0, Math.min(total - 1, Number(previewIdx) || 0));
+        const mappedPaper = bookScreenToPaperPage[sIdx] || page;
+        const paperPos = Math.max(0, ctx.pages.findIndex(p => p.id === (mappedPaper && mappedPaper.id)));
+        const pLabel = formatShortPageLabel(mappedPaper, paperPos);
+        const pct = getSliderPct(sIdx, total);
+        slider.style.setProperty('--slider-pct', `${pct}%`);
+
+        if (pageInfoEl) {
+          pageInfoEl.textContent = mappedPaper && mappedPaper.chapterEn
+            ? `${pLabel} · ${mappedPaper.chapterEn}`
+            : pLabel;
+        }
+        if (rangeInfoEl) {
+          rangeInfoEl.textContent = `${sIdx + 1} / ${total} 화면`;
+        }
+        if (showBubble && total > 1) {
+          previewMain.textContent = `${sIdx + 1} / ${total} 화면 · ${pLabel}`;
+          previewSub.textContent = (mappedPaper && mappedPaper.chapterEn) || ctx.book.bookTitle || '';
+          const wrap = slider.parentElement;
+          const wrapW = wrap ? wrap.clientWidth : 0;
+          if (wrapW > 0) {
+            const thumbRadius = 9;
+            const rawX = thumbRadius + ((wrapW - thumbRadius * 2) * pct) / 100;
+            const halfPreview = Math.min((preview.offsetWidth || 160) / 2, wrapW / 2);
+            const clampedX = Math.max(halfPreview, Math.min(wrapW - halfPreview, rawX));
+            preview.style.left = `${clampedX}px`;
+          } else {
+            preview.style.left = `${pct}%`;
+          }
+          preview.classList.add('is-visible');
+        } else {
+          preview.classList.remove('is-visible');
+        }
+        return;
+      }
 
       const idx = Math.max(0, Math.min(ctx.total - 1, Number(previewIdx) || 0));
       const target = ctx.pages[idx];
@@ -3703,6 +4092,34 @@
       const prevBtn = document.getElementById('ebookPrevBtn');
       const nextBtn = document.getElementById('ebookNextBtn');
       const slider = document.getElementById('ebookPageSlider');
+
+      if (isBookPagedMode()) {
+        const total = Math.max(1, bookTotalScreens);
+        const cur = Math.max(0, Math.min(total - 1, bookCurrentScreen));
+        if (posBadge) {
+          posBadge.textContent = `${cur + 1} / ${total} 화면`;
+          posBadge.classList.remove('hidden');
+        }
+        if (prevBtn) {
+          prevBtn.disabled = cur <= 0;
+          prevBtn.title = cur > 0 ? `이전 화면 (${cur}/${total})` : '첫 화면';
+        }
+        if (nextBtn) {
+          nextBtn.disabled = cur >= total - 1;
+          nextBtn.title = cur < total - 1 ? `다음 화면 (${cur + 2}/${total})` : '마지막 화면';
+        }
+        if (slider) {
+          slider.min = '0';
+          slider.max = String(Math.max(0, total - 1));
+          slider.value = String(cur);
+          slider.disabled = total <= 1;
+          slider.setAttribute('aria-valuetext', `${cur + 1} / ${total} 화면 (${formatShortPageLabel(page, ctx.index)})`);
+        }
+        syncBookSideButtons();
+        if (!sliderScrubbing) updateSliderScrubPreview(cur, false);
+        if (footer) footer.classList.add('hidden');
+        return;
+      }
 
       if (posBadge) {
         if (ctx.total > 1) {
@@ -3805,10 +4222,8 @@
       const target = bookPages.find(p => p.id === pageId);
       if (!target) return;
       const targetBookId = getPageBookId(target);
-      const changed = activePageId !== target.id;
-      const sameContinuousBook = !forceRender
-        && prefs.readingMode === 'continuous'
-        && renderedReadingMode === 'continuous'
+      const sameRenderedBook = !forceRender
+        && renderedReadingMode === prefs.readingMode
         && renderedBookId === targetBookId;
 
       activePageId = target.id;
@@ -3817,33 +4232,29 @@
       hideSelectionActionBar();
       closeAiTipCard();
 
-      if (sameContinuousBook) {
+      if (sameRenderedBook) {
+        if (isBookPagedMode()) {
+          const targetScreen = bookPaperPageToScreen.has(target.id) ? bookPaperPageToScreen.get(target.id) : 0;
+          goToBookScreen(targetScreen, { animate: true });
+          return;
+        }
         syncActivePageIndicators(target);
         if (bookVocabDrawerOpen) renderBookVocabDrawer();
         scrollToPageAnchor(target.id, { smooth: true, pulse: true });
         return;
       }
 
-      renderActivePage();
+      renderActivePage({ targetPageId: target.id });
       if (bookVocabDrawerOpen) renderBookVocabDrawer();
 
-      if (prefs.readingMode === 'continuous') {
+      if (prefs.readingMode === 'scroll') {
         const ctx = getActiveBookContext(target);
         if (ctx.index > 0) {
           requestAnimationFrame(() => scrollToPageAnchor(target.id, { smooth: false, pulse: false }));
           return;
         }
       }
-
-      if (changed && (animate === 'next' || animate === 'prev')) {
-        const articleEl = document.getElementById('bookReadingArticle');
-        if (articleEl) {
-          articleEl.classList.remove('page-turn-next', 'page-turn-prev');
-          void articleEl.offsetWidth;
-          articleEl.classList.add(animate === 'next' ? 'page-turn-next' : 'page-turn-prev');
-        }
-      }
-      if (changed && scrollTop) {
+      if (scrollTop) {
         const articleEl = document.getElementById('bookReadingArticle');
         if (articleEl) {
           const rect = articleEl.getBoundingClientRect();
@@ -3856,6 +4267,9 @@
     }
 
     function goToAdjacentPage(delta) {
+      if (isBookPagedMode()) {
+        return goToBookScreen(bookCurrentScreen + delta, { animate: true, showBoundaryToast: true });
+      }
       const ctx = getActiveBookContext();
       if (!ctx.book) return false;
       const targetIdx = ctx.index + delta;
@@ -3874,7 +4288,7 @@
       return true;
     }
 
-    function renderActivePage() {
+    function renderActivePage(renderOpts = {}) {
       const page = getActivePage();
       const emptyEl = document.getElementById('emptyReaderState');
       const articleEl = document.getElementById('bookReadingArticle');
@@ -3893,6 +4307,15 @@
         renderEbookNavBar(null);
         return;
       }
+
+      const prevBookId = renderedBookId;
+      const prevMode = renderedReadingMode;
+      const preserveAnchorPara = renderOpts.anchorParaIdx !== undefined
+        ? renderOpts.anchorParaIdx
+        : (prevBookId === getPageBookId(page) && prevMode === 'book' && prefs.readingMode === 'book' && !renderOpts.targetPageId
+          ? getFirstVisibleParaIdx()
+          : null);
+
       activePageId = page.id;
       rememberLastReadPage(page);
       emptyEl.classList.add('hidden');
@@ -3907,7 +4330,7 @@
 
       syncActivePageIndicators(page);
 
-      const isMultiContinuous = prefs.readingMode === 'continuous' && sourcePages.length > 1;
+      const isMultiContinuous = sourcePages.length > 1;
       const area = document.getElementById('englishContentArea');
       area.innerHTML = renderedBlocks.map((block, bIdx) => {
         const isStackHidden = prefs.viewMode === 'stack' && paragraphKoOpenMap[block.key] !== true;
@@ -3966,6 +4389,12 @@
         ? `연속 ${sourcePages.length}쪽 · 핵심 표현 ${exprTotal}개`
         : `핵심 표현 ${exprTotal}개`;
       document.getElementById('exprIndexCount').textContent = String(exprTotal);
+
+      // Compute horizontal CSS multi-column pagination layout (or clean up in scroll mode)
+      layoutBookPages({
+        anchorParaIdx: preserveAnchorPara,
+        targetPageId: renderOpts.targetPageId || (prevBookId !== renderedBookId ? page.id : '')
+      });
     }
 
     function renderExpressionIndex(sourcePagesInput) {
@@ -4547,8 +4976,7 @@
     function syncActiveWordTokens() {
       document.querySelectorAll('.word-token.is-active').forEach(el => el.classList.remove('is-active'));
       if (!wordPick) return;
-      if (prefs.readingMode === 'paged' && wordPick.pageId !== activePageId) return;
-      if (prefs.readingMode === 'continuous' && wordPick.bookId && wordPick.bookId !== renderedBookId) return;
+      if (wordPick.bookId && wordPick.bookId !== renderedBookId) return;
       document.querySelectorAll(`[data-en-para="${wordPick.paraIdx}"] .word-token`).forEach((el) => {
         const idx = Number(el.dataset.wordIdx);
         el.classList.toggle('is-active', idx >= wordPick.from && idx <= wordPick.to);
@@ -6122,25 +6550,27 @@
       // View mode & typography controls
       document.querySelectorAll('[data-view-mode]').forEach((btn) => {
         btn.addEventListener('click', () => {
+          const anchorIdx = getFirstVisibleParaIdx();
           prefs.viewMode = btn.dataset.viewMode;
           savePrefs();
           applyReaderPrefsUI();
-          renderActivePage();
+          renderActivePage({ anchorParaIdx: anchorIdx });
         });
       });
       document.getElementById('toggleReadingModeBtn').addEventListener('click', () => {
-        prefs.readingMode = prefs.readingMode === 'continuous' ? 'paged' : 'continuous';
+        const anchorIdx = getFirstVisibleParaIdx();
+        const curPage = getActivePage();
+        prefs.readingMode = prefs.readingMode === 'book' ? 'scroll' : 'book';
         savePrefs();
         applyReaderPrefsUI();
         closeWordPopover();
         hideSelectionActionBar();
-        renderActivePage();
-        if (prefs.readingMode === 'continuous') {
-          const cur = getActivePage();
-          if (cur) requestAnimationFrame(() => scrollToPageAnchor(cur.id, { smooth: false, pulse: true }));
-          showToast('📖 챕터 연속 읽기 모드로 전환했어요.');
+        renderActivePage({ anchorParaIdx: anchorIdx, targetPageId: curPage ? curPage.id : '' });
+        if (prefs.readingMode === 'book') {
+          showToast('📖 가로 책장 넘김 모드로 전환했어요.');
         } else {
-          showToast('📄 페이지별 보기 모드로 전환했어요.');
+          if (curPage) requestAnimationFrame(() => scrollToPageAnchor(curPage.id, { smooth: false, pulse: true }));
+          showToast('📜 세로 스크롤 모드로 전환했어요.');
         }
       });
       document.getElementById('toggleHighlightsBtn').addEventListener('click', () => {
@@ -6149,14 +6579,18 @@
         applyReaderPrefsUI();
       });
       document.getElementById('fontSmallerBtn').addEventListener('click', () => {
+        const anchorIdx = getFirstVisibleParaIdx();
         prefs.fontStep = Math.max(-2, prefs.fontStep - 1);
         savePrefs();
         applyReaderPrefsUI();
+        if (isBookPagedMode()) layoutBookPages({ anchorParaIdx: anchorIdx });
       });
       document.getElementById('fontLargerBtn').addEventListener('click', () => {
+        const anchorIdx = getFirstVisibleParaIdx();
         prefs.fontStep = Math.min(4, prefs.fontStep + 1);
         savePrefs();
         applyReaderPrefsUI();
+        if (isBookPagedMode()) layoutBookPages({ anchorParaIdx: anchorIdx });
       });
 
       // Highlight click, per-page divider edit button & per-paragraph Korean toggle
@@ -6177,7 +6611,7 @@
           const block = renderedBlocks[bIdx];
           if (!block) return;
           paragraphKoOpenMap[block.key] = !(paragraphKoOpenMap[block.key] === true);
-          renderActivePage();
+          renderActivePage({ anchorParaIdx: bIdx });
           return;
         }
         const sel = window.getSelection();
@@ -6227,9 +6661,14 @@
           const markInText = area.querySelector(`.book-mark[data-vocab-idx="${vocabIdx}"]`);
           if (activeMarkEl) activeMarkEl.classList.remove('is-active');
           if (markInText) {
+            if (isBookPagedMode()) {
+              goToBookScreen(getElementBookScreen(markInText), { animate: false });
+              document.getElementById('ebookPageViewport')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            } else {
+              markInText.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            }
             activeMarkEl = markInText;
             activeMarkEl.classList.add('is-active');
-            markInText.scrollIntoView({ behavior: 'smooth', block: 'center' });
           }
           const paraEl = markInText ? markInText.closest('[data-en-para]') : null;
           const bIdx = paraEl ? Number(paraEl.dataset.enPara) : -1;
@@ -6253,9 +6692,14 @@
         const markInText = area.querySelector(markSelector);
         if (activeMarkEl) activeMarkEl.classList.remove('is-active');
         if (markInText) {
+          if (isBookPagedMode()) {
+            goToBookScreen(getElementBookScreen(markInText), { animate: false });
+            document.getElementById('ebookPageViewport')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          } else {
+            markInText.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          }
           activeMarkEl = markInText;
           activeMarkEl.classList.add('is-active');
-          markInText.scrollIntoView({ behavior: 'smooth', block: 'center' });
         }
         const paraEl = markInText ? markInText.closest('[data-en-para]') : null;
         const bIdx = paraEl ? Number(paraEl.dataset.enPara) : -1;
@@ -6442,15 +6886,15 @@
     }
 
     function initEbookNavigation() {
-      // Prev / Next buttons (bottom dock & inline article footer)
-      ['ebookPrevBtn', 'articlePrevPageBtn'].forEach((id) => {
+      // Prev / Next buttons (bottom dock, PC side rails & vertical-mode article footer)
+      ['ebookPrevBtn', 'articlePrevPageBtn', 'ebookSidePrevBtn'].forEach((id) => {
         document.getElementById(id)?.addEventListener('click', () => goToAdjacentPage(-1));
       });
-      ['ebookNextBtn', 'articleNextPageBtn'].forEach((id) => {
+      ['ebookNextBtn', 'articleNextPageBtn', 'ebookSideNextBtn'].forEach((id) => {
         document.getElementById(id)?.addEventListener('click', () => goToAdjacentPage(1));
       });
 
-      // E-book Page Jump Slider (live preview while dragging, immediate jump on release/click)
+      // E-book Page Jump Slider (horizontal screen index in book mode, paper page index in scroll mode)
       const slider = document.getElementById('ebookPageSlider');
       if (slider) {
         const finishScrub = (shouldCommit) => {
@@ -6458,6 +6902,18 @@
           sliderScrubbing = false;
           const preview = document.getElementById('ebookSliderPreview');
           if (preview) preview.classList.remove('is-visible');
+
+          if (isBookPagedMode()) {
+            if (bookTotalScreens <= 1) return;
+            const targetScreen = Math.max(0, Math.min(bookTotalScreens - 1, Number(slider.value) || 0));
+            if (shouldCommit && targetScreen !== bookCurrentScreen) {
+              goToBookScreen(targetScreen, { animate: true });
+              return;
+            }
+            if (wasScrubbing) updateSliderScrubPreview(bookCurrentScreen, false);
+            return;
+          }
+
           const ctx = getActiveBookContext();
           if (!ctx.book || ctx.total <= 1) return;
           const targetIdx = Math.max(0, Math.min(ctx.total - 1, Number(slider.value) || 0));
@@ -6495,8 +6951,27 @@
         window.addEventListener('pointercancel', () => { if (sliderScrubbing) finishScrub(false); });
       }
 
-      // Safe horizontal touch swipe on the reading surface
+      // Safe edge-tap turn on empty left/right margin in Horizontal Book Mode (never conflicts with words/highlights/buttons)
+      const viewport = document.getElementById('ebookPageViewport');
+      if (viewport) {
+        viewport.addEventListener('click', (e) => {
+          if (!isBookPagedMode() || bookTotalScreens <= 1) return;
+          if (hasTextSelection() || isAnyOverlayOpenForSwipe()) return;
+          if (e.target.closest('.word-token, .book-mark, button, a, input, select, textarea')) return;
+          const rect = viewport.getBoundingClientRect();
+          if (!rect.width) return;
+          const ratioX = (e.clientX - rect.left) / rect.width;
+          if (ratioX <= 0.2) {
+            goToBookScreen(bookCurrentScreen - 1, { animate: true, showBoundaryToast: true });
+          } else if (ratioX >= 0.8) {
+            goToBookScreen(bookCurrentScreen + 1, { animate: true, showBoundaryToast: true });
+          }
+        });
+      }
+
+      // Safe horizontal touch swipe on the reading surface (live 1:1 tracking in Book Mode, edge-hint in Scroll Mode)
       const article = document.getElementById('bookReadingArticle');
+      const contentArea = document.getElementById('englishContentArea');
       const swipeHint = document.getElementById('ebookSwipeHint');
       let swipe = null;
 
@@ -6504,6 +6979,10 @@
         if (article) {
           article.style.transition = '';
           article.style.transform = '';
+        }
+        if (contentArea && isBookPagedMode()) {
+          contentArea.classList.remove('is-book-dragging');
+          contentArea.style.transform = `translateX(${-(bookCurrentScreen * bookPageStride)}px)`;
         }
         if (swipeHint) {
           swipeHint.classList.remove('is-visible', 'is-ready', 'is-left', 'is-right');
@@ -6527,8 +7006,14 @@
           if (!e.touches || e.touches.length !== 1) return;
           if (isAnyOverlayOpenForSwipe() || hasTextSelection()) return;
           if (e.target.closest('button, a, input, select, textarea, #ttsControlBar, #articlePageFooter')) return;
+
+          const inBookMode = isBookPagedMode();
           const ctx = getActiveBookContext();
-          if (!ctx.book || ctx.total <= 1) return;
+          if (inBookMode) {
+            if (bookTotalScreens <= 1) return;
+          } else if (!ctx.book || ctx.total <= 1) {
+            return;
+          }
 
           const touch = e.touches[0];
           const edgeGuard = 18;
@@ -6542,6 +7027,7 @@
             startTime: Date.now(),
             locked: null, // null | 'h' | 'v'
             canceled: false,
+            inBookMode,
             ctx
           };
         }, { passive: true });
@@ -6565,7 +7051,7 @@
               swipe.locked = 'v';
               return;
             }
-            if (absX >= 24 && absX > absY * 1.6) {
+            if (absX >= 22 && absX > absY * 1.55) {
               swipe.locked = 'h';
               wordTap = null; // Prevent word-tap popup after a swipe
             } else {
@@ -6581,6 +7067,28 @@
           }
 
           const goingNext = dx < 0;
+          if (swipe.inBookMode && contentArea) {
+            const hasTarget = goingNext ? (bookCurrentScreen < bookTotalScreens - 1) : (bookCurrentScreen > 0);
+            const triggerDist = Math.max(56, Math.min(105, (bookPageWidth || window.innerWidth) * 0.16));
+            const baseOffset = -(bookCurrentScreen * bookPageStride);
+            const visualDx = hasTarget ? dx : Math.sign(dx) * Math.min(28, absX * 0.18);
+            contentArea.classList.add('is-book-dragging');
+            contentArea.style.transform = `translateX(${baseOffset + visualDx}px)`;
+
+            if (swipeHint && absX >= 32) {
+              const isReady = hasTarget && absX >= triggerDist;
+              swipeHint.classList.remove('is-left', 'is-right', 'is-ready');
+              swipeHint.classList.add('is-visible', goingNext ? 'is-right' : 'is-left');
+              if (isReady) swipeHint.classList.add('is-ready');
+              if (goingNext) {
+                swipeHint.textContent = hasTarget ? `다음 ${bookCurrentScreen + 2}/${bookTotalScreens} ›` : '마지막 화면';
+              } else {
+                swipeHint.textContent = hasTarget ? `‹ 이전 ${bookCurrentScreen}/${bookTotalScreens}` : '첫 화면';
+              }
+            }
+            return;
+          }
+
           const targetPage = goingNext ? swipe.ctx.nextPage : swipe.ctx.prevPage;
           const triggerDist = Math.max(72, Math.min(115, window.innerWidth * 0.2));
           const damped = Math.sign(dx) * Math.min(targetPage ? 34 : 14, absX * (targetPage ? 0.26 : 0.12));
@@ -6608,17 +7116,33 @@
           if (!swipe) return;
           const s = swipe;
           swipe = null;
-          clearSwipeVisuals();
-          if (isCancel || s.canceled || s.locked !== 'h') return;
-          if (hasTextSelection() || isAnyOverlayOpenForSwipe()) return;
+          if (swipeHint) swipeHint.classList.remove('is-visible', 'is-ready', 'is-left', 'is-right');
+
+          if (isCancel || s.canceled || s.locked !== 'h' || hasTextSelection() || isAnyOverlayOpenForSwipe()) {
+            clearSwipeVisuals();
+            return;
+          }
 
           const dx = s.lastX - s.startX;
           const dy = s.lastY - s.startY;
           const absX = Math.abs(dx);
           const absY = Math.abs(dy);
           const elapsed = Date.now() - s.startTime;
-          const triggerDist = Math.max(72, Math.min(115, window.innerWidth * 0.2));
 
+          if (s.inBookMode) {
+            const triggerDist = Math.max(56, Math.min(105, (bookPageWidth || window.innerWidth) * 0.16));
+            const isQuickFlick = elapsed <= 260 && absX >= 36 && absX > absY * 1.6;
+            const isLongDrag = elapsed <= 950 && absX >= triggerDist && absX > absY * 1.5;
+            if ((isQuickFlick || isLongDrag) && goToBookScreen(bookCurrentScreen + (dx < 0 ? 1 : -1), { animate: true, showBoundaryToast: true })) {
+              return;
+            }
+            // Snap smoothly back to current screen
+            applyBookScreenTransform(bookCurrentScreen, { animate: true });
+            return;
+          }
+
+          clearSwipeVisuals();
+          const triggerDist = Math.max(72, Math.min(115, window.innerWidth * 0.2));
           if (elapsed <= 950 && absX >= triggerDist && absX > absY * 1.6) {
             goToAdjacentPage(dx < 0 ? 1 : -1);
           }
@@ -6628,11 +7152,11 @@
         article.addEventListener('touchcancel', () => finishTouchSwipe(true), { passive: true });
       }
 
-      // Live scroll-spy for Continuous Chapter Reading mode
+      // Live scroll-spy for Vertical Scroll Mode ('scroll')
       let scrollSpyRaf = 0;
       const runScrollSpy = () => {
         scrollSpyRaf = 0;
-        if (prefs.readingMode !== 'continuous' || sliderScrubbing) return;
+        if (prefs.readingMode !== 'scroll' || sliderScrubbing) return;
         if (Date.now() < programmaticScrollUntil) return;
         const area = document.getElementById('englishContentArea');
         if (!area) return;
@@ -6664,9 +7188,22 @@
         }
       };
       window.addEventListener('scroll', () => {
-        if (prefs.readingMode !== 'continuous' || scrollSpyRaf) return;
+        if (prefs.readingMode !== 'scroll' || scrollSpyRaf) return;
         scrollSpyRaf = requestAnimationFrame(runScrollSpy);
       }, { passive: true });
+
+      // Recalculate multi-column pagination automatically on resize, orientation change, or webfont load
+      window.addEventListener('resize', () => {
+        if (isBookPagedMode()) scheduleBookRelayout();
+      }, { passive: true });
+      window.addEventListener('orientationchange', () => {
+        if (isBookPagedMode()) scheduleBookRelayout();
+      }, { passive: true });
+      if (document.fonts && document.fonts.ready) {
+        document.fonts.ready.then(() => {
+          if (isBookPagedMode()) scheduleBookRelayout();
+        }).catch(() => {});
+      }
 
       // PC keyboard ArrowLeft / ArrowRight navigation (ignored when typing or inside controls/modals)
       document.addEventListener('keydown', (e) => {
@@ -6675,6 +7212,12 @@
         const active = document.activeElement;
         if (active && (active.matches('input, textarea, select') || active.isContentEditable)) return;
         if (isAnyOverlayOpenForSwipe()) return;
+        if (isBookPagedMode()) {
+          if (bookTotalScreens <= 1) return;
+          e.preventDefault();
+          goToBookScreen(bookCurrentScreen + (e.key === 'ArrowRight' ? 1 : -1), { animate: true, showBoundaryToast: true });
+          return;
+        }
         const ctx = getActiveBookContext();
         if (!ctx.book || ctx.total <= 1) return;
         e.preventDefault();
@@ -6691,7 +7234,7 @@
       initTts();
       initEbookNavigation();
       initFirebase();
-      if (prefs.readingMode === 'continuous') {
+      if (prefs.readingMode === 'scroll') {
         const initialPage = getActivePage();
         const initialCtx = getActiveBookContext(initialPage);
         if (initialPage && initialCtx.index > 0) {
