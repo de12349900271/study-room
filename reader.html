@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ko" class="dark">
 <head>
-  <link rel="manifest" href="./manifest.json?v=2026.12.23.67" />
+  <link rel="manifest" href="./manifest.json?v=2026.12.23.68" />
   <meta name="theme-color" content="#0B0D11" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black" />
@@ -408,7 +408,7 @@
     .word-tool-btn:disabled { opacity: 0.4; pointer-events: none; }
     #popSaveVocabBtn:disabled { opacity: 0.5; pointer-events: none; }
 
-    /* Listen (browser TTS) */
+    /* Listen (Gemini TTS with browser speech fallback) */
     .reader-en-col { border-radius: 8px; scroll-margin-top: 96px; transition: background-color 0.2s ease, box-shadow 0.2s ease; }
     .reader-para-row.is-tts-active .reader-en-col {
       background: rgba(56, 189, 248, 0.085);
@@ -438,6 +438,25 @@
       .reader-en-col { position: relative; padding-right: 48px; min-height: 36px; }
       .para-tts-btn { position: absolute; top: 0; right: 0; }
     }
+    .tts-engine-switch {
+      display: inline-flex;
+      gap: 3px;
+      padding: 3px;
+      border-radius: 12px;
+      background: #0B0D11;
+      border: 1px solid rgba(255, 255, 255, 0.1);
+    }
+    .tts-engine-switch button {
+      min-height: 34px;
+      padding: 0 10px;
+      border-radius: 9px;
+      font-size: 11.5px;
+      font-weight: 700;
+      white-space: nowrap;
+      color: #9AA3B2;
+      transition: background-color 0.15s ease, color 0.15s ease;
+    }
+    .tts-engine-switch button[aria-pressed="true"] { background: rgba(56, 189, 248, 0.2); color: #7DD3FC; }
     #ttsMiniBar {
       position: fixed;
       z-index: 70;
@@ -459,9 +478,6 @@
       bottom: max(80px, calc(76px + env(safe-area-inset-bottom, 0px))) !important;
     }
     body.tts-active #toastRoot { bottom: calc(140px + env(safe-area-inset-bottom, 0px)); }
-    body.tts-unsupported #ttsControlBar,
-    body.tts-unsupported #selListenBtn,
-    body.tts-unsupported .para-tts-btn { display: none !important; }
 
     /* AI Tip Card */
     #aiTipModalCard {
@@ -1081,11 +1097,15 @@
         <p id="chapterMetaKo" class="font-ko text-xs sm:text-[13px] text-inkMuted"></p>
       </header>
 
-      <!-- Listen Controls (browser built-in speechSynthesis, no API usage) -->
+      <!-- Listen Controls (Gemini TTS, falls back to browser speechSynthesis) -->
       <div id="ttsControlBar" role="group" aria-label="원어 듣기" class="flex flex-wrap items-center gap-2">
         <button id="ttsPlayPageBtn" type="button" class="min-h-[40px] min-w-[112px] px-3.5 rounded-xl bg-skyStudio/15 hover:bg-skyStudio/25 border border-skyStudio/40 text-skyStudio text-xs font-extrabold active:scale-95 transition whitespace-nowrap">🔊 전체 듣기</button>
         <button id="ttsStopBtn" type="button" disabled class="min-h-[40px] px-3 rounded-xl bg-white/[0.05] hover:bg-white/[0.11] border border-white/[0.1] text-inkSecondary text-xs font-bold active:scale-95 transition whitespace-nowrap disabled:opacity-40 disabled:pointer-events-none">⏹ 정지</button>
         <select data-tts-rate aria-label="읽기 속도" class="min-h-[40px] px-2.5 rounded-xl bg-[#0B0D11] border border-white/[0.1] text-xs font-semibold text-inkPrimary"></select>
+        <div class="tts-engine-switch" role="group" aria-label="음성 엔진 선택">
+          <button type="button" data-tts-engine="gemini" aria-pressed="false">✨ Gemini 고음질</button>
+          <button type="button" data-tts-engine="browser" aria-pressed="false">기본 브라우저</button>
+        </div>
         <select id="ttsVoiceSelect" aria-label="영어 음성 선택" class="min-h-[40px] flex-1 min-w-[140px] sm:max-w-[280px] px-2.5 rounded-xl bg-[#0B0D11] border border-white/[0.1] text-xs font-semibold text-inkPrimary"></select>
       </div>
 
@@ -1628,6 +1648,7 @@
         <div class="rounded-xl bg-[#0B0D11]/70 border border-white/[0.07] p-3 text-[11.5px] text-inkSecondary leading-relaxed space-y-1">
           <p>• 사진 OCR·번역: <code class="font-mono text-gold">gemini-3.8-flash</code> (우선) → <code class="font-mono text-skyStudio">gemini-3.5-flash-lite</code> (예비)</p>
           <p>• 문장 ✨ AI 팁: <code class="font-mono text-gold">gemini-3.5-flash-lite</code> (기본) → <code class="font-mono text-skyStudio">gemini-3.8-flash</code> (예비)</p>
+          <p>• 원어 듣기: <code class="font-mono text-gold">gemini-3.8-flash-lite-tts</code> (실패 시 기본 브라우저 음성)</p>
         </div>
         <div class="flex items-center justify-between gap-2">
           <button id="deleteAiKeyBtn" type="button" class="px-3 py-2 rounded-xl bg-roseStudio/12 hover:bg-roseStudio/20 border border-roseStudio/30 text-roseStudio text-xs font-bold transition">키 삭제</button>
@@ -1670,7 +1691,7 @@
   <div id="toastRoot" class="fixed bottom-6 left-1/2 -translate-x-1/2 z-[9999] pointer-events-none"></div>
 
   <script>
-    const APP_VERSION = '2026.12.23.67';
+    const APP_VERSION = '2026.12.23.68';
     const STORAGE_VOCAB_KEY = 'dual_sub_room_saved_vocab_v2';
     const STORAGE_GEMINI_KEY = 'dual_sub_room_gemini_api_key_v1';
     const STORAGE_BOOK_PAGES_KEY = 'dual_sub_room_book_pages_v2';
@@ -2167,17 +2188,33 @@
       } catch (e) {}
     }
 
-    // ==================== Listen: Browser Speech Synthesis (no API usage) ====================
+    // ==================== Listen: Gemini TTS with Browser Speech Synthesis fallback ====================
     const STORAGE_TTS_KEY = 'dual_sub_room_reader_tts_v1';
     const TTS_RATES = [0.75, 0.9, 1, 1.2, 1.5];
     const TTS_MAX_CHUNK = 160; // Some engines cut off utterances that run longer than ~15s
     const TTS_START_TIMEOUT_MS = 6000;
     const TTS_SUPPORTED = 'speechSynthesis' in window && 'SpeechSynthesisUtterance' in window;
 
+    const GEMINI_TTS_URL = 'https://generativelanguage.googleapis.com/v1beta/interactions';
+    const GEMINI_TTS_MODELS = ['gemini-3.8-flash-lite-tts', 'gemini-3.8-flash-tts']; // 2nd only if the 1st no longer exists
+    const GEMINI_TTS_TIMEOUT_MS = 40000;
+    // TTS request quotas are small, so one request covers several sentences (never crossing a paragraph)
+    const GEMINI_TTS_GROUP_MIN = 350;
+    const GEMINI_TTS_GROUP_MAX = 900;
+    const GEMINI_TTS_VOICES = [
+      ['Kore', '또렷하고 단단한'], ['Puck', '경쾌한'], ['Charon', '설명하는 듯한'], ['Zephyr', '밝은'], ['Fenrir', '활기찬'],
+      ['Leda', '앳된'], ['Orus', '단단한'], ['Aoede', '산뜻한'], ['Callirrhoe', '느긋한'], ['Autonoe', '밝은'],
+      ['Enceladus', '숨결 섞인'], ['Iapetus', '맑은'], ['Umbriel', '느긋한'], ['Algieba', '매끄러운'], ['Despina', '매끄러운'],
+      ['Erinome', '맑은'], ['Algenib', '거친 질감'], ['Rasalgethi', '설명하는 듯한'], ['Laomedeia', '경쾌한'], ['Achernar', '부드러운'],
+      ['Alnilam', '단단한'], ['Schedar', '고른'], ['Gacrux', '성숙한'], ['Pulcherrima', '당찬'], ['Achird', '친근한'],
+      ['Zubenelgenubi', '편안한 일상체'], ['Vindemiatrix', '온화한'], ['Sadachbia', '생기 있는'], ['Sadaltager', '지적인'], ['Sulafat', '따뜻한']
+    ];
+
     let ttsPrefs = loadTtsPrefs();
     let ttsSelectionText = '';
     let ttsVoiceListSig = null;
-    // session: { mode: 'page'|'para'|'sel', queue: [{ text, paraIdx }], pos, offset, paused, sig, paraTotal }
+    // session: { mode: 'page'|'para'|'sel', engine, queue: [{ text, paraIdx, gStart, gEnd, gText }], pos, offset, audioTime, loading, paused, sig, paraTotal }
+    // The browser engine speaks queue items one by one; Gemini speaks the whole group (gStart..gEnd) an item belongs to.
     let ttsSession = null;
     let ttsToken = 0; // Bumped on every speak/cancel so events from older utterances are ignored
     let ttsUtterance = null; // Kept referenced: Chrome may drop onend if the utterance is garbage-collected
@@ -2189,7 +2226,9 @@
       try { saved = JSON.parse(localStorage.getItem(STORAGE_TTS_KEY) || 'null'); } catch (e) {}
       return {
         rate: saved && TTS_RATES.includes(saved.rate) ? saved.rate : 1,
-        voice: saved && typeof saved.voice === 'string' ? saved.voice : 'lang:en-US'
+        voice: saved && typeof saved.voice === 'string' ? saved.voice : 'lang:en-US',
+        engine: saved && saved.engine === 'browser' ? 'browser' : 'gemini',
+        geminiVoice: saved && GEMINI_TTS_VOICES.some(v => v[0] === saved.geminiVoice) ? saved.geminiVoice : 'Kore'
       };
     }
 
@@ -2236,10 +2275,16 @@
 
     function renderTtsVoiceOptions() {
       const sel = document.getElementById('ttsVoiceSelect');
-      const voices = getEnglishVoices();
-      const sig = voices.map(ttsVoiceKey).join('\n');
+      const isGemini = ttsPrefs.engine === 'gemini';
+      const voices = isGemini ? [] : getEnglishVoices();
+      const sig = ttsPrefs.engine + '\n' + voices.map(ttsVoiceKey).join('\n');
       if (!sel || sig === ttsVoiceListSig) return;
       ttsVoiceListSig = sig;
+      if (isGemini) {
+        sel.innerHTML = GEMINI_TTS_VOICES.map(([name, desc]) => `<option value="${name}">✨ ${name} · ${desc}</option>`).join('');
+        sel.value = ttsPrefs.geminiVoice;
+        return;
+      }
       const regionNames = { 'en-us': '미국식', 'en-gb': '영국식', 'en-au': '호주식', 'en-in': '인도식', 'en-ca': '캐나다식', 'en-ie': '아일랜드식' };
       const options = [
         '<option value="lang:en-US">🇺🇸 미국식 (자동)</option>',
@@ -2289,20 +2334,314 @@
       return chunks.filter(c => /[\p{L}\p{N}]/u.test(c));
     }
 
+    // Marks which consecutive chunks are sent to Gemini together. Groups close at a sentence end whenever possible.
+    function ttsAssignGroups(queue) {
+      let start = 0;
+      let text = '';
+      const close = (end) => {
+        for (let i = start; i < end; i++) Object.assign(queue[i], { gStart: start, gEnd: end, gText: text });
+        start = end;
+        text = '';
+      };
+      queue.forEach((item, i) => {
+        if (i > start) {
+          const prev = queue[i - 1];
+          const sentenceEnded = /[.!?…]["'”’)\]]*$/.test(prev.text);
+          if (prev.paraIdx !== item.paraIdx
+            || (text.length >= GEMINI_TTS_GROUP_MIN && sentenceEnded)
+            || text.length + item.text.length + 1 > GEMINI_TTS_GROUP_MAX) close(i);
+        }
+        text = text ? `${text} ${item.text}` : item.text;
+      });
+      close(queue.length);
+      return queue;
+    }
+
+    // ---- Generated audio cache: memory (recent) + IndexedDB (persistent, oldest removed first)
+    const TTS_CACHE_DB = 'study_room_tts_cache_v1';
+    const TTS_CACHE_STORE = 'audio';
+    const TTS_CACHE_MAX_BYTES = 200 * 1024 * 1024; // ~70 minutes of 24kHz WAV
+    const TTS_MEMORY_MAX = 8;
+    const ttsMemoryCache = new Map();
+    let ttsDbPromise = null;
+
+    function ttsOpenDb() {
+      if (!ttsDbPromise) {
+        ttsDbPromise = new Promise((resolve, reject) => {
+          const req = indexedDB.open(TTS_CACHE_DB, 1);
+          req.onupgradeneeded = () => {
+            req.result.createObjectStore(TTS_CACHE_STORE, { keyPath: 'key' }).createIndex('usage', ['usedAt', 'size']);
+          };
+          req.onsuccess = () => {
+            req.result.onclose = () => { ttsDbPromise = null; };
+            req.result.onversionchange = () => { req.result.close(); ttsDbPromise = null; };
+            resolve(req.result);
+          };
+          req.onerror = () => reject(req.error);
+        });
+        ttsDbPromise.catch(() => { ttsDbPromise = null; });
+      }
+      return ttsDbPromise;
+    }
+
+    function ttsRemember(key, blob) {
+      ttsMemoryCache.delete(key);
+      ttsMemoryCache.set(key, blob);
+      if (ttsMemoryCache.size > TTS_MEMORY_MAX) ttsMemoryCache.delete(ttsMemoryCache.keys().next().value);
+    }
+
+    // Cache problems (private mode, full disk) never block playback
+    async function ttsCacheGet(key) {
+      if (ttsMemoryCache.has(key)) return ttsMemoryCache.get(key);
+      try {
+        const db = await ttsOpenDb();
+        const row = await new Promise((resolve, reject) => {
+          const req = db.transaction(TTS_CACHE_STORE).objectStore(TTS_CACHE_STORE).get(key);
+          req.onsuccess = () => resolve(req.result);
+          req.onerror = () => reject(req.error);
+        });
+        if (!row || !row.blob || !row.blob.size) return null;
+        ttsRemember(key, row.blob);
+        if (Date.now() - row.usedAt > 86400000) ttsCachePut(key, row.blob);
+        return row.blob;
+      } catch (e) {
+        return null;
+      }
+    }
+
+    async function ttsCachePut(key, blob) {
+      ttsRemember(key, blob);
+      try {
+        const db = await ttsOpenDb();
+        const store = db.transaction(TTS_CACHE_STORE, 'readwrite').objectStore(TTS_CACHE_STORE);
+        store.put({ key, blob, size: blob.size, usedAt: Date.now() });
+        let total = 0;
+        store.index('usage').openKeyCursor(null, 'prev').onsuccess = (e) => { // Newest first; sizes come from the index key
+          const cur = e.target.result;
+          if (!cur) return;
+          total += cur.key[1];
+          if (total > TTS_CACHE_MAX_BYTES) store.delete(cur.primaryKey);
+          cur.continue();
+        };
+      } catch (e) {}
+    }
+
+    async function ttsCacheDelete(key) {
+      ttsMemoryCache.delete(key);
+      try {
+        const db = await ttsOpenDb();
+        db.transaction(TTS_CACHE_STORE, 'readwrite').objectStore(TTS_CACHE_STORE).delete(key);
+      } catch (e) {}
+    }
+
+    // ---- Gemini Interactions API
+    const ttsInflight = new Map(); // Same text requested twice (prefetch + playback) shares one request
+    let geminiTtsSendLanguage = true;
+    let geminiTtsBlocked = null; // { kind, until }: after quota/key errors, skip requests that would fail anyway
+
+    async function requestGeminiTts(model, apiKey, text, voice, signal) {
+      const speech = { voice };
+      if (geminiTtsSendLanguage) speech.language = 'en-US';
+      const res = await fetch(GEMINI_TTS_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
+        signal,
+        body: JSON.stringify({
+          model,
+          store: false,
+          input: [{ type: 'user_input', content: [{ type: 'text', text }] }],
+          response_format: { type: 'audio' },
+          generation_config: { speech_config: [speech] }
+        })
+      });
+      if (!res.ok) {
+        const kind = await classifyGeminiHttpError(res);
+        // `language` is in the API reference but not in the TTS guide: if it gets rejected, rely on auto detection
+        if (res.status === 400 && kind === 'unknown' && geminiTtsSendLanguage) {
+          geminiTtsSendLanguage = false;
+          return requestGeminiTts(model, apiKey, text, voice, signal);
+        }
+        throw makeAiError(kind);
+      }
+      const body = await res.json();
+      const audio = (Array.isArray(body.steps) ? body.steps : [])
+        .filter(s => s && s.type === 'model_output')
+        .flatMap(s => s.content || [])
+        .filter(part => part && part.type === 'audio' && part.data)
+        .pop();
+      if (!audio || (body.status && body.status !== 'completed')) throw makeAiError('format');
+      const bin = atob(audio.data);
+      const bytes = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      return new Blob([bytes], { type: audio.mime_type || 'audio/wav' });
+    }
+
+    async function generateGeminiTts(key, text, voice) {
+      const apiKey = getGeminiApiKey();
+      if (!apiKey) throw makeAiError('nokey');
+      if (navigator.onLine === false) throw makeAiError('network');
+      if (geminiTtsBlocked && Date.now() < geminiTtsBlocked.until) throw makeAiError(geminiTtsBlocked.kind);
+      const ctrl = new AbortController();
+      const timer = setTimeout(() => ctrl.abort(), GEMINI_TTS_TIMEOUT_MS);
+      try {
+        let blob;
+        try {
+          blob = await requestGeminiTts(GEMINI_TTS_MODELS[0], apiKey, text, voice, ctrl.signal);
+        } catch (err) {
+          if (err.aiKind !== 'model') throw err;
+          blob = await requestGeminiTts(GEMINI_TTS_MODELS[1], apiKey, text, voice, ctrl.signal);
+        }
+        ttsCachePut(key, blob);
+        return blob;
+      } catch (err) {
+        const wrapped = err && err.aiKind ? err : makeAiError(ctrl.signal.aborted ? 'timeout' : 'network');
+        const blockMs = { rate: 30000, daily: 30 * 60000, key: 5 * 60000, forbidden: 5 * 60000, billing: 5 * 60000 }[wrapped.aiKind];
+        if (blockMs && apiKey === getGeminiApiKey()) geminiTtsBlocked = { kind: wrapped.aiKind, until: Date.now() + blockMs };
+        throw wrapped;
+      } finally {
+        clearTimeout(timer);
+      }
+    }
+
+    function geminiTtsKey(text) {
+      return `gemini-3.8-tts|${ttsPrefs.geminiVoice}|${text}`;
+    }
+
+    async function getGeminiTtsAudio(text) {
+      const voice = ttsPrefs.geminiVoice;
+      const key = geminiTtsKey(text);
+      const cached = await ttsCacheGet(key);
+      if (cached) return cached;
+      if (!ttsInflight.has(key)) {
+        ttsInflight.set(key, generateGeminiTts(key, text, voice).finally(() => ttsInflight.delete(key)));
+      }
+      return ttsInflight.get(key);
+    }
+
+    // ---- <audio> playback (one shared element, so the first tap unlocks it for later async plays on iOS)
+    const ttsAudio = new Audio();
+    ttsAudio.preload = 'auto';
+    let ttsAudioUrl = '';
+    let ttsUnlocked = false;
+
+    function ttsUnlockPlayback() {
+      if (ttsUnlocked) return;
+      ttsUnlocked = true;
+      try {
+        ttsAudio.src = 'data:audio/wav;base64,UklGRiYAAABXQVZFZm10IBAAAAABAAEAwF0AAIC7AAACABAAZGF0YQIAAAAAAA==';
+        const p = ttsAudio.play();
+        if (p) p.catch(() => {});
+        if (TTS_SUPPORTED) { // Keeps the browser fallback usable once the tap gesture has expired
+          const u = new SpeechSynthesisUtterance(' ');
+          u.volume = 0;
+          window.speechSynthesis.speak(u);
+        }
+      } catch (e) {}
+    }
+
+    function ttsReleaseAudio() {
+      ttsAudio.onended = ttsAudio.onerror = ttsAudio.onloadedmetadata = null;
+      ttsAudio.pause();
+      if (ttsAudioUrl) {
+        ttsAudio.removeAttribute('src');
+        URL.revokeObjectURL(ttsAudioUrl);
+        ttsAudioUrl = '';
+      }
+    }
+
+    const TTS_FALLBACK_REASONS = {
+      nokey: 'Gemini API 키가 없어요',
+      key: 'Gemini API 키가 올바르지 않아요',
+      forbidden: '이 API 키로는 Gemini 음성을 쓸 수 없어요',
+      billing: 'Gemini 결제 설정을 확인해 주세요',
+      rate: 'Gemini 요청이 잠시 몰렸어요',
+      daily: '오늘의 Gemini 음성 한도를 다 썼어요',
+      network: '네트워크에 연결할 수 없어요',
+      timeout: 'Gemini 응답이 늦어지고 있어요'
+    };
+    let ttsNoKeyNotified = false;
+
+    // Reads the rest of this session with the browser voice. The next play tries Gemini again.
+    function ttsFallbackToBrowser(kind) {
+      const session = ttsSession;
+      if (!session) return;
+      session.engine = 'browser';
+      session.loading = false;
+      session.audioTime = 0;
+      session.offset = 0;
+      if (kind !== 'nokey' || !ttsNoKeyNotified) {
+        showToast(`🔊 ${TTS_FALLBACK_REASONS[kind] || 'Gemini 음성을 만들지 못했어요'}. 기본 음성으로 읽을게요.`, 3200);
+      }
+      if (kind === 'nokey') ttsNoKeyNotified = true;
+      ttsSpeakCurrent();
+    }
+
+    async function ttsSpeakGemini(session) {
+      ttsHalt();
+      ttsUnlockPlayback(); // Must run synchronously inside the tap
+      const token = ttsToken;
+      const item = session.queue[session.pos];
+      session.pos = item.gStart;
+      session.loading = true;
+      ttsSyncUI();
+
+      let blob;
+      try {
+        blob = await getGeminiTtsAudio(item.gText);
+      } catch (err) {
+        if (token === ttsToken) ttsFallbackToBrowser(err && err.aiKind);
+        return;
+      }
+      if (token !== ttsToken) return;
+
+      const key = geminiTtsKey(item.gText);
+      const startAt = session.audioTime;
+      ttsReleaseAudio();
+      ttsAudioUrl = URL.createObjectURL(blob);
+      ttsAudio.onended = () => { if (token === ttsToken) ttsAdvance(item.gEnd); };
+      ttsAudio.onerror = () => {
+        if (token !== ttsToken) return;
+        ttsCacheDelete(key);
+        ttsFallbackToBrowser('format');
+      };
+      ttsAudio.onloadedmetadata = () => {
+        if (token === ttsToken && startAt > 0) ttsAudio.currentTime = startAt;
+      };
+      ttsAudio.src = ttsAudioUrl;
+      ttsAudio.defaultPlaybackRate = ttsPrefs.rate; // Loading a new src resets playbackRate to this
+      ttsAudio.playbackRate = ttsPrefs.rate;
+      try {
+        await ttsAudio.play();
+      } catch (err) {
+        // Decode errors are handled by onerror
+        if (token === ttsToken && err && err.name === 'NotAllowedError') {
+          session.loading = false;
+          ttsPause();
+          showToast('▶ 음성이 준비됐어요. 재생 버튼을 한 번 더 눌러 주세요.', 3200);
+        }
+        return;
+      }
+      if (token !== ttsToken) return;
+      session.loading = false;
+      ttsSyncUI();
+      // Prepare the next part so there is no gap; failures surface only when that part is reached
+      const next = session.queue[item.gEnd];
+      if (next) getGeminiTtsAudio(next.gText).catch(() => {});
+    }
+
     function ttsPageSig() {
       return JSON.stringify(renderedBlocks.map(b => [b.key, b.combinedEn || '']));
     }
 
     function ttsStart(mode, items) {
-      if (!TTS_SUPPORTED) return;
       ttsHalt();
-      const queue = items.flatMap(it => splitForSpeech(it.text).map(text => ({ text, paraIdx: it.paraIdx })));
+      const queue = ttsAssignGroups(items.flatMap(it => splitForSpeech(it.text).map(text => ({ text, paraIdx: it.paraIdx }))));
       if (queue.length === 0) {
         ttsStop();
         showToast('읽을 영어 문장이 없어요.');
         return;
       }
-      ttsSession = { mode, queue, pos: 0, offset: 0, paused: false, retried: false, sig: ttsPageSig(), paraTotal: items.length };
+      ttsSession = { mode, engine: ttsPrefs.engine, queue, pos: 0, offset: 0, audioTime: 0, loading: false, paused: false, retried: false, sig: ttsPageSig(), paraTotal: items.length };
       renderTtsVoiceOptions();
       ttsSpeakCurrent();
     }
@@ -2319,6 +2658,7 @@
       clearTimeout(ttsSpeakTimer);
       clearInterval(ttsWatchdog);
       ttsUtterance = null;
+      ttsReleaseAudio();
       if (!TTS_SUPPORTED) return false;
       const synth = window.speechSynthesis;
       const wasBusy = synth.speaking || synth.pending;
@@ -2337,6 +2677,8 @@
     function ttsPause() {
       if (!ttsSession || ttsSession.paused) return;
       ttsSession.paused = true;
+      if (ttsSession.engine === 'gemini' && !ttsSession.loading && ttsAudioUrl) ttsSession.audioTime = ttsAudio.currentTime;
+      ttsSession.loading = false;
       ttsHalt();
       ttsSyncUI();
     }
@@ -2359,6 +2701,31 @@
     function ttsSpeakCurrent() {
       const session = ttsSession;
       if (!session) return;
+      if (session.engine === 'gemini') ttsSpeakGemini(session);
+      else ttsSpeakBrowser(session);
+    }
+
+    function ttsAdvance(nextPos) {
+      const session = ttsSession;
+      const prevPara = session.queue[session.pos].paraIdx;
+      session.pos = nextPos;
+      session.offset = 0;
+      session.audioTime = 0;
+      session.retried = false;
+      if (session.pos >= session.queue.length) {
+        ttsStop();
+        return;
+      }
+      const nextPara = session.queue[session.pos].paraIdx;
+      if (session.mode === 'page' && nextPara !== prevPara) ttsFollowParagraph(prevPara, nextPara);
+      ttsSpeakCurrent();
+    }
+
+    function ttsSpeakBrowser(session) {
+      if (!TTS_SUPPORTED) {
+        ttsFail('⚠️ 이 브라우저는 기본 음성 읽기를 지원하지 않아요.');
+        return;
+      }
       const wasBusy = ttsHalt();
       const token = ttsToken;
       const item = session.queue[session.pos];
@@ -2370,20 +2737,7 @@
       let idleTicks = 0;
       const speakAt = Date.now();
 
-      const advance = () => {
-        if (token !== ttsToken) return;
-        const prevPara = item.paraIdx;
-        session.pos++;
-        session.offset = 0;
-        session.retried = false;
-        if (session.pos >= session.queue.length) {
-          ttsStop();
-          return;
-        }
-        const nextPara = session.queue[session.pos].paraIdx;
-        if (session.mode === 'page' && nextPara !== prevPara) ttsFollowParagraph(prevPara, nextPara);
-        ttsSpeakCurrent();
-      };
+      const advance = () => { if (token === ttsToken) ttsAdvance(session.pos + 1); };
       u.onstart = () => { if (token === ttsToken) started = true; };
       u.onboundary = (e) => {
         if (token !== ttsToken) return;
@@ -2460,9 +2814,26 @@
       miniBtn.textContent = s && s.paused ? '▶' : '⏸';
       miniBtn.setAttribute('aria-label', s && s.paused ? '이어 듣기' : '일시정지');
       document.getElementById('ttsMiniLabel').textContent = !s ? ''
+        : s.loading ? '✨ 음성 준비 중…'
         : s.mode === 'page' ? `문단 ${item.paraIdx + 1}/${s.paraTotal}`
         : s.mode === 'para' ? `문단 ${item.paraIdx + 1}`
         : '선택 구절';
+    }
+
+    function ttsSyncEngineUI() {
+      document.querySelectorAll('[data-tts-engine]').forEach((btn) => {
+        btn.setAttribute('aria-pressed', String(btn.dataset.ttsEngine === ttsPrefs.engine));
+      });
+      renderTtsVoiceOptions();
+    }
+
+    // Applies an engine/voice change to the current session, restarting the part being read
+    function ttsRestartCurrent() {
+      if (!ttsSession) return;
+      ttsSession.engine = ttsPrefs.engine;
+      ttsSession.offset = 0;
+      ttsSession.audioTime = 0;
+      if (!ttsSession.paused) ttsSpeakCurrent();
     }
 
     // Only the English part of the selection (skips translations, buttons, and inline page markers)
@@ -2490,12 +2861,8 @@
     }
 
     function initTts() {
-      if (!TTS_SUPPORTED) {
-        document.body.classList.add('tts-unsupported');
-        return;
-      }
-      const synth = window.speechSynthesis;
-      try { synth.cancel(); } catch (e) {} // Chrome can keep speaking across a reload
+      const synth = TTS_SUPPORTED ? window.speechSynthesis : null;
+      try { if (synth) synth.cancel(); } catch (e) {} // Chrome can keep speaking across a reload
 
       const rateSelects = document.querySelectorAll('[data-tts-rate]');
       rateSelects.forEach((sel) => {
@@ -2505,18 +2872,33 @@
           ttsPrefs.rate = Number(sel.value);
           rateSelects.forEach((other) => { other.value = sel.value; });
           saveTtsPrefs();
-          if (ttsSession && !ttsSession.paused) ttsSpeakCurrent();
+          if (!ttsSession || ttsSession.paused) return;
+          if (ttsSession.engine === 'browser') ttsSpeakCurrent();
+          else ttsAudio.playbackRate = ttsPrefs.rate; // No need to restart
         });
       });
       document.getElementById('ttsVoiceSelect').addEventListener('change', (e) => {
-        ttsPrefs.voice = e.target.value;
+        if (ttsPrefs.engine === 'gemini') ttsPrefs.geminiVoice = e.target.value;
+        else ttsPrefs.voice = e.target.value;
         saveTtsPrefs();
-        if (ttsSession && !ttsSession.paused) ttsSpeakCurrent();
+        if (ttsPrefs.engine === 'gemini') ttsRestartCurrent();
+        else if (ttsSession && !ttsSession.paused) ttsSpeakCurrent();
+      });
+      document.querySelectorAll('[data-tts-engine]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          if (ttsPrefs.engine === btn.dataset.ttsEngine) return;
+          ttsPrefs.engine = btn.dataset.ttsEngine;
+          saveTtsPrefs();
+          ttsSyncEngineUI();
+          ttsRestartCurrent();
+          if (ttsPrefs.engine === 'gemini' && !getGeminiApiKey()) showToast('🔑 AI 키를 등록하면 Gemini 음성으로 들을 수 있어요.', 3200);
+        });
       });
 
       // Voices can arrive late, or without any event on some mobile browsers: listen and also poll for a while
-      renderTtsVoiceOptions();
-      if (synth.addEventListener) synth.addEventListener('voiceschanged', renderTtsVoiceOptions);
+      ttsSyncEngineUI();
+      if (!synth) { /* Gemini only */ }
+      else if (synth.addEventListener) synth.addEventListener('voiceschanged', renderTtsVoiceOptions);
       else synth.onvoiceschanged = renderTtsVoiceOptions;
       let polls = 0;
       const pollTimer = setInterval(() => {
@@ -5763,6 +6145,7 @@
           return;
         }
         try { localStorage.setItem(STORAGE_GEMINI_KEY, val); } catch (err) {}
+        geminiTtsBlocked = null;
         updateAiKeyButtonUI();
         closeAiKeyModal();
         showToast('🔑 Gemini API 키가 저장되었어요!');
