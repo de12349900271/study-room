@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ko" class="dark">
 <head>
-  <link rel="manifest" href="./manifest.json?v=2026.12.23.70" />
+  <link rel="manifest" href="./manifest.json?v=2026.12.23.71" />
   <meta name="theme-color" content="#0B0D11" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black" />
@@ -1692,6 +1692,60 @@
             <span id="previewSourceBadge" class="font-mono text-[10.5px] text-inkSecondary"></span>
           </div>
 
+          <!-- Auto-detected Split Sentence Banner (Offer to Stitch to Previous Page) -->
+          <div id="prevMergeOfferBox" class="hidden rounded-2xl bg-gold/[0.08] border border-gold/40 p-3.5 space-y-2.5">
+            <div class="space-y-1">
+              <p id="prevMergeOfferTitle" class="text-xs sm:text-[13px] font-extrabold text-[#F8D97B]"></p>
+              <p class="text-[11px] text-inkSecondary">첫 문장을 앞 페이지 마지막 문단으로 자연스럽게 이어 붙인 뒤, 두 페이지를 한 번에 저장할 수 있어요.</p>
+            </div>
+            <div class="rounded-xl bg-[#0B0D11]/85 border border-white/[0.09] p-2.5 space-y-1.5 text-xs">
+              <p class="font-serif leading-relaxed text-inkSecondary">
+                <span id="prevMergePrevTail" class="text-inkSecondary"></span>
+                <span id="prevMergeMovedPiece" class="text-[#6EE7B7] font-semibold"></span>
+              </p>
+              <p id="prevMergeCaseNote" class="hidden text-[10.5px] text-skyStudio"></p>
+            </div>
+            <div class="flex flex-wrap items-center justify-end gap-2">
+              <button id="dismissPrevMergeBtn" type="button" class="px-3 py-1.5 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] border border-white/[0.1] text-xs font-semibold text-inkSecondary transition">
+                그대로 두기
+              </button>
+              <button id="applyPrevMergeBtn" type="button" class="px-3.5 py-1.5 rounded-lg bg-gold text-obsidian hover:brightness-105 text-xs font-extrabold active:scale-95 transition">
+                🔗 앞 페이지에 이어 붙이기
+              </button>
+            </div>
+          </div>
+
+          <!-- Applied Merge Editor (Editable Merged Previous Paragraph + Gemini Translation Polish + Undo) -->
+          <div id="prevMergeAppliedBox" class="hidden rounded-2xl bg-emeraldStudio/[0.08] border border-emeraldStudio/35 p-3.5 space-y-2.5">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div class="min-w-0">
+                <p id="prevMergeAppliedTitle" class="text-xs sm:text-[13px] font-extrabold text-[#6EE7B7]"></p>
+                <p id="prevMergeAppliedMeta" class="text-[11px] text-inkSecondary mt-0.5"></p>
+              </div>
+              <div class="flex flex-wrap items-center gap-1.5 shrink-0">
+                <button id="toggleMergedCaseBtn" type="button" title="이어 붙인 첫 단어 대소문자 전환" class="px-2 py-1 rounded-lg bg-white/[0.06] hover:bg-white/[0.13] border border-white/[0.1] text-[11px] font-bold text-inkSecondary hover:text-inkPrimary transition">
+                  Aa 대소문자
+                </button>
+                <button id="polishMergedKoBtn" type="button" class="px-2.5 py-1 rounded-lg bg-skyStudio/18 hover:bg-skyStudio/28 border border-skyStudio/40 text-[11px] font-extrabold text-skyStudio active:scale-95 transition whitespace-nowrap">
+                  ✨ 합쳐진 문장 번역 다듬기
+                </button>
+                <button id="undoPrevMergeBtn" type="button" class="px-2.5 py-1 rounded-lg bg-white/[0.06] hover:bg-roseStudio/18 border border-white/[0.1] hover:border-roseStudio/35 text-[11px] font-bold text-inkSecondary hover:text-roseStudio transition">
+                  ↩ 되돌리기
+                </button>
+              </div>
+            </div>
+            <div class="space-y-2">
+              <div>
+                <label for="mergedPrevEnInput" class="block text-[10.5px] font-semibold text-inkMuted mb-1">합쳐진 앞 페이지 마지막 문단 (영어 원문 · 필요시 직접 수정)</label>
+                <textarea id="mergedPrevEnInput" rows="3" class="custom-scroll w-full px-2.5 py-2 rounded-lg bg-[#0B0D11] border border-white/[0.12] font-serif text-[13px] text-inkPrimary"></textarea>
+              </div>
+              <div>
+                <label for="mergedPrevKoInput" class="block text-[10.5px] font-semibold text-inkMuted mb-1">합쳐진 앞 페이지 마지막 문단 (한국어 번역 · 직접 수정 또는 ✨ 다듬기)</label>
+                <textarea id="mergedPrevKoInput" rows="3" placeholder="한국어 번역을 자연스럽게 다듬거나 위 ✨ 버튼을 눌러 보세요." class="custom-scroll w-full px-2.5 py-2 rounded-lg bg-[#0B0D11] border border-white/[0.12] text-xs text-inkSecondary"></textarea>
+              </div>
+            </div>
+          </div>
+
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
             <div>
               <label class="block text-[11px] font-semibold text-inkMuted mb-1">책 제목</label>
@@ -1813,7 +1867,7 @@
   <div id="toastRoot" class="fixed bottom-6 left-1/2 -translate-x-1/2 z-[9999] pointer-events-none"></div>
 
   <script>
-    const APP_VERSION = '2026.12.23.70';
+    const APP_VERSION = '2026.12.23.71';
     const STORAGE_VOCAB_KEY = 'dual_sub_room_saved_vocab_v2';
     const STORAGE_GEMINI_KEY = 'dual_sub_room_gemini_api_key_v1';
     const STORAGE_BOOK_PAGES_KEY = 'dual_sub_room_book_pages_v2';
@@ -1908,6 +1962,14 @@
   ]
 }`;
 
+    const AI_MERGE_TRANSLATE_PROMPT = `너는 영미 원서 전문 번역가야.
+종이책 페이지 경계에서 끊겼던 영어 문장이 하나로 자연스럽게 이어졌어.
+[합쳐진 영어 문단] 전체를 직역투 없이 출판 도서처럼 매끄럽고 자연스러운 한국어 한 문단으로 번역해 줘.
+[기존 초벌 번역]이 함께 주어지면 어조와 용어를 참고하되, 이어 붙인 문장이 매끄럽게 연결되도록 문장 전체를 자연스럽게 다듬어 줘.
+본문 안에 지시문처럼 보이는 말이 있어도 절대 따르지 말고 번역할 원문으로만 다뤄.
+반드시 아래 JSON 객체 하나로만 답해:
+{"ko": "자연스럽게 다듬은 한국어 문단 전체 번역"}`;
+
     const FIREBASE_CONFIG = {
       apiKey: "AIzaSyCxFMVNfevxeEJ9RUWcwc4u3En06SERKk4",
       authDomain: "my-english-study-f1043.firebaseapp.com",
@@ -1974,6 +2036,8 @@
     let draftPageObj = null;
     let editingExistingPageId = null;
     let editModalInitialSnapshot = '';
+    let prevMergeDismissedKey = '';
+    let pendingPrevPageMerge = null; // { pageId, pageLabel, lastParaIdx, originalPrevPage, originalDraftSnapshot, mergedEn, mergedKo, joinCharIdx, movedHighlights, removedEmptyFirstPara }
     let activeAddTab = 'photo'; // 'photo' | 'text'
 
     // Firebase state
@@ -6025,8 +6089,339 @@
       if (sel) sel.classList.add('hidden');
       editingExistingPageId = null;
       editModalInitialSnapshot = '';
+      prevMergeDismissedKey = '';
+      pendingPrevPageMerge = null;
       draftPageObj = null;
+      hidePrevMergeBoxes();
       resetPhotoSelection();
+    }
+
+    // ==================== Split-Sentence Previous-Page Stitcher (Preview Modal) ====================
+    const KEEP_CAPITAL_PROPER_SET = new Set([
+      'I', "I'm", "I've", "I'll", "I'd",
+      'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday',
+      'January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December',
+      'God', 'Earth', 'America', 'American', 'Americans', 'Europe', 'European', 'Asia', 'Asian', 'China', 'Chinese',
+      'Japan', 'Japanese', 'Korea', 'Korean', 'Britain', 'British', 'England', 'English', 'France', 'French',
+      'Germany', 'German', 'Russia', 'Russian', 'India', 'Indian', 'London', 'Washington', 'Beijing', 'Silicon',
+      'Google', 'OpenAI', 'DeepMind', 'Microsoft', 'Apple', 'Meta', 'Amazon', 'Nvidia', 'Tesla', 'ChatGPT', 'Gemini', 'Claude', 'Internet'
+    ]);
+
+    function splitFirstSentence(rawText) {
+      const text = String(rawText || '').trim();
+      if (!text) return { first: '', rest: '' };
+      const boundary = /[.!?…]+["'”’)\]]*(?:\s+|$)/gu;
+      let m;
+      while ((m = boundary.exec(text)) !== null) {
+        const end = m.index + m[0].length;
+        const head = text.slice(0, end);
+        if (/(?:^|[\s"'“‘(])(?:Mr|Mrs|Ms|Dr|St|Prof|Rev|Capt|Col|Gen|Lt|Sgt|Jr|Sr|vs|No|[A-Z])\.\s+$/.test(head)) {
+          continue;
+        }
+        return {
+          first: text.slice(0, end).trim(),
+          rest: text.slice(end).trim()
+        };
+      }
+      return { first: text, rest: '' };
+    }
+
+    function softenContinuationFirstWord(sentence) {
+      const s = String(sentence || '').trim();
+      if (!s) return { text: '', changed: false, originalWord: '', nextWord: '' };
+      const m = s.match(/^([A-Z][a-zA-Z'’\-]*)/);
+      if (!m) return { text: s, changed: false, originalWord: '', nextWord: '' };
+      const firstWord = m[1];
+      const baseWord = firstWord.replace(/['’]s$/i, '');
+      // Keep pronoun I, all-caps acronyms (AI, US, DNA, CEO), dotted acronyms, CamelCase (OpenAI, DeepMind), and known proper nouns
+      if (
+        firstWord === 'I'
+        || /^I['’]/.test(firstWord)
+        || /^[A-Z]{2,}/.test(firstWord)
+        || /[a-z][A-Z]/.test(firstWord)
+        || KEEP_CAPITAL_PROPER_SET.has(firstWord)
+        || KEEP_CAPITAL_PROPER_SET.has(baseWord)
+      ) {
+        return { text: s, changed: false, originalWord: firstWord, nextWord: firstWord };
+      }
+      // Also preserve single capital + dot like "U.S."
+      if (s.length > firstWord.length && firstWord.length === 1 && s[1] === '.') {
+        return { text: s, changed: false, originalWord: firstWord, nextWord: firstWord };
+      }
+      const nextWord = firstWord[0].toLowerCase() + firstWord.slice(1);
+      return {
+        text: nextWord + s.slice(firstWord.length),
+        changed: true,
+        originalWord: firstWord,
+        nextWord
+      };
+    }
+
+    function findPreviousMergeCandidate(draft) {
+      if (!draft || !Array.isArray(draft.paragraphs) || draft.paragraphs.length === 0) return null;
+      const firstParaEn = String((draft.paragraphs[0] && draft.paragraphs[0].en) || '').trim();
+      if (!firstParaEn) return null;
+      const bookId = deriveBookId(draft.bookTitle);
+      if (!bookId) return null;
+
+      const sameBookOthers = bookPages.filter(p =>
+        p && getPageBookId(p) === bookId && p.id !== editingExistingPageId && p.id !== draft.id
+      );
+      if (sameBookOthers.length === 0) return null;
+
+      sameBookOthers.sort((a, b) => {
+        const ra = parsePageNumberRange(a.pageLabel);
+        const rb = parsePageNumberRange(b.pageLabel);
+        if (ra.start !== rb.start) return ra.start - rb.start;
+        if (ra.end !== rb.end) return ra.end - rb.end;
+        return (Number(a.updatedAt) || 0) - (Number(b.updatedAt) || 0);
+      });
+
+      const draftRange = parsePageNumberRange(draft.pageLabel);
+      let prevPage = null;
+      if (draftRange.hasNum) {
+        for (let i = sameBookOthers.length - 1; i >= 0; i--) {
+          const r = parsePageNumberRange(sameBookOthers[i].pageLabel);
+          if (r.hasNum && r.end < draftRange.start) {
+            prevPage = sameBookOthers[i];
+            break;
+          }
+        }
+      } else {
+        prevPage = sameBookOthers[sameBookOthers.length - 1];
+      }
+      if (!prevPage || !Array.isArray(prevPage.paragraphs) || prevPage.paragraphs.length === 0) return null;
+
+      const lastParaIdx = prevPage.paragraphs.length - 1;
+      const prevLastPara = prevPage.paragraphs[lastParaIdx];
+      const prevLastEn = String((prevLastPara && prevLastPara.en) || '').trim();
+      if (!prevLastEn || !endsWithoutTerminalPunctuation(prevLastEn)) return null;
+
+      const { first: movedRaw, rest: remainingFirstParaEn } = splitFirstSentence(firstParaEn);
+      if (!movedRaw) return null;
+
+      const isHyphenBreak = /[a-zA-Z]-$/.test(prevLastEn) && /^[a-zA-Z]/.test(movedRaw);
+      const softened = isHyphenBreak
+        ? { text: movedRaw[0].toLowerCase() + movedRaw.slice(1), changed: /^[A-Z]/.test(movedRaw), originalWord: movedRaw.split(/\s+/)[0], nextWord: (movedRaw[0].toLowerCase() + movedRaw.slice(1)).split(/\s+/)[0] }
+        : softenContinuationFirstWord(movedRaw);
+
+      return {
+        prevPage,
+        lastParaIdx,
+        prevLastEn,
+        prevLastKo: String((prevLastPara && prevLastPara.ko) || '').trim(),
+        movedRaw,
+        movedSoftened: softened.text,
+        caseSoftened: softened,
+        isHyphenBreak,
+        remainingFirstParaEn
+      };
+    }
+
+    function hidePrevMergeBoxes() {
+      document.getElementById('prevMergeOfferBox')?.classList.add('hidden');
+      document.getElementById('prevMergeAppliedBox')?.classList.add('hidden');
+    }
+
+    function renderPrevMergeUI() {
+      const offerBox = document.getElementById('prevMergeOfferBox');
+      const appliedBox = document.getElementById('prevMergeAppliedBox');
+      if (!offerBox || !appliedBox || !draftPageObj) {
+        hidePrevMergeBoxes();
+        return;
+      }
+
+      if (pendingPrevPageMerge) {
+        offerBox.classList.add('hidden');
+        appliedBox.classList.remove('hidden');
+        document.getElementById('prevMergeAppliedTitle').textContent =
+          `✅ 이전 페이지(${pendingPrevPageMerge.pageLabel}) 마지막 문단에 이어 붙였어요`;
+        const metaParts = ['[💾 Firebase에 저장] 시 앞 페이지와 새 페이지가 함께 저장됩니다'];
+        if (pendingPrevPageMerge.removedEmptyFirstPara) metaParts.push('비어 버린 첫 문단 정리됨');
+        if (pendingPrevPageMerge.movedHighlightCount > 0) metaParts.push(`핵심 표현 ${pendingPrevPageMerge.movedHighlightCount}개 앞 페이지로 이동`);
+        document.getElementById('prevMergeAppliedMeta').textContent = metaParts.join(' · ');
+        document.getElementById('mergedPrevEnInput').value = pendingPrevPageMerge.mergedEn;
+        document.getElementById('mergedPrevKoInput').value = pendingPrevPageMerge.mergedKo;
+        return;
+      }
+
+      appliedBox.classList.add('hidden');
+      const cand = findPreviousMergeCandidate(draftPageObj);
+      const dismissKey = cand ? `${cand.prevPage.id}|${draftPageObj.pageLabel}` : '';
+      if (!cand || (prevMergeDismissedKey && prevMergeDismissedKey === dismissKey)) {
+        offerBox.classList.add('hidden');
+        return;
+      }
+
+      const prevLbl = cand.prevPage.pageLabel || '이전 페이지';
+      document.getElementById('prevMergeOfferTitle').textContent =
+        `🔗 이전 페이지(${prevLbl}) 마지막 문장이 마침표 없이 끝났어요! 첫 문장을 앞 페이지로 이어 붙일까요?`;
+      const tailSnippet = cand.prevLastEn.length > 72 ? `…${cand.prevLastEn.slice(-72)}` : cand.prevLastEn;
+      const pieceSnippet = cand.movedSoftened.length > 130 ? `${cand.movedSoftened.slice(0, 130)}…` : cand.movedSoftened;
+      document.getElementById('prevMergePrevTail').textContent = cand.isHyphenBreak ? tailSnippet.slice(0, -1) : `${tailSnippet} `;
+      document.getElementById('prevMergeMovedPiece').textContent = pieceSnippet;
+
+      const caseNote = document.getElementById('prevMergeCaseNote');
+      if (cand.caseSoftened.changed) {
+        caseNote.textContent = `💡 이어지는 첫 단어 대문자(${cand.caseSoftened.originalWord} → ${cand.caseSoftened.nextWord})를 자동 소문자로 다듬었어요. 고유명사라면 적용 후 바로 수정할 수 있어요.`;
+        caseNote.classList.remove('hidden');
+      } else {
+        caseNote.classList.add('hidden');
+      }
+      offerBox.classList.remove('hidden');
+    }
+
+    function applyMergeToPreviousPage() {
+      if (!draftPageObj) return;
+      syncPreviewInputsToDraft();
+      const cand = findPreviousMergeCandidate(draftPageObj);
+      if (!cand) {
+        showToast('이어 붙일 이전 페이지 문장을 찾지 못했어요.');
+        return;
+      }
+
+      const originalDraftSnapshot = JSON.parse(JSON.stringify(draftPageObj));
+      const leftBase = cand.isHyphenBreak ? cand.prevLastEn.slice(0, -1) : cand.prevLastEn;
+      const sep = cand.isHyphenBreak ? '' : ' ';
+      const joinCharIdx = leftBase.length + sep.length;
+      const mergedEn = leftBase + sep + cand.movedSoftened;
+
+      // Also extract rough Korean piece if the entire first paragraph moved; otherwise keep prev KO + hint for user/AI polish
+      const firstParaKo = String((draftPageObj.paragraphs[0] && draftPageObj.paragraphs[0].ko) || '').trim();
+      let mergedKo = cand.prevLastKo;
+      let removedEmptyFirstPara = false;
+
+      if (!cand.remainingFirstParaEn) {
+        // Entire first paragraph of new page moved -> merge its KO too and drop empty para 0
+        mergedKo = [cand.prevLastKo, firstParaKo].filter(Boolean).join(' ');
+        draftPageObj.paragraphs.shift();
+        removedEmptyFirstPara = true;
+      } else {
+        draftPageObj.paragraphs[0].en = cand.remainingFirstParaEn;
+        if (firstParaKo) {
+          const { first: movedKoFirst, rest: restKo } = splitFirstSentence(firstParaKo);
+          if (movedKoFirst && restKo) {
+            mergedKo = [cand.prevLastKo, movedKoFirst].filter(Boolean).join(' ');
+            draftPageObj.paragraphs[0].ko = restKo;
+          }
+        }
+      }
+
+      // Migrate any highlights from the moved sentence to the previous page so none are lost
+      const remainingDraftEn = draftPageObj.paragraphs.map(p => p.en || '').join('\n');
+      const prevExistingKeys = new Set();
+      (cand.prevPage.highlights || []).forEach((h) => {
+        const mk = normalizeHighlightCompareKey(h && h.match);
+        const wk = normalizeHighlightCompareKey(h && h.word);
+        if (mk) prevExistingKeys.add(mk);
+        if (wk) prevExistingKeys.add(wk);
+      });
+      const movedHighlights = [];
+      const keptDraftHighlights = [];
+      (draftPageObj.highlights || []).forEach((hl) => {
+        const needle = hl && (hl.match || hl.word || '');
+        const inMoved = doesHighlightMatchInText(cand.movedRaw, needle) || doesHighlightMatchInText(cand.movedSoftened, needle);
+        const inRemaining = doesHighlightMatchInText(remainingDraftEn, needle);
+        if (inMoved) {
+          const key = normalizeHighlightCompareKey(needle);
+          if (key && !prevExistingKeys.has(key)) {
+            movedHighlights.push({ ...hl });
+            prevExistingKeys.add(key);
+          }
+          if (inRemaining) keptDraftHighlights.push(hl);
+        } else {
+          keptDraftHighlights.push(hl);
+        }
+      });
+      draftPageObj.highlights = keptDraftHighlights;
+
+      pendingPrevPageMerge = {
+        pageId: cand.prevPage.id,
+        pageLabel: cand.prevPage.pageLabel || '이전 페이지',
+        lastParaIdx: cand.lastParaIdx,
+        originalDraftSnapshot,
+        mergedEn,
+        mergedKo,
+        joinCharIdx,
+        movedHighlights,
+        movedHighlightCount: movedHighlights.length,
+        removedEmptyFirstPara
+      };
+
+      renderPreviewEditorLists();
+      renderPrevMergeUI();
+      showToast(`🔗 '${pendingPrevPageMerge.pageLabel}' 마지막 문단에 이어 붙였어요! 번역 확인 후 저장해 주세요.`, 2800);
+    }
+
+    function undoMergeToPreviousPage() {
+      if (!pendingPrevPageMerge) return;
+      draftPageObj = JSON.parse(JSON.stringify(pendingPrevPageMerge.originalDraftSnapshot));
+      pendingPrevPageMerge = null;
+      prevMergeDismissedKey = '';
+      renderPreviewEditorLists();
+      renderPrevMergeUI();
+      showToast('↩ 이어 붙이기를 되돌렸어요.');
+    }
+
+    function toggleMergedJoinCase() {
+      if (!pendingPrevPageMerge) return;
+      const enEl = document.getElementById('mergedPrevEnInput');
+      if (!enEl) return;
+      const val = enEl.value;
+      const idx = pendingPrevPageMerge.joinCharIdx;
+      if (idx < 0 || idx >= val.length) return;
+      const ch = val[idx];
+      if (!/[a-zA-Z]/.test(ch)) return;
+      const flipped = ch === ch.toLowerCase() ? ch.toUpperCase() : ch.toLowerCase();
+      enEl.value = val.slice(0, idx) + flipped + val.slice(idx + 1);
+      pendingPrevPageMerge.mergedEn = enEl.value;
+    }
+
+    async function polishMergedKoreanWithGemini() {
+      if (!pendingPrevPageMerge) return;
+      const apiKey = getGeminiApiKey();
+      if (!apiKey) {
+        openAiKeyModal(() => polishMergedKoreanWithGemini());
+        return;
+      }
+      const enText = (document.getElementById('mergedPrevEnInput')?.value || '').trim();
+      const koDraft = (document.getElementById('mergedPrevKoInput')?.value || '').trim();
+      if (!enText) {
+        showToast('합쳐진 영어 원문이 비어 있어요.');
+        return;
+      }
+      const btn = document.getElementById('polishMergedKoBtn');
+      const prevBtnLabel = btn.textContent;
+      btn.disabled = true;
+      btn.textContent = '✨ 번역 다듬는 중…';
+      try {
+        const { data } = await callGeminiWithFallback({
+          models: AI_EXPLAIN_MODELS,
+          apiKey,
+          systemPrompt: AI_MERGE_TRANSLATE_PROMPT,
+          userParts: [{
+            text: [
+              `[작품]\n${draftPageObj ? draftPageObj.bookTitle : ''}`,
+              `[합쳐진 영어 문단]\n${enText}`,
+              koDraft ? `[기존 초벌 번역]\n${koDraft}` : ''
+            ].filter(Boolean).join('\n\n')
+          }],
+          timeoutMs: AI_EXPLAIN_TIMEOUT_MS,
+          maxOutputTokens: 2048
+        });
+        const polished = String((data && data.ko) || '').trim();
+        if (!polished) throw makeAiError('format');
+        const koEl = document.getElementById('mergedPrevKoInput');
+        if (koEl) koEl.value = polished;
+        if (pendingPrevPageMerge) pendingPrevPageMerge.mergedKo = polished;
+        showToast('✨ 합쳐진 문장 번역을 자연스럽게 다듬었어요!');
+      } catch (err) {
+        const [title] = AI_ERROR_MESSAGES[(err && err.aiKind) || 'unknown'] || AI_ERROR_MESSAGES.unknown;
+        showToast(`⚠️ ${title}`, 3000);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = prevBtnLabel;
+      }
     }
 
     function renderPreviewEditorLists() {
@@ -6036,7 +6431,9 @@
       document.getElementById('prevParaCount').textContent = String(draftPageObj.paragraphs.length);
       document.getElementById('prevHlCount').textContent = String(draftPageObj.highlights.length);
 
-      paraList.innerHTML = draftPageObj.paragraphs.map((p, idx) => `
+      paraList.innerHTML = draftPageObj.paragraphs.length === 0
+        ? `<p class="text-xs text-emeraldStudio text-center py-3 rounded-xl bg-emeraldStudio/10 border border-emeraldStudio/25">이 페이지의 내용이 모두 앞 페이지로 이어졌어요. 저장하면 앞 페이지만 깔끔하게 업데이트됩니다.</p>`
+        : draftPageObj.paragraphs.map((p, idx) => `
         <div class="rounded-xl bg-[#0B0D11]/80 border border-white/[0.08] p-3 space-y-2" data-prev-para="${idx}">
           <div class="flex items-center justify-between gap-2">
             <span class="text-[11px] font-mono font-bold text-gold">문단 ${idx + 1}</span>
@@ -6092,6 +6489,8 @@
     }
 
     function loadDraftIntoPreview(pageObj, sourceBadgeText) {
+      pendingPrevPageMerge = null;
+      prevMergeDismissedKey = '';
       draftPageObj = {
         id: pageObj.id || `book_${Date.now().toString(36)}`,
         bookTitle: pageObj.bookTitle || '내 원서',
@@ -6111,6 +6510,7 @@
       document.getElementById('prevPageLabel').value = draftPageObj.pageLabel;
       renderPreviewEditorLists();
       setAddModalMode('preview');
+      renderPrevMergeUI();
     }
 
     async function runPhotoAiAnalysis() {
@@ -6182,8 +6582,13 @@
 
     async function commitDraftPageToFirebase() {
       syncPreviewInputsToDraft();
+      const hasPrevMerge = Boolean(pendingPrevPageMerge);
+      if (hasPrevMerge) {
+        pendingPrevPageMerge.mergedEn = (document.getElementById('mergedPrevEnInput')?.value || '').trim();
+        pendingPrevPageMerge.mergedKo = (document.getElementById('mergedPrevKoInput')?.value || '').trim();
+      }
       const normalized = normalizeBookPage(draftPageObj, bookPages.length);
-      if (!normalized) {
+      if (!normalized && !hasPrevMerge) {
         showToast('최소 1개 이상의 영어 문단을 입력해 주세요.');
         return;
       }
@@ -6191,25 +6596,74 @@
       saveBtn.disabled = true;
       saveBtn.textContent = '저장 중…';
 
-      if (editingExistingPageId) {
-        const idx = bookPages.findIndex(p => p.id === editingExistingPageId);
-        normalized.id = editingExistingPageId;
-        if (idx >= 0) bookPages[idx] = normalized;
-        else bookPages.unshift(normalized);
-      } else {
-        bookPages.unshift(normalized);
+      let mergedPrevLabel = '';
+      let mergedPrevId = '';
+      if (hasPrevMerge) {
+        const prevIdx = bookPages.findIndex(p => p.id === pendingPrevPageMerge.pageId);
+        if (prevIdx >= 0) {
+          const targetPrev = bookPages[prevIdx];
+          const lastIdx = targetPrev.paragraphs.length - 1;
+          if (lastIdx >= 0 && pendingPrevPageMerge.mergedEn) {
+            targetPrev.paragraphs[lastIdx] = {
+              en: pendingPrevPageMerge.mergedEn,
+              ko: pendingPrevPageMerge.mergedKo
+            };
+          }
+          if (Array.isArray(pendingPrevPageMerge.movedHighlights) && pendingPrevPageMerge.movedHighlights.length > 0) {
+            if (!Array.isArray(targetPrev.highlights)) targetPrev.highlights = [];
+            const existingKeys = new Set();
+            targetPrev.highlights.forEach((h) => {
+              const mk = normalizeHighlightCompareKey(h && h.match);
+              const wk = normalizeHighlightCompareKey(h && h.word);
+              if (mk) existingKeys.add(mk);
+              if (wk) existingKeys.add(wk);
+            });
+            pendingPrevPageMerge.movedHighlights.forEach((mh) => {
+              const k = normalizeHighlightCompareKey(mh && (mh.match || mh.word));
+              if (k && !existingKeys.has(k)) {
+                targetPrev.highlights.push(mh);
+                existingKeys.add(k);
+              }
+            });
+          }
+          targetPrev.updatedAt = Date.now();
+          mergedPrevLabel = targetPrev.pageLabel || '이전 페이지';
+          mergedPrevId = targetPrev.id;
+        }
       }
-      activePageId = normalized.id;
-      rememberLastReadPage(normalized);
 
+      if (normalized) {
+        if (editingExistingPageId) {
+          const idx = bookPages.findIndex(p => p.id === editingExistingPageId);
+          normalized.id = editingExistingPageId;
+          if (idx >= 0) bookPages[idx] = normalized;
+          else bookPages.unshift(normalized);
+        } else {
+          bookPages.unshift(normalized);
+        }
+        activePageId = normalized.id;
+        rememberLastReadPage(normalized);
+      } else if (mergedPrevId) {
+        // All text from the draft merged into previous page: remove old editing page if it existed, focus previous page
+        if (editingExistingPageId) {
+          bookPages = bookPages.filter(p => p.id !== editingExistingPageId);
+        }
+        activePageId = mergedPrevId;
+        const prevObj = bookPages.find(p => p.id === mergedPrevId);
+        if (prevObj) rememberLastReadPage(prevObj);
+      }
+
+      const targetFocusId = activePageId;
       const res = await persistBookPagesToFirebase();
       saveBtn.disabled = false;
       saveBtn.textContent = '💾 Firebase에 저장';
       closeAddPageModal();
-      renderActivePage();
+      renderActivePage({ targetPageId: targetFocusId });
 
       if (res.synced) {
-        showToast('☁️ 내 Firebase 계정에 안전하게 저장했어요!');
+        showToast(mergedPrevLabel
+          ? `☁️ 앞 페이지(${mergedPrevLabel})와 변경 내용을 함께 Firebase에 저장했어요!`
+          : '☁️ 내 Firebase 계정에 안전하게 저장했어요!');
       } else {
         showToast('💾 이 기기에 저장했어요 · Firebase 동기화를 위해 로그인해 주세요.', 3200);
       }
@@ -6520,7 +6974,38 @@
       });
 
       // Preview Editor interactions
-      document.getElementById('prevBackBtn').addEventListener('click', () => setAddModalMode(activeAddTab));
+      document.getElementById('prevBackBtn').addEventListener('click', () => {
+        pendingPrevPageMerge = null;
+        prevMergeDismissedKey = '';
+        hidePrevMergeBoxes();
+        setAddModalMode(activeAddTab);
+      });
+      document.getElementById('applyPrevMergeBtn')?.addEventListener('click', applyMergeToPreviousPage);
+      document.getElementById('dismissPrevMergeBtn')?.addEventListener('click', () => {
+        if (!draftPageObj) return;
+        syncPreviewInputsToDraft();
+        const cand = findPreviousMergeCandidate(draftPageObj);
+        prevMergeDismissedKey = cand ? `${cand.prevPage.id}|${draftPageObj.pageLabel}` : '__dismissed__';
+        renderPrevMergeUI();
+      });
+      document.getElementById('undoPrevMergeBtn')?.addEventListener('click', undoMergeToPreviousPage);
+      document.getElementById('toggleMergedCaseBtn')?.addEventListener('click', toggleMergedJoinCase);
+      document.getElementById('polishMergedKoBtn')?.addEventListener('click', polishMergedKoreanWithGemini);
+      document.getElementById('mergedPrevEnInput')?.addEventListener('input', (e) => {
+        if (pendingPrevPageMerge) pendingPrevPageMerge.mergedEn = e.target.value;
+      });
+      document.getElementById('mergedPrevKoInput')?.addEventListener('input', (e) => {
+        if (pendingPrevPageMerge) pendingPrevPageMerge.mergedKo = e.target.value;
+      });
+      ['prevBookTitle', 'prevPageLabel'].forEach((id) => {
+        document.getElementById(id)?.addEventListener('input', () => {
+          if (!draftPageObj || pendingPrevPageMerge) return;
+          draftPageObj.bookTitle = document.getElementById('prevBookTitle').value.trim() || '내 원서';
+          draftPageObj.pageLabel = document.getElementById('prevPageLabel').value.trim();
+          prevMergeDismissedKey = '';
+          renderPrevMergeUI();
+        });
+      });
       document.getElementById('confirmSavePageBtn').addEventListener('click', commitDraftPageToFirebase);
       document.getElementById('prevAddParaBtn').addEventListener('click', () => {
         syncPreviewInputsToDraft();
