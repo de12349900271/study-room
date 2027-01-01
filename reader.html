@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ko" class="dark">
 <head>
-  <link rel="manifest" href="./manifest.json?v=2026.12.23.64" />
+  <link rel="manifest" href="./manifest.json?v=2026.12.23.65" />
   <meta name="theme-color" content="#0B0D11" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black" />
@@ -131,6 +131,16 @@
       background: rgba(56, 189, 248, 0.2);
       border-bottom-color: #38BDF8;
       color: #E0F2FE;
+    }
+    .book-mark.is-user-mark {
+      border-bottom: 1.5px solid rgba(52, 211, 153, 0.68);
+      background: rgba(52, 211, 153, 0.11);
+    }
+    .book-mark.is-user-mark:hover,
+    .book-mark.is-user-mark.is-active {
+      background: rgba(52, 211, 153, 0.24);
+      border-bottom-color: #34D399;
+      color: #ECFDF5;
     }
     .book-mark.is-saved {
       box-shadow: inset 0 -2px 0 rgba(52, 211, 153, 0.65);
@@ -345,6 +355,7 @@
     .expr-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 10px; }
     .expr-word { min-width: 0; font-size: 16px; font-weight: 800; line-height: 1.4; color: #FFDF85; }
     .expr-word.is-bracket { color: #7DD3FC; }
+    .expr-word.is-user-mark { color: #6EE7B7; }
     .expr-tags { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; }
     .expr-tag { font-size: 12px; font-weight: 700; line-height: 1.5; white-space: nowrap; }
     .expr-tag.is-diff { padding: 1px 7px; border-radius: 6px; }
@@ -952,7 +963,7 @@
       <div class="flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-xl bg-[#0B0D11]/70 border border-white/[0.06] text-[11.5px] text-inkSecondary">
         <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
           <span>💡 <b class="text-[#F8D97B]">밑줄 표현</b>·<b class="text-inkPrimary">아무 단어</b> 클릭 → 뜻 & 단어장 저장</span>
-          <span>✨ <b class="text-skyStudio">영어 문장 드래그</b> → [복사] · [✨ AI 팁] · [🔊 듣기]</span>
+          <span>✨ <b class="text-skyStudio">영어 단어·문장 드래그</b> → [🖍️ 표시] · [복사] · [✨ AI 팁] · [🔊 듣기]</span>
         </div>
         <span id="markedCountHint" class="font-mono text-[11px] text-gold shrink-0">핵심 표현 0개</span>
       </div>
@@ -1165,6 +1176,7 @@
           <button id="popAiBtn" type="button" class="word-tool-btn hidden">✨ AI 문맥 뜻</button>
           <button id="popEditBtn" type="button" title="뜻·메모 직접 편집해서 저장" class="word-tool-btn">✏️ 편집</button>
           <a id="popNaverBtn" href="https://en.dict.naver.com/" target="_blank" rel="noopener noreferrer" title="네이버 사전 열기" class="word-tool-btn inline-flex items-center">🔍 네이버 사전</a>
+          <button id="popRemoveHlBtn" type="button" title="이 페이지 본문 하이라이트 삭제" class="word-tool-btn hidden !text-roseStudio !border-roseStudio/30 !bg-roseStudio/10 hover:!bg-roseStudio/20">🗑️ 표시 삭제</button>
         </div>
 
         <div id="popNoteBox" class="rounded-xl bg-[#12151C] border border-white/[0.08] p-3 space-y-1">
@@ -1211,6 +1223,10 @@
   <!-- Floating Sentence Selection Action Bar -->
   <div id="selectionActionBar" role="toolbar" aria-label="선택한 영어 문장 도구">
     <span id="selectionPreviewSnippet" class="hidden sm:inline max-w-[140px] truncate text-[11px] font-en text-inkMuted pl-1.5 pr-1"></span>
+    <button id="selHighlightBtn" type="button" class="px-3 py-1.5 rounded-xl bg-emeraldStudio/18 hover:bg-emeraldStudio/28 border border-emeraldStudio/45 text-[#6EE7B7] text-xs font-extrabold flex items-center gap-1.5 active:scale-95 transition whitespace-nowrap">
+      <span>🖍️</span>
+      <span>표시</span>
+    </button>
     <button id="selCopyBtn" type="button" class="px-3 py-1.5 rounded-xl bg-white/[0.08] hover:bg-white/[0.15] border border-white/[0.12] text-inkPrimary text-xs font-bold flex items-center gap-1.5 active:scale-95 transition whitespace-nowrap">
       <span>📋</span>
       <span id="selCopyLabel">복사</span>
@@ -1506,7 +1522,7 @@
   <div id="toastRoot" class="fixed bottom-6 left-1/2 -translate-x-1/2 z-[9999] pointer-events-none"></div>
 
   <script>
-    const APP_VERSION = '2026.12.23.64';
+    const APP_VERSION = '2026.12.23.65';
     const STORAGE_VOCAB_KEY = 'dual_sub_room_saved_vocab_v2';
     const STORAGE_GEMINI_KEY = 'dual_sub_room_gemini_api_key_v1';
     const STORAGE_BOOK_PAGES_KEY = 'dual_sub_room_book_pages_v2';
@@ -1919,13 +1935,17 @@
           const word = String(h.word || h.match || '').trim();
           if (!match || !word) return null;
           const k = String(h.kind || 'word').trim().toLowerCase();
-          return {
+          const item = {
             match,
             word,
             kind: (k === 'bracket' || k === 'phrase') ? k : 'word',
             meaning: String(h.meaning || '').trim(),
             note: String(h.note || '').trim()
           };
+          if (String(h.source || '').trim().toLowerCase() === 'user') {
+            item.source = 'user';
+          }
+          return item;
         })
         .filter(Boolean);
       const bookTitle = String(raw.bookTitle || '내 원서').trim();
@@ -2563,21 +2583,166 @@
       return out + escapeHtml(enText.slice(cursor, to));
     }
 
+    function cleanHighlightNeedle(raw) {
+      let s = String(raw || '')
+        .replace(/[‘’]/g, "'")
+        .replace(/[“”]/g, '"')
+        .replace(/\s+/g, ' ')
+        .trim();
+      const pairs = [['(', ')'], ['[', ']'], ['{', '}'], ['"', '"'], ["'", "'"]];
+      let prev = '';
+      while (s && s !== prev) {
+        prev = s;
+        s = s.replace(/^[\s.,!?;:…·•—–\-]+|[\s.,!?;:…·•—–\-]+$/g, '').trim();
+        for (const [open, close] of pairs) {
+          if (s.length >= 2 && s.startsWith(open) && s.endsWith(close)) {
+            const inner = s.slice(1, -1);
+            if (open === close) {
+              if (!inner.includes(open)) s = inner.trim();
+            } else if (!inner.includes(close)) {
+              s = inner.trim();
+            }
+          }
+        }
+        // Strip dangling unbalanced quote/bracket at either edge
+        for (const [open, close] of pairs) {
+          if (s.startsWith(open) && !s.slice(1).includes(close)) {
+            s = s.slice(1).trim();
+          }
+          if (s.endsWith(close) && !s.slice(0, -1).includes(open)) {
+            s = s.slice(0, -1).trim();
+          }
+        }
+      }
+      return s;
+    }
+
+    function normalizeHighlightCompareKey(str) {
+      return cleanHighlightNeedle(str).toLowerCase();
+    }
+
+    function escapeRegExpStr(str) {
+      return String(str || '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    }
+
+    function buildHighlightMatchRegex(cleanedNeedle) {
+      if (!cleanedNeedle) return null;
+      const pattern = escapeRegExpStr(cleanedNeedle)
+        .replace(/'/g, "['’]")
+        .replace(/"/g, '["“”]')
+        .replace(/\\-/g, '[-‑–—]')
+        .replace(/ /g, '\\s+');
+      try {
+        return new RegExp(pattern, 'giu');
+      } catch (e) {
+        return null;
+      }
+    }
+
+    function isWordChar(ch) {
+      return Boolean(ch) && /[\p{L}\p{N}]/u.test(ch);
+    }
+
+    function findPageHighlightIndex(page, wordOrMatch) {
+      if (!page || !Array.isArray(page.highlights)) return -1;
+      const target = normalizeHighlightCompareKey(wordOrMatch);
+      if (!target) return -1;
+      return page.highlights.findIndex(h =>
+        h && (normalizeHighlightCompareKey(h.match) === target || normalizeHighlightCompareKey(h.word) === target)
+      );
+    }
+
+    function upsertPageHighlight(page, { match, word, kind, meaning, note, hlIdx = -1, source = 'user' }) {
+      if (!page) return -1;
+      if (!Array.isArray(page.highlights)) page.highlights = [];
+      const cleanMatch = cleanHighlightNeedle(match || word || '');
+      const cleanWord = cleanHighlightNeedle(word || match || '') || cleanMatch;
+      if (!cleanMatch || !cleanWord) return -1;
+
+      let targetIdx = (typeof hlIdx === 'number' && hlIdx >= 0 && hlIdx < page.highlights.length)
+        ? hlIdx
+        : findPageHighlightIndex(page, cleanMatch);
+      if (targetIdx < 0) {
+        targetIdx = findPageHighlightIndex(page, cleanWord);
+      }
+
+      if (targetIdx >= 0) {
+        const prev = page.highlights[targetIdx];
+        const updated = {
+          match: prev.match || cleanMatch,
+          word: prev.word || cleanWord,
+          kind: prev.kind || (cleanMatch.includes(' ') ? 'phrase' : 'word'),
+          meaning: meaning !== undefined ? String(meaning || '').trim() : (prev.meaning || ''),
+          note: note !== undefined ? String(note || '').trim() : (prev.note || '')
+        };
+        if (prev.source === 'user') updated.source = 'user';
+        page.highlights[targetIdx] = updated;
+      } else {
+        const resolvedKind = (kind === 'bracket' || kind === 'phrase')
+          ? kind
+          : (cleanMatch.includes(' ') ? 'phrase' : 'word');
+        const created = {
+          match: cleanMatch,
+          word: cleanWord,
+          kind: resolvedKind,
+          meaning: String(meaning || '').trim(),
+          note: String(note || '').trim()
+        };
+        if (source === 'user') created.source = 'user';
+        page.highlights.push(created);
+        targetIdx = page.highlights.length - 1;
+      }
+      page.updatedAt = Date.now();
+      persistBookPagesToFirebase();
+      return targetIdx;
+    }
+
+    function removePageHighlight(page, hlIdx) {
+      if (!page || !Array.isArray(page.highlights)) return false;
+      if (typeof hlIdx !== 'number' || hlIdx < 0 || hlIdx >= page.highlights.length) return false;
+      page.highlights.splice(hlIdx, 1);
+      page.updatedAt = Date.now();
+      persistBookPagesToFirebase();
+      return true;
+    }
+
     function highlightParagraphHtml(enText, highlights) {
       const tokens = tokenizeWords(enText);
       if (!Array.isArray(highlights) || highlights.length === 0) return wrapWordTokens(enText, 0, enText.length, tokens);
+
+      // Sort longer phrases before shorter words so phrases always take precedence
+      const candidates = highlights
+        .map((hl, hIdx) => {
+          const needle = cleanHighlightNeedle(hl && (hl.match || hl.word || ''));
+          return { hl, hIdx, needle, wordCount: needle ? needle.split(/\s+/).length : 0 };
+        })
+        .filter(c => c.needle.length > 0)
+        .sort((a, b) => (b.needle.length - a.needle.length) || (b.wordCount - a.wordCount) || (a.hIdx - b.hIdx));
+
       const ranges = [];
-      highlights.forEach((hl, hIdx) => {
-        const needle = String(hl.match || hl.word || '');
-        if (!needle) return;
-        const pos = enText.indexOf(needle);
-        if (pos === -1) return;
-        const end = pos + needle.length;
-        const overlaps = ranges.some(r => !(end <= r.start || pos >= r.end));
-        if (!overlaps) {
-          ranges.push({ start: pos, end, hl, hIdx });
+      candidates.forEach(({ hl, hIdx, needle }) => {
+        const re = buildHighlightMatchRegex(needle);
+        if (!re) return;
+        const startsWord = isWordChar(needle[0]);
+        const endsWord = isWordChar(needle[needle.length - 1]);
+        let m;
+        while ((m = re.exec(enText)) !== null) {
+          const pos = m.index;
+          const end = pos + m[0].length;
+          if (end <= pos) {
+            re.lastIndex = pos + 1;
+            continue;
+          }
+          // Word boundary check prevents partial-word false positives (e.g. 'in' inside 'within')
+          if (startsWord && pos > 0 && isWordChar(enText[pos - 1])) continue;
+          if (endsWord && end < enText.length && isWordChar(enText[end])) continue;
+          const overlaps = ranges.some(r => !(end <= r.start || pos >= r.end));
+          if (!overlaps) {
+            ranges.push({ start: pos, end, hl, hIdx });
+          }
         }
       });
+
       ranges.sort((a, b) => a.start - b.start);
       let out = '';
       let cursor = 0;
@@ -2587,6 +2752,7 @@
         const cls = [
           'book-mark',
           r.hl.kind === 'bracket' ? 'is-bracketed' : '',
+          r.hl.source === 'user' ? 'is-user-mark' : '',
           isSaved ? 'is-saved' : ''
         ].filter(Boolean).join(' ');
         out += `<span class="${cls}" data-hl-idx="${r.hIdx}" role="button" tabindex="0">${escapeHtml(enText.slice(r.start, r.end))}</span>`;
@@ -2889,8 +3055,9 @@
             class="expr-card"
           >
             <span class="expr-head">
-              <span class="expr-word font-en ${hl.kind === 'bracket' ? 'is-bracket' : ''}">${escapeHtml(hl.word)}</span>
+              <span class="expr-word font-en ${hl.kind === 'bracket' ? 'is-bracket' : (hl.source === 'user' ? 'is-user-mark' : '')}">${escapeHtml(hl.word)}</span>
               <span class="expr-tags">
+                ${hl.source === 'user' ? '<span class="expr-tag is-diff bg-emeraldStudio/15 text-emeraldStudio">직접 추가</span>' : ''}
                 ${diffPill}
                 ${saved ? '<span class="expr-tag text-emeraldStudio">✓ 저장됨</span>' : ''}
               </span>
@@ -2972,43 +3139,73 @@
 
     function renderPopoverSaveButton() {
       const btn = document.getElementById('popSaveVocabBtn');
+      const removeBtn = document.getElementById('popRemoveHlBtn');
       if (!btn || !currentPopoverItem) return;
-      const existing = findSavedVocabEntry(currentPopoverItem.word);
-      if (existing) {
-        btn.textContent = '✅ 단어장 저장됨 (업데이트)';
+      const page = getActivePage();
+      const existingVocab = findSavedVocabEntry(currentPopoverItem.word);
+      const hasHighlight = currentPopoverItem.hlIdx >= 0
+        || (page && findPageHighlightIndex(page, currentPopoverItem.match || currentPopoverItem.word) >= 0);
+
+      if (removeBtn) {
+        removeBtn.classList.toggle('hidden', !(currentPopoverItem.hlIdx >= 0));
+      }
+
+      if (existingVocab && hasHighlight) {
+        btn.textContent = '✅ 저장됨 (업데이트)';
         btn.className = 'flex-1 py-1.5 px-3 rounded-lg bg-emeraldStudio/18 border border-emeraldStudio/40 text-emeraldStudio hover:bg-emeraldStudio/25 text-xs font-extrabold active:scale-95 transition';
+      } else if (existingVocab && !hasHighlight) {
+        btn.textContent = '🖍️ 본문 표시 · 업데이트';
+        btn.className = 'flex-1 py-1.5 px-3 rounded-lg bg-emeraldStudio/20 border border-emeraldStudio/45 text-[#6EE7B7] hover:bg-emeraldStudio/30 text-xs font-extrabold active:scale-95 transition';
       } else {
-        btn.textContent = '⭐ 단어장 저장';
+        btn.textContent = hasHighlight ? '⭐ 단어장 저장' : '⭐ 단어장 저장 · 본문 표시';
         btn.className = 'flex-1 py-1.5 px-3 rounded-lg bg-gold text-obsidian hover:brightness-105 text-xs font-extrabold active:scale-95 transition';
       }
     }
 
-    function openWordPopover(hl, anchorRect, contextEn = '') {
+    function openWordPopover(hl, anchorRect, contextEn = '', hlIdx = -1) {
       const popup = document.getElementById('selectionPopup');
       if (!popup || !hl) return;
       hideSelectionActionBar();
       resetWordLookupUI(hl.word);
 
+      const page = getActivePage();
+      const resolvedHlIdx = (typeof hlIdx === 'number' && hlIdx >= 0)
+        ? hlIdx
+        : (hl.match ? findPageHighlightIndex(page, hl.match) : -1);
       const existing = findSavedVocabEntry(hl.word);
       currentPopoverItem = {
         word: hl.word,
+        match: hl.match || hl.word,
         meaning: hl.meaning || '',
         note: hl.note || '',
-        kind: hl.kind || 'word',
+        kind: hl.kind || (String(hl.word || '').includes(' ') ? 'phrase' : 'word'),
+        source: hl.source || '',
+        hlIdx: resolvedHlIdx,
         contextEn: contextEn || '',
+        anchorRect: anchorRect || null,
         difficulty: existing ? normalizeDifficulty(existing.difficulty) : ''
       };
 
       document.getElementById('popWordTitle').textContent = hl.word;
       const badge = document.getElementById('popKindBadge');
-      if (hl.kind === 'bracket' || hl.kind === 'phrase') {
+      if (hl.source === 'user') {
+        badge.textContent = hl.kind === 'phrase' ? '직접 추가 구절' : '직접 추가';
+        badge.className = 'px-1.5 py-0.5 rounded-md text-[10px] font-bold bg-emeraldStudio/15 text-[#6EE7B7] border border-emeraldStudio/35';
+      } else if (hl.kind === 'bracket' || hl.kind === 'phrase') {
         badge.textContent = hl.kind === 'bracket' ? '괄호 구절' : '핵심 표현';
-        badge.classList.remove('hidden');
+        badge.className = 'px-1.5 py-0.5 rounded-md text-[10px] font-bold bg-skyStudio/15 text-skyStudio border border-skyStudio/30';
       } else {
-        badge.classList.add('hidden');
+        badge.className = 'hidden px-1.5 py-0.5 rounded-md text-[10px] font-bold bg-skyStudio/15 text-skyStudio border border-skyStudio/30';
       }
       document.getElementById('popWordMeaning').textContent = hl.meaning || '(뜻 없음)';
       document.getElementById('popWordNote').textContent = hl.note || '';
+      document.getElementById('popNoteBox').classList.toggle('hidden', !hl.note);
+      if (resolvedHlIdx >= 0) {
+        const aiBtn = document.getElementById('popAiBtn');
+        aiBtn.classList.remove('hidden');
+        aiBtn.disabled = false;
+        aiBtn.textContent = '✨ AI 문맥 뜻';
+      }
       renderPopoverDifficulty(currentPopoverItem.difficulty);
       renderPopoverSaveButton();
 
@@ -3056,8 +3253,18 @@
 
     function saveCurrentPopoverToVocab() {
       if (!currentPopoverItem || !currentPopoverItem.word) return;
-      if (wordPick && !currentPopoverItem.meaning) {
+      const editMeaningEl = document.getElementById('popEditMeaning');
+      const editNoteEl = document.getElementById('popEditNote');
+      if (editMeaningEl && !editMeaningEl.classList.contains('hidden')) {
+        currentPopoverItem.meaning = editMeaningEl.value.trim();
+        currentPopoverItem.note = editNoteEl ? editNoteEl.value.trim() : currentPopoverItem.note;
+        setWordEditMode(false);
+        renderWordTexts();
+      }
+      const needsMeaningPrompt = Boolean(wordPick || currentPopoverItem.isManualSelection) && !currentPopoverItem.meaning;
+      if (needsMeaningPrompt) {
         setWordEditMode(true);
+        document.getElementById('popEditMeaning')?.focus();
         showToast('뜻을 입력한 뒤 저장해 주세요.');
         return;
       }
@@ -3068,6 +3275,27 @@
       const curPageLabel = page ? (page.pageLabel || 'p.1') : '';
       const curChapterEn = page ? (page.chapterEn || '') : '';
       const sourceTitle = page ? `📖 ${curBookTitle} · ${curChapterEn || curPageLabel}` : '📖 원서 읽기';
+
+      // Sync into page.highlights[] so the word/phrase highlights immediately in the text & syncs via Firebase
+      let highlightAdded = false;
+      if (page) {
+        const prevCount = Array.isArray(page.highlights) ? page.highlights.length : 0;
+        const savedHlIdx = upsertPageHighlight(page, {
+          match: currentPopoverItem.match || currentPopoverItem.word,
+          word: currentPopoverItem.word,
+          kind: currentPopoverItem.kind,
+          meaning: currentPopoverItem.meaning,
+          note: currentPopoverItem.note,
+          hlIdx: currentPopoverItem.hlIdx,
+          source: currentPopoverItem.source || 'user'
+        });
+        if (savedHlIdx >= 0) {
+          highlightAdded = page.highlights.length > prevCount;
+          currentPopoverItem.hlIdx = savedHlIdx;
+          currentPopoverItem.source = page.highlights[savedHlIdx].source || currentPopoverItem.source;
+        }
+      }
+
       const existing = findSavedVocabEntry(currentPopoverItem.word, page);
       if (existing) {
         existing.meaning = currentPopoverItem.meaning || existing.meaning;
@@ -3087,7 +3315,9 @@
         renderPopoverSaveButton();
         renderActivePage();
         if (bookVocabDrawerOpen) renderBookVocabDrawer();
-        showToast(`✅ '${currentPopoverItem.word}' 단어장 정보를 업데이트했어요!`);
+        showToast(highlightAdded
+          ? `🖍️ '${currentPopoverItem.word}' 본문에 표시하고 단어장도 업데이트했어요!`
+          : `✅ '${currentPopoverItem.word}' 본문 표시·단어장을 업데이트했어요!`);
         return;
       }
       const now = Date.now();
@@ -3114,7 +3344,7 @@
       renderPopoverSaveButton();
       renderActivePage();
       if (bookVocabDrawerOpen) renderBookVocabDrawer();
-      showToast(`⭐ '${currentPopoverItem.word}'을(를) '${curBookTitle}' 단어장에 저장했어요!`);
+      showToast(`🖍️ '${currentPopoverItem.word}' 본문에 표시하고 '${curBookTitle}' 단어장에 저장했어요!`);
     }
 
     // ==================== Word Lookup (same sources, order and cache as index.html) ====================
@@ -3289,7 +3519,7 @@
       wordPick = null;
       setWordEditMode(false);
       ['popWordPhonetic', 'popWordSourceBadge', 'popWordLemma'].forEach(id => setTextOrHide(id, ''));
-      ['popExpandRow', 'popExampleBox', 'popAiBtn'].forEach(id => document.getElementById(id).classList.add('hidden'));
+      ['popExpandRow', 'popExampleBox', 'popAiBtn', 'popRemoveHlBtn'].forEach(id => document.getElementById(id).classList.add('hidden'));
       document.getElementById('popNoteBox').classList.remove('hidden');
       document.getElementById('popNoteLabel').textContent = '이 맥락의 뉘앙스';
       document.getElementById('popSaveVocabBtn').disabled = false;
@@ -3367,7 +3597,7 @@
         activeMarkEl.classList.remove('is-active');
         activeMarkEl = null;
       }
-      openWordPopover({ word, meaning: '', note: '', kind: 'word' }, pick.anchorRect, text.slice(bounds.start, bounds.end).trim());
+      openWordPopover({ word, match: word, meaning: '', note: '', kind: word.includes(' ') ? 'phrase' : 'word' }, pick.anchorRect, text.slice(bounds.start, bounds.end).trim());
       const seq = wordLookupSeq;
       wordPick = pick;
       syncActiveWordTokens();
@@ -3409,12 +3639,62 @@
         document.getElementById('popExampleBox').classList.toggle('hidden', !res.example);
       }
       // Content height changed: re-anchor unless the user has moved the popover
-      if (`${popup.style.left}|${popup.style.top}` === wordPopoverPlacedAt) {
-        placeWordPopover(wordPick.anchorRect);
+      const anchor = (wordPick && wordPick.anchorRect) || (currentPopoverItem && currentPopoverItem.anchorRect);
+      if (anchor && `${popup.style.left}|${popup.style.top}` === wordPopoverPlacedAt) {
+        placeWordPopover(anchor);
         wordPopoverPlacedAt = `${popup.style.left}|${popup.style.top}`;
       } else {
         keepWordPopoverInViewport();
       }
+    }
+
+    async function openSelectionHighlightLookup(rawText, ctx) {
+      const cleaned = cleanHighlightNeedle(rawText);
+      if (!cleaned) {
+        showToast('하이라이트할 영어 단어나 표현을 선택해 주세요.');
+        return;
+      }
+      if (cleaned.length > 160) {
+        showToast('본문 하이라이트는 160자 이내의 단어·구절로 선택해 주세요.');
+        return;
+      }
+      hideSelectionActionBar();
+      try { window.getSelection().removeAllRanges(); } catch (e) {}
+
+      const page = getActivePage();
+      const existingIdx = findPageHighlightIndex(page, cleaned);
+      const anchorRect = (ctx && ctx.rect) || null;
+      const contextEn = (ctx && ctx.currentPara) || '';
+      if (existingIdx >= 0) {
+        openWordPopover(page.highlights[existingIdx], anchorRect, contextEn, existingIdx);
+        return;
+      }
+
+      if (activeMarkEl) {
+        activeMarkEl.classList.remove('is-active');
+        activeMarkEl = null;
+      }
+      const kind = cleaned.includes(' ') ? 'phrase' : 'word';
+      openWordPopover({ word: cleaned, match: cleaned, meaning: '', note: '', kind }, anchorRect, contextEn, -1);
+      currentPopoverItem.isManualSelection = true;
+      currentPopoverItem.anchorRect = anchorRect;
+      const seq = wordLookupSeq;
+
+      const popup = document.getElementById('selectionPopup');
+      document.getElementById('popWordMeaning').textContent = '뜻을 조회하는 중...';
+      document.getElementById('popNoteBox').classList.add('hidden');
+      document.getElementById('popNoteLabel').textContent = '품사별 뜻 · 메모';
+      document.getElementById('popAiBtn').classList.remove('hidden');
+      document.getElementById('popAiBtn').disabled = false;
+      document.getElementById('popAiBtn').textContent = '✨ AI 문맥 뜻';
+      document.getElementById('popSaveVocabBtn').disabled = true;
+      document.getElementById('popEditBtn').disabled = true;
+      placeWordPopover(anchorRect);
+      wordPopoverPlacedAt = `${popup.style.left}|${popup.style.top}`;
+
+      const res = await lookupWordMeaning(cleaned);
+      if (seq !== wordLookupSeq) return;
+      applyWordResult(res);
     }
 
     function renderWordTexts() {
@@ -3436,14 +3716,19 @@
     }
 
     async function explainPickedWordWithAi() {
-      if (!wordPick || !currentPopoverItem) return;
+      if (!currentPopoverItem || !currentPopoverItem.word) return;
       const apiKey = getGeminiApiKey();
       if (!apiKey) {
         const pick = wordPick;
+        const snapshot = { ...currentPopoverItem };
         closeWordPopover(); // The key dialog sits below the popover
         openAiKeyModal(() => {
-          if (pick.pageId !== activePageId) return;
-          openWordPick(pick);
+          if (pick) {
+            if (pick.pageId !== activePageId) return;
+            openWordPick(pick);
+          } else {
+            openWordPopover(snapshot, snapshot.anchorRect, snapshot.contextEn, snapshot.hlIdx);
+          }
           explainPickedWordWithAi();
         });
         return;
@@ -3485,7 +3770,7 @@
         console.warn('[word-ai]', detail);
         aiBtn.disabled = false;
         aiBtn.textContent = '✨ AI 문맥 뜻';
-        if (document.getElementById('popSaveVocabBtn').disabled) openWordPick(wordPick, true); // Restart the lookup it replaced
+        if (document.getElementById('popSaveVocabBtn').disabled && wordPick) openWordPick(wordPick, true); // Restart the lookup it replaced
       }
     }
 
@@ -3535,9 +3820,47 @@
         if (!currentPopoverItem) return;
         const editing = !document.getElementById('popEditMeaning').classList.contains('hidden');
         setWordEditMode(!editing);
-        if (editing) renderWordTexts();
-        else document.getElementById('popEditMeaning').focus();
+        if (editing) {
+          renderWordTexts();
+          // Immediately sync edits on an existing highlight to Firebase & page DOM
+          const page = getActivePage();
+          if (page && currentPopoverItem.hlIdx >= 0 && page.highlights[currentPopoverItem.hlIdx]) {
+            upsertPageHighlight(page, {
+              match: currentPopoverItem.match || currentPopoverItem.word,
+              word: currentPopoverItem.word,
+              kind: currentPopoverItem.kind,
+              meaning: currentPopoverItem.meaning,
+              note: currentPopoverItem.note,
+              hlIdx: currentPopoverItem.hlIdx,
+              source: currentPopoverItem.source || ''
+            });
+            const existingVocab = findSavedVocabEntry(currentPopoverItem.word, page);
+            if (existingVocab) {
+              existingVocab.meaning = currentPopoverItem.meaning || existingVocab.meaning;
+              existingVocab.note = currentPopoverItem.note;
+              existingVocab.updatedAt = Date.now();
+              persistSavedVocab();
+            }
+            renderActivePage();
+            if (bookVocabDrawerOpen) renderBookVocabDrawer();
+            showToast('✅ 하이라이트 내용을 수정했어요!');
+          }
+        } else {
+          document.getElementById('popEditMeaning').focus();
+        }
         keepWordPopoverInViewport();
+      });
+      document.getElementById('popRemoveHlBtn').addEventListener('click', () => {
+        if (!currentPopoverItem || currentPopoverItem.hlIdx < 0) return;
+        const page = getActivePage();
+        if (!page) return;
+        const label = currentPopoverItem.word || currentPopoverItem.match;
+        if (!confirm(`'${label}' 본문 하이라이트를 삭제할까요?\n(단어장에 저장한 기록은 유지됩니다.)`)) return;
+        if (removePageHighlight(page, currentPopoverItem.hlIdx)) {
+          closeWordPopover();
+          renderActivePage();
+          showToast(`🗑️ '${label}' 본문 하이라이트를 삭제했어요.`);
+        }
       });
       document.getElementById('popEditMeaning').addEventListener('input', (e) => { if (currentPopoverItem) currentPopoverItem.meaning = e.target.value.trim(); });
       document.getElementById('popEditNote').addEventListener('input', (e) => { if (currentPopoverItem) currentPopoverItem.note = e.target.value.trim(); });
@@ -4232,13 +4555,17 @@
         en: (document.querySelector(`[data-prev-para-en="${idx}"]`)?.value || '').trim(),
         ko: (document.querySelector(`[data-prev-para-ko="${idx}"]`)?.value || '').trim()
       }));
-      draftPageObj.highlights = draftPageObj.highlights.map((_, idx) => ({
-        match: (document.querySelector(`[data-prev-hl-match="${idx}"]`)?.value || '').trim(),
-        word: (document.querySelector(`[data-prev-hl-word="${idx}"]`)?.value || '').trim(),
-        kind: document.querySelector(`[data-prev-hl-kind="${idx}"]`)?.value || 'word',
-        meaning: (document.querySelector(`[data-prev-hl-meaning="${idx}"]`)?.value || '').trim(),
-        note: (document.querySelector(`[data-prev-hl-note="${idx}"]`)?.value || '').trim()
-      }));
+      draftPageObj.highlights = draftPageObj.highlights.map((prevHl, idx) => {
+        const item = {
+          match: (document.querySelector(`[data-prev-hl-match="${idx}"]`)?.value || '').trim(),
+          word: (document.querySelector(`[data-prev-hl-word="${idx}"]`)?.value || '').trim(),
+          kind: document.querySelector(`[data-prev-hl-kind="${idx}"]`)?.value || 'word',
+          meaning: (document.querySelector(`[data-prev-hl-meaning="${idx}"]`)?.value || '').trim(),
+          note: (document.querySelector(`[data-prev-hl-note="${idx}"]`)?.value || '').trim()
+        };
+        if (prevHl && prevHl.source === 'user') item.source = 'user';
+        return item;
+      });
     }
 
     function loadDraftIntoPreview(pageObj, sourceBadgeText) {
@@ -4714,14 +5041,15 @@
         const mark = e.target.closest('.book-mark[data-hl-idx]');
         if (!mark) return;
         const page = getActivePage();
-        const hl = page && page.highlights && page.highlights[Number(mark.dataset.hlIdx)];
+        const hlIdx = Number(mark.dataset.hlIdx);
+        const hl = page && page.highlights && page.highlights[hlIdx];
         if (!hl) return;
         if (activeMarkEl) activeMarkEl.classList.remove('is-active');
         activeMarkEl = mark;
         activeMarkEl.classList.add('is-active');
         const paraEl = mark.closest('[data-en-para]');
         const paraText = paraEl ? (page.paragraphs[Number(paraEl.dataset.enPara)]?.en || '') : '';
-        openWordPopover(hl, mark.getBoundingClientRect(), paraText);
+        openWordPopover(hl, mark.getBoundingClientRect(), paraText, hlIdx);
       });
 
       document.getElementById('expressionIndexGrid').addEventListener('click', (e) => {
@@ -4740,7 +5068,7 @@
         }
         const paraEl = markInText ? markInText.closest('[data-en-para]') : null;
         const paraText = paraEl ? (page.paragraphs[Number(paraEl.dataset.enPara)]?.en || '') : '';
-        openWordPopover(hl, card.getBoundingClientRect(), paraText);
+        openWordPopover(hl, card.getBoundingClientRect(), paraText, idx);
       });
 
       // Popover controls
@@ -4771,6 +5099,15 @@
       document.addEventListener('selectionchange', scheduleSelectionBarUpdate);
       area.addEventListener('pointerup', scheduleSelectionBarUpdate);
       area.addEventListener('touchend', scheduleSelectionBarUpdate);
+      const selHlBtn = document.getElementById('selHighlightBtn');
+      if (selHlBtn) {
+        selHlBtn.addEventListener('mousedown', (e) => e.preventDefault());
+        selHlBtn.addEventListener('click', () => {
+          const text = ttsSelectionText || (currentSelectionContext && currentSelectionContext.text) || currentSelectedText;
+          if (!text) return;
+          openSelectionHighlightLookup(text, currentSelectionContext);
+        });
+      }
       document.getElementById('selCopyBtn').addEventListener('click', async () => {
         const text = (currentSelectionContext && currentSelectionContext.text) || currentSelectedText;
         if (!text) return;
